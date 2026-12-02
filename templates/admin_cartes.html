@@ -16,9 +16,21 @@
             aria-label="Carte Terre Neutre, quadrillage hexagonal de 100 colonnes et 100 lignes"
         >Votre navigateur ne prend pas en charge l’affichage du quadrillage.</canvas>
         <div class="canvas-overlays">
-            {% set map_heading = "Gestion des cartes" %}
-            {% set map_subheading = "Terre Neutre" %}
-            {% include "_map_title_panel.html" %}
+            <section class="canvas-overlay-panel canvas-overlay-panel--top-center map-title-panel">
+                <h1>Gestion des cartes</h1>
+                <p id="admin-map-name">Terres Neutres</p>
+                <label class="map-card-selector" for="admin-map-selector">
+                    Carte
+                    <select id="admin-map-selector">
+                        {% for carte in cartes %}
+                        <option
+                            value="{{ carte.code }}"
+                            {% if carte.code == carte_selectionnee %}selected{% endif %}
+                        >{{ "Terre Neutre" if carte.code == "terres_neutres" else carte.nom }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            </section>
             <section class="canvas-overlay-panel canvas-overlay-panel--top-left">
                 <label class="coordinates-toggle" for="admin-map-show-coordinates">
                     <input id="admin-map-show-coordinates" type="checkbox">

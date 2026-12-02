@@ -2,6 +2,27 @@
  * Pages can customize gestures and pass overlay elements as interaction blockers.
  */
 const INITIAL_ZOOM = 0.45;
+const DESERT_TEXTURE_SPOTS = [
+    [13, 12, 7, "light"],
+    [28, 10, 5, "dark"],
+    [46, 14, 8, "dark"],
+    [18, 27, 8, "dark"],
+    [38, 29, 6, "light"],
+    [52, 33, 7, "dark"],
+    [12, 43, 6, "light"],
+    [29, 47, 8, "dark"],
+    [47, 49, 7, "light"],
+    [20, 57, 5, "dark"],
+    [39, 57, 6, "light"]
+];
+const SNOW_CROSS_OFFSETS = Object.freeze({
+    1: [-0.12, -0.1],
+    2: [0.12, -0.08],
+    3: [-0.06, 0.13],
+    4: [0.13, 0.1]
+});
+const desertTextureCanvases = new Map();
+const desertPatternCache = new WeakMap();
 const FOREST_TREE_LAYOUTS = Object.freeze({
     forest: Object.freeze({
         1: [
@@ -27,36 +48,410 @@ const FOREST_TREE_LAYOUTS = Object.freeze({
     }),
     deep_forest: Object.freeze({
         1: [
-            [-0.35, -0.35, 0.72, 0.86],
-            [0.35, -0.35, 0.84, 0.72],
-            [-0.42, 0.08, 0.98, 0.94],
-            [0.42, 0.08, 0.78, 0.78],
-            [0, 0.48, 0.9, 0.68]
+            [-0.42, 0, 0.6, 0.6],
+            [-0.28, -0.24, 0.42, 0.42],
+            [-0.22, 0.25, 0.4, 0.4],
+            [0, -0.32, 0.87, 0.87],
+            [-0.02, 0.1, 0.49, 0.49]
         ],
         2: [
-            [0, -0.48, 0.76, 0.94],
-            [-0.4, -0.1, 0.9, 0.76],
-            [0.4, -0.1, 0.72, 0.86],
-            [-0.35, 0.38, 0.98, 0.7],
-            [0.35, 0.38, 0.84, 0.8]
+            [-0.52, -0.04, 0.62, 0.62],
+            [-0.35, 0.01, 0.84, 0.84],
+            [-0.05, -0.1, 0.6, 0.6],
+            [-0.05, 0.2, 0.55, 0.55],
+            [0.3, -0.38, 0.9, 0.9]
         ],
         3: [
-            [-0.4, -0.34, 0.84, 0.76],
-            [0, -0.34, 0.72, 0.96],
-            [0.4, -0.34, 0.94, 0.82],
-            [-0.4, 0.24, 0.78, 0.7],
-            [0.4, 0.24, 0.98, 0.9]
+            [-0.22, -0.34, 0.82, 0.82],
+            [-0.31, -0.27, 0.43, 0.43],
+            [0.13, -0.34, 0.8, 0.8],
+            [-0.15, 0.18, 0.43, 0.43],
+            [0.16, 0.38, 0.84, 0.84]
         ],
         4: [
-            [-0.35, -0.38, 0.9, 0.72],
-            [0.35, -0.38, 0.74, 0.9],
-            [-0.35, 0.22, 0.98, 0.78],
-            [0.35, 0.22, 0.82, 0.96],
-            [0, 0.5, 0.7, 0.82]
+            [-0.43, -0.16, 0.82, 0.82],
+            [-0.32, 0.04, 0.84, 0.84],
+            [-0.47, 0, 0.6, 0.6],
+            [0.34, -0.38, 0.62, 0.62],
+            [0, 0.4, 0.82, 0.82]
         ]
     })
 });
 const forestTreeColorCache = new Map();
+
+function getDesertPattern(context) {
+    let patterns = desertPatternCache.get(context);
+    if (!patterns) {
+        patterns = new Map();
+        desertPatternCache.set(context, patterns);
+    }
+
+    if (!patterns.has("sand")) {
+        let texture = desertTextureCanvases.get("sand");
+        if (!texture) {
+            texture = document.createElement("canvas");
+            texture.width = 64;
+            texture.height = 64;
+            const textureContext = texture.getContext("2d");
+            if (!textureContext) {
+                throw new Error("Unable to create the desert texture canvas context.");
+            }
+
+            for (const [x, y, spotRadius, tone] of DESERT_TEXTURE_SPOTS) {
+                const radius = spotRadius * 0.6;
+                const color = tone === "light"
+                    ? "236, 220, 180"
+                    : "74, 59, 35";
+                const gradient = textureContext.createRadialGradient(
+                    x,
+                    y,
+                    0,
+                    x,
+                    y,
+                    radius
+                );
+                gradient.addColorStop(0, `rgba(${color}, 0.22)`);
+                gradient.addColorStop(0.55, `rgba(${color}, 0.09)`);
+                gradient.addColorStop(1, `rgba(${color}, 0)`);
+                textureContext.fillStyle = gradient;
+                textureContext.fillRect(
+                    x - radius,
+                    y - radius,
+                    radius * 2,
+                    radius * 2
+                );
+            }
+            desertTextureCanvases.set("sand", texture);
+        }
+
+        const pattern = context.createPattern(texture, "repeat");
+        if (!pattern) {
+            throw new Error("Unable to create the desert texture pattern.");
+        }
+        patterns.set("sand", pattern);
+    }
+
+    return patterns.get("sand");
+}
+
+export function drawDesertTexture(context, geometry, cell) {
+    const { centerX, centerY, radius, height } = geometry;
+    const pattern = getDesertPattern(context);
+    const duneVariation = (
+        ((cell.x * 17 + cell.y * 31) % 5 + 5) % 5 - 2
+    ) * radius * 0.025;
+
+    context.save();
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + height / 2);
+    context.lineTo(centerX - radius / 2, centerY + height / 2);
+    context.closePath();
+    context.clip();
+
+    context.fillStyle = pattern;
+    context.fillRect(
+        centerX - radius,
+        centerY - height / 2,
+        radius * 2,
+        height
+    );
+
+    context.beginPath();
+    context.moveTo(
+        centerX - radius * 0.5,
+        centerY - radius * 0.02 + duneVariation
+    );
+    context.quadraticCurveTo(
+        centerX,
+        centerY - radius * 0.46 + duneVariation,
+        centerX + radius * 0.5,
+        centerY - radius * 0.02 + duneVariation
+    );
+    context.strokeStyle = "rgba(73, 57, 35, 0.24)";
+    context.lineWidth = Math.max(1.25, radius * 0.045);
+    context.lineCap = "round";
+    context.stroke();
+    context.restore();
+
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + height / 2);
+    context.lineTo(centerX - radius / 2, centerY + height / 2);
+    context.closePath();
+}
+
+export function drawSnowTexture(context, geometry, variant) {
+    const { centerX, centerY, radius, height } = geometry;
+    const pattern = getDesertPattern(context);
+    const [offsetX, offsetY] = SNOW_CROSS_OFFSETS[variant] ?? [0, 0];
+
+    context.save();
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + height / 2);
+    context.lineTo(centerX - radius / 2, centerY + height / 2);
+    context.closePath();
+    context.clip();
+    context.fillStyle = pattern;
+    context.fillRect(
+        centerX - radius,
+        centerY - height / 2,
+        radius * 2,
+        height
+    );
+    context.restore();
+
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + height / 2);
+    context.lineTo(centerX - radius / 2, centerY + height / 2);
+    context.closePath();
+
+    const crossX = centerX + offsetX * radius;
+    const crossY = centerY + offsetY * radius;
+    const crossHalfLength = radius * 0.1;
+    context.save();
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(crossX - crossHalfLength, crossY);
+    context.lineTo(crossX + crossHalfLength, crossY);
+    context.moveTo(crossX, crossY - crossHalfLength);
+    context.lineTo(crossX, crossY + crossHalfLength);
+    context.strokeStyle = "rgba(70, 76, 82, 0.55)";
+    context.lineWidth = radius * 0.075;
+    context.stroke();
+    context.beginPath();
+    context.moveTo(crossX - crossHalfLength, crossY);
+    context.lineTo(crossX + crossHalfLength, crossY);
+    context.moveTo(crossX, crossY - crossHalfLength);
+    context.lineTo(crossX, crossY + crossHalfLength);
+    context.strokeStyle = "#ffffff";
+    context.lineWidth = radius * 0.04;
+    context.stroke();
+    context.restore();
+
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius / 2, centerY - height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + height / 2);
+    context.lineTo(centerX - radius / 2, centerY + height / 2);
+    context.closePath();
+}
+
+export function drawPlainMarks(context, geometry, variant) {
+    const offsets = variant === 2 ? [-0.08, -0.02] : [0.08, 0.06];
+    const { centerX, centerY, radius } = geometry;
+    const markCenterX = centerX + offsets[0] * radius;
+    const markCenterY = centerY + offsets[1] * radius;
+    const halfWidth = radius * 0.06;
+    const halfHeight = radius * 0.09;
+    const markSpacing = radius * 0.18;
+
+    context.save();
+    context.beginPath();
+    for (let index = 0; index < 2; index += 1) {
+        const x = markCenterX + index * markSpacing;
+        context.moveTo(x - halfWidth, markCenterY + halfHeight);
+        context.lineTo(x + halfWidth, markCenterY - halfHeight);
+    }
+    context.strokeStyle = "rgba(235, 243, 228, 0.32)";
+    context.lineWidth = radius * 0.075;
+    context.lineCap = "round";
+    context.stroke();
+    context.restore();
+
+    context.beginPath();
+    context.moveTo(centerX - radius, centerY);
+    context.lineTo(centerX - radius / 2, centerY - geometry.height / 2);
+    context.lineTo(centerX + radius / 2, centerY - geometry.height / 2);
+    context.lineTo(centerX + radius, centerY);
+    context.lineTo(centerX + radius / 2, centerY + geometry.height / 2);
+    context.lineTo(centerX - radius / 2, centerY + geometry.height / 2);
+    context.closePath();
+}
+
+export function drawRoadNetwork(context, paintedCells, radius) {
+    const networkCells = new Map();
+    const cityCells = [];
+    for (const [key, paint] of paintedCells) {
+        if (paint.terrainCode !== "road" && paint.terrainCode !== "city") {
+            continue;
+        }
+
+        const [x, y] = key.split(";").map(Number);
+        const cell = { x, y, terrainCode: paint.terrainCode };
+        networkCells.set(key, cell);
+        if (paint.terrainCode === "city") {
+            cityCells.push(cell);
+        }
+    }
+    if (networkCells.size === 0) {
+        return;
+    }
+
+    const hexHeight = Math.sqrt(3) * radius;
+    const getCenter = (cell) => ({
+        x: radius + cell.x * radius * 1.5,
+        y: hexHeight / 2 + cell.y * hexHeight
+            + (cell.x % 2) * hexHeight / 2
+    });
+    const getNeighborCoordinates = (cell) => {
+        const diagonalRow = cell.x % 2 === 0 ? -1 : 1;
+        return [
+            [cell.x, cell.y - 1],
+            [cell.x, cell.y + 1],
+            [cell.x - 1, cell.y],
+            [cell.x - 1, cell.y + diagonalRow],
+            [cell.x + 1, cell.y],
+            [cell.x + 1, cell.y + diagonalRow]
+        ];
+    };
+
+    context.save();
+    context.beginPath();
+    const isolatedRoads = [];
+    let segmentCount = 0;
+    for (const cell of networkCells.values()) {
+        let neighborCount = 0;
+        const center = getCenter(cell);
+        for (const [x, y] of getNeighborCoordinates(cell)) {
+            const neighbor = networkCells.get(`${x};${y}`);
+            if (!neighbor) {
+                continue;
+            }
+
+            neighborCount += 1;
+            if (
+                cell.x > neighbor.x
+                || (cell.x === neighbor.x && cell.y > neighbor.y)
+            ) {
+                continue;
+            }
+
+            const neighborCenter = getCenter(neighbor);
+            context.moveTo(center.x, center.y);
+            context.lineTo(neighborCenter.x, neighborCenter.y);
+            segmentCount += 1;
+        }
+
+        if (neighborCount === 0 && cell.terrainCode === "road") {
+            isolatedRoads.push(center);
+        }
+    }
+
+    if (segmentCount > 0) {
+        context.lineCap = "round";
+        context.lineJoin = "round";
+        context.strokeStyle = "rgba(18, 17, 14, 0.82)";
+        context.lineWidth = radius * 0.22;
+        context.stroke();
+        context.strokeStyle = "rgba(224, 190, 113, 0.76)";
+        context.lineWidth = radius * 0.14;
+        context.stroke();
+    }
+
+    for (const center of isolatedRoads) {
+        context.beginPath();
+        context.arc(center.x, center.y, radius * 0.11, 0, Math.PI * 2);
+        context.fillStyle = "rgba(18, 17, 14, 0.82)";
+        context.fill();
+        context.beginPath();
+        context.arc(center.x, center.y, radius * 0.07, 0, Math.PI * 2);
+        context.fillStyle = "rgba(224, 190, 113, 0.76)";
+        context.fill();
+    }
+
+    const buildingWidth = radius * 0.16;
+    const buildingGap = radius * 0.05;
+    const buildingGroupWidth = buildingWidth * 3 + buildingGap * 2;
+    const buildingBaseY = radius * 0.2;
+    for (const cell of cityCells) {
+        const center = getCenter(cell);
+        const firstBuildingX = center.x - buildingGroupWidth / 2;
+        const sideBuildingHeight = radius * 0.27;
+        const centerBuildingHeight = radius * 0.42;
+        context.fillStyle = "#e8dec8";
+        context.fillRect(
+            firstBuildingX,
+            center.y + buildingBaseY - sideBuildingHeight,
+            buildingWidth,
+            sideBuildingHeight
+        );
+        context.fillRect(
+            firstBuildingX + buildingWidth + buildingGap,
+            center.y + buildingBaseY - centerBuildingHeight,
+            buildingWidth,
+            centerBuildingHeight
+        );
+        context.fillRect(
+            firstBuildingX + (buildingWidth + buildingGap) * 2,
+            center.y + buildingBaseY - sideBuildingHeight,
+            buildingWidth,
+            sideBuildingHeight
+        );
+
+        const roofBaseY = center.y + buildingBaseY - centerBuildingHeight;
+        context.beginPath();
+        context.moveTo(center.x - buildingWidth * 0.65, roofBaseY);
+        context.lineTo(center.x, roofBaseY - radius * 0.17);
+        context.lineTo(center.x + buildingWidth * 0.65, roofBaseY);
+        context.closePath();
+        context.fillStyle = "#a94f3b";
+        context.fill();
+    }
+    context.restore();
+}
+
+export function drawMountain(context, geometry) {
+    const { centerX, centerY, radius } = geometry;
+    const peakY = centerY - radius * 0.46;
+    const baseY = centerY + radius * 0.32;
+    const halfWidth = radius * 0.6;
+
+    context.save();
+    context.beginPath();
+    context.moveTo(centerX, peakY);
+    context.lineTo(centerX, baseY);
+    context.lineTo(centerX - halfWidth, baseY);
+    context.closePath();
+    context.fillStyle = "#767883";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(centerX, peakY);
+    context.lineTo(centerX + halfWidth, baseY);
+    context.lineTo(centerX, baseY);
+    context.closePath();
+    context.fillStyle = "#4f515b";
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(centerX, peakY);
+    context.lineTo(centerX + radius * 0.2, centerY - radius * 0.2);
+    context.lineTo(centerX + radius * 0.16, centerY - radius * 0.21);
+    context.lineTo(centerX + radius * 0.035, centerY - radius * 0.27);
+    context.lineTo(centerX - radius * 0.09, centerY - radius * 0.16);
+    context.lineTo(centerX - radius * 0.2, centerY - radius * 0.2);
+    context.closePath();
+    context.fillStyle = "#cad0d7";
+    context.fill();
+    context.restore();
+}
 
 function getForestTreeColors(backgroundColor) {
     if (!forestTreeColorCache.has(backgroundColor)) {
@@ -113,14 +508,38 @@ export function drawForestTrees(
     const isForestVariantFour = (
         terrainCode === "forest" && variant === 4
     );
+    const isDeepForestVariantOne = (
+        terrainCode === "deep_forest" && variant === 1
+    );
+    const isDeepForestVariantTwo = (
+        terrainCode === "deep_forest" && variant === 2
+    );
+    const isDeepForestVariantThree = (
+        terrainCode === "deep_forest" && variant === 3
+    );
+    const isDeepForestVariantFour = (
+        terrainCode === "deep_forest" && variant === 4
+    );
     const hasCustomForestTrees = (
         isForestVariantOne
         || isForestVariantTwo
         || isForestVariantThree
         || isForestVariantFour
     );
+    const hasEquilateralTrees = (
+        hasCustomForestTrees
+        || isDeepForestVariantOne
+        || isDeepForestVariantTwo
+        || isDeepForestVariantThree
+        || isDeepForestVariantFour
+    );
     const forestColors = getForestTreeColors(backgroundColor);
-    const tree = isForestVariantThree || isForestVariantFour
+    const tree = isDeepForestVariantOne
+        || isDeepForestVariantTwo
+        || isDeepForestVariantThree
+        || isDeepForestVariantFour
+        ? "#31502a"
+        : isForestVariantThree || isForestVariantFour
         ? "#3f6135"
         : hasCustomForestTrees
             ? "#456d49"
@@ -133,7 +552,15 @@ export function drawForestTrees(
                 ? "#20361d"
                 : isForestVariantFour
                     ? "#20361d"
-                    : forestColors.shadow;
+                    : isDeepForestVariantOne
+                        ? "#22361c"
+                        : isDeepForestVariantTwo
+                            ? "#192912"
+                            : isDeepForestVariantThree
+                                ? "#192912"
+                                : isDeepForestVariantFour
+                                    ? "#1e3217"
+                                    : forestColors.shadow;
     const isDeepForest = terrainCode === "deep_forest";
     const baseWidth = geometry.radius * (
         isDeepForest ? 0.34 : isForestVariantThree ? 0.36 : 0.46
@@ -145,11 +572,11 @@ export function drawForestTrees(
         const x = geometry.centerX + offsetX * geometry.radius;
         const y = geometry.centerY + offsetY * geometry.radius;
         const treeWidth = baseWidth * widthScale;
-        const treeHeight = hasCustomForestTrees
+        const treeHeight = hasEquilateralTrees
             ? treeWidth * Math.sqrt(3) / 2
             : baseHeight * heightScale;
         const shadowWidth = treeWidth * 0.9;
-        const shadowHeight = hasCustomForestTrees
+        const shadowHeight = hasEquilateralTrees
             ? shadowWidth * Math.sqrt(3) / 2
             : treeHeight * 0.9;
         const shadowOffset = treeHeight * 0.14;
@@ -192,6 +619,8 @@ export function createHexGrid(canvas, options = {}) {
     const dragThreshold = 4;
     const mode = options.interactionMode ?? {};
     const interactionBlockers = options.interactionBlockers ?? [];
+    const eventController = new AbortController();
+    let resizeObserver;
 
     if (
         !Number.isInteger(columns)
@@ -364,6 +793,9 @@ export function createHexGrid(canvas, options = {}) {
             height: hexHeight
         };
         options.onCellRender?.(context, cell, geometry);
+        if (zoom >= coordinateZoomThreshold) {
+            options.onCellDecoration?.(context, cell, geometry);
+        }
 
         if (isHovered) {
             context.fillStyle = "rgba(255, 255, 255, 0.1)";
@@ -383,22 +815,22 @@ export function createHexGrid(canvas, options = {}) {
 
         if (zoom >= coordinateZoomThreshold) {
             options.onCellOverlay?.(context, cell, geometry);
-
-            if (coordinatesVisible) {
-                const fontSize = Math.max(9, Math.min(14, 12 * zoom));
-                context.save();
-                context.fillStyle = "#e6e6e6";
-                context.strokeStyle = "#000000";
-                context.lineWidth = 2 / zoom;
-                context.font = `${fontSize / zoom}px Arial, sans-serif`;
-                context.textAlign = "center";
-                context.textBaseline = "middle";
-                const coordinates = `${cell.x};${cell.y}`;
-                context.strokeText(coordinates, centerX, centerY);
-                context.fillText(coordinates, centerX, centerY);
-                context.restore();
-            }
         }
+    }
+
+    function drawCellCoordinates(centerX, centerY, cell) {
+        const fontSize = Math.max(9, Math.min(14, 12 * zoom));
+        context.save();
+        context.fillStyle = "#e6e6e6";
+        context.strokeStyle = "#000000";
+        context.lineWidth = 2 / zoom;
+        context.font = `${fontSize / zoom}px Arial, sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        const coordinates = `${cell.x};${cell.y}`;
+        context.strokeText(coordinates, centerX, centerY);
+        context.fillText(coordinates, centerX, centerY);
+        context.restore();
     }
 
     function drawGrid() {
@@ -437,6 +869,7 @@ export function createHexGrid(canvas, options = {}) {
             columns - 1,
             Math.floor((mapViewRight - originX + hexRadius) / columnStep)
         );
+        const visibleCells = [];
 
         for (let x = firstColumn; x <= lastColumn; x += 1) {
             const columnY = originY + columnOffsetY(x);
@@ -451,7 +884,16 @@ export function createHexGrid(canvas, options = {}) {
 
             for (let y = firstRow; y <= lastRow; y += 1) {
                 const center = cellCenter(x, y);
-                drawHexagon(center.x, center.y, { x, y });
+                const cell = { x, y };
+                drawHexagon(center.x, center.y, cell);
+                visibleCells.push({ center, cell });
+            }
+        }
+
+        options.onMapOverlay?.(context, { hexRadius, zoom });
+        if (zoom >= coordinateZoomThreshold && coordinatesVisible) {
+            for (const { center, cell } of visibleCells) {
+                drawCellCoordinates(center.x, center.y, cell);
             }
         }
     }
@@ -506,7 +948,11 @@ export function createHexGrid(canvas, options = {}) {
         getHoveredCell() {
             return hoveredCell;
         },
-        redraw: drawGrid
+        redraw: drawGrid,
+        dispose() {
+            eventController.abort();
+            resizeObserver.disconnect();
+        }
     };
 
     canvas.addEventListener("pointerdown", (event) => {
@@ -534,7 +980,7 @@ export function createHexGrid(canvas, options = {}) {
         if (behavior === "custom") {
             mode.onPointerDown?.(cell, event, api);
         }
-    });
+    }, { signal: eventController.signal });
 
     canvas.addEventListener("pointermove", (event) => {
         const isActivePointer = (
@@ -606,7 +1052,7 @@ export function createHexGrid(canvas, options = {}) {
         }
 
         updateHover(event);
-    });
+    }, { signal: eventController.signal });
 
     canvas.addEventListener("pointerup", (event) => {
         if (!activePointer || activePointer.id !== event.pointerId) {
@@ -635,7 +1081,7 @@ export function createHexGrid(canvas, options = {}) {
 
         setHoveredCell(cell, event, false);
         drawGrid();
-    });
+    }, { signal: eventController.signal });
 
     function cancelPointer(event) {
         if (!activePointer || activePointer.id !== event.pointerId) {
@@ -651,11 +1097,19 @@ export function createHexGrid(canvas, options = {}) {
         drawGrid();
     }
 
-    canvas.addEventListener("pointercancel", cancelPointer);
-    canvas.addEventListener("lostpointercapture", cancelPointer);
+    canvas.addEventListener(
+        "pointercancel",
+        cancelPointer,
+        { signal: eventController.signal }
+    );
+    canvas.addEventListener(
+        "lostpointercapture",
+        cancelPointer,
+        { signal: eventController.signal }
+    );
     canvas.addEventListener("pointerleave", (event) => {
         setHoveredCell(null, event);
-    });
+    }, { signal: eventController.signal });
 
     canvas.addEventListener("wheel", (event) => {
         event.preventDefault();
@@ -716,9 +1170,9 @@ export function createHexGrid(canvas, options = {}) {
             false
         );
         drawGrid();
-    }, { passive: false });
+    }, { passive: false, signal: eventController.signal });
 
-    const resizeObserver = new ResizeObserver(drawGrid);
+    resizeObserver = new ResizeObserver(drawGrid);
     resizeObserver.observe(canvas);
     drawGrid();
     return api;

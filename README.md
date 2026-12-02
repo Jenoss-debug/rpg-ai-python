@@ -36,3 +36,8 @@ hexagonale finie de 100 × 100 cases, déplaçable et zoomable à la souris. Le
 survol et la sélection d’une case sont disponibles ; les coordonnées peuvent
 être affichées à partir d’un niveau de zoom configurable dans le JavaScript.
 Aucun calcul d’itinéraire ni persistance de la carte n’est encore effectué.
+
+La page d’administration `/admin/cartes` permet de modifier et sauvegarder
+les cartes Terre Neutre (100 × 100) et Enfer (36 × 36). Après mise à jour,
+appliquez les migrations avec `python -m alembic upgrade head`. La page
+`/preparation-itineraires` continue d’afficher uniquement Terre Neutre.

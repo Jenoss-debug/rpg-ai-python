@@ -8,6 +8,7 @@ export const TERRAIN_CATALOG = Object.freeze([
     { code: "coal", name: "Charbon", color: "#959494", entryCost: 1 },
     { code: "cloud", name: "Nuage", color: "#e9f2f6", entryCost: 1 },
     { code: "mountain", name: "Montagne", color: "#5e5e67", entryCost: 2 },
+    { code: "snow", name: "Neige", color: "#e8e8e8", entryCost: 1 },
     { code: "road", name: "Route", color: "#6f634c", entryCost: 0.5 },
     { code: "city", name: "Ville", color: "#9e8c63", entryCost: 0.5 }
 ].map((terrain) => Object.freeze(terrain)));
@@ -23,11 +24,35 @@ const VARIANT_SHADES = [
     { number: 4, target: 0, amount: 0.2 }
 ];
 const TERRAIN_VARIANT_COLOR_OVERRIDES = Object.freeze({
+    plain: Object.freeze({
+        1: "#58734f",
+        2: "#58734f",
+        3: "#4d6944",
+        4: "#4a6541"
+    }),
+    desert: Object.freeze({
+        1: "#a19068"
+    }),
+    mountain: Object.freeze({
+        1: "#5e5e67"
+    }),
+    snow: Object.freeze({
+        1: "#e8e8e8",
+        2: "#eeeeee",
+        3: "#e2e2e2",
+        4: "#dcdcdc"
+    }),
     forest: Object.freeze({
         1: "#406147",
         2: "#4a6b52",
         3: "#455f3f",
         4: "#375131"
+    }),
+    deep_forest: Object.freeze({
+        1: "#283d24",
+        2: "#294025",
+        3: "#2e442a",
+        4: "#364b32"
     })
 });
 

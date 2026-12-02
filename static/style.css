@@ -743,6 +743,19 @@ input[type="radio"] {
     font-size: 0.8rem;
 }
 
+.map-card-selector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 0.3rem;
+    font-size: 0.8rem;
+}
+
+.map-card-selector select {
+    max-width: 11rem;
+}
+
 .canvas-overlay-panel.map-cell-details {
     padding: 0.45rem 0.6rem;
 }

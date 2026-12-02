@@ -26,9 +26,11 @@ TERRAINS_AUTORISES = frozenset({
     "coal",
     "cloud",
     "mountain",
+    "snow",
     "road",
     "city",
 })
+CARTES_ADMINISTRABLES = frozenset({"terres_neutres", "enfer"})
 
 
 def _obtenir_joueur(db: Session, joueur_id: int) -> Utilisateur:
@@ -258,6 +260,102 @@ def _obtenir_carte_terres_neutres(db: Session) -> Carte:
             detail="La carte terres_neutres est introuvable."
         )
     return carte
+
+
+def _obtenir_carte_administrable(db: Session, code: str) -> Carte:
+    if code not in CARTES_ADMINISTRABLES:
+        raise HTTPException(status_code=404, detail="Carte introuvable.")
+
+    carte = db.scalar(select(Carte).where(Carte.code == code))
+    if carte is None:
+        raise HTTPException(status_code=404, detail="Carte introuvable.")
+    return carte
+
+
+def _donnees_carte(db: Session, carte: Carte) -> dict:
+    cases = db.scalars(
+        select(CaseCarte)
+        .where(CaseCarte.carte_id == carte.id)
+        .order_by(CaseCarte.x, CaseCarte.y)
+    ).all()
+    return {
+        "code": carte.code,
+        "nom": carte.nom,
+        "largeur": carte.largeur,
+        "hauteur": carte.hauteur,
+        "cases": [
+            {
+                "x": case.x,
+                "y": case.y,
+                "terrain_code": case.terrain_code,
+                "variant": case.variant,
+            }
+            for case in cases
+        ],
+    }
+
+
+def _enregistrer_cases_carte(
+    cases: list[CasePeinte],
+    request: Request,
+    db: Session,
+    carte: Carte
+) -> dict:
+    if not _est_meme_origine(request):
+        raise HTTPException(
+            status_code=403,
+            detail="Origine de la requête non autorisée."
+        )
+
+    coordonnees = set()
+    for case in cases:
+        if case.x >= carte.largeur or case.y >= carte.hauteur:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Coordonnées hors limites pour la case "
+                    f"({case.x}, {case.y})."
+                )
+            )
+        if case.terrain_code not in TERRAINS_AUTORISES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Code de terrain inconnu : {case.terrain_code}."
+            )
+        coordonnee = (case.x, case.y)
+        if coordonnee in coordonnees:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Coordonnées dupliquées : ({case.x}, {case.y})."
+            )
+        coordonnees.add(coordonnee)
+
+    try:
+        db.execute(
+            delete(CaseCarte).where(CaseCarte.carte_id == carte.id)
+        )
+        db.add_all([
+            CaseCarte(
+                carte_id=carte.id,
+                x=case.x,
+                y=case.y,
+                terrain_code=case.terrain_code,
+                variant=case.variant,
+            )
+            for case in cases
+        ])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "code": carte.code,
+        "nom": carte.nom,
+        "largeur": carte.largeur,
+        "hauteur": carte.hauteur,
+        "cases": cases,
+    }
 
 
 @router.get("/admin/joueurs")
@@ -756,115 +854,64 @@ def fiche_personnage(
 
 @router.get(
     "/api/admin/cartes/terres_neutres",
-    response_model=CarteAvecCases
+    response_model=CarteAvecCases,
+    dependencies=[Depends(exiger_acces_preparation_itineraires)]
 )
 def lire_carte_terres_neutres(
-    utilisateur: Utilisateur = Depends(exiger_acces_preparation_itineraires),
     db: Session = Depends(get_db)
 ):
-    carte = _obtenir_carte_terres_neutres(db)
-    cases = db.scalars(
-        select(CaseCarte)
-        .where(CaseCarte.carte_id == carte.id)
-        .order_by(CaseCarte.x, CaseCarte.y)
-    ).all()
+    return _donnees_carte(db, _obtenir_carte_terres_neutres(db))
 
-    return {
-        "code": carte.code,
-        "nom": carte.nom,
-        "largeur": carte.largeur,
-        "hauteur": carte.hauteur,
-        "cases": [
-            {
-                "x": case.x,
-                "y": case.y,
-                "terrain_code": case.terrain_code,
-                "variant": case.variant,
-            }
-            for case in cases
-        ],
-    }
+
+@router.get(
+    "/api/admin/cartes/{code}",
+    response_model=CarteAvecCases,
+    dependencies=[Depends(exiger_admin)]
+)
+def lire_carte_administrable(
+    code: str,
+    db: Session = Depends(get_db)
+):
+    return _donnees_carte(db, _obtenir_carte_administrable(db, code))
 
 
 @router.put(
-    "/api/admin/cartes/terres_neutres",
-    response_model=CarteAvecCases
+    "/api/admin/cartes/{code}",
+    response_model=CarteAvecCases,
+    dependencies=[Depends(exiger_admin)]
 )
-def enregistrer_carte_terres_neutres(
+def enregistrer_carte(
+    code: str,
     cases: list[CasePeinte],
     request: Request,
-    utilisateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
-    if not _est_meme_origine(request):
-        raise HTTPException(
-            status_code=403,
-            detail="Origine de la requête non autorisée."
-        )
-
-    carte = _obtenir_carte_terres_neutres(db)
-    coordonnees = set()
-    for case in cases:
-        if case.x >= carte.largeur or case.y >= carte.hauteur:
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    f"Coordonnées hors limites pour la case "
-                    f"({case.x}, {case.y})."
-                )
-            )
-        if case.terrain_code not in TERRAINS_AUTORISES:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Code de terrain inconnu : {case.terrain_code}."
-            )
-        coordonnee = (case.x, case.y)
-        if coordonnee in coordonnees:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Coordonnées dupliquées : ({case.x}, {case.y})."
-            )
-        coordonnees.add(coordonnee)
-
-    try:
-        db.execute(
-            delete(CaseCarte).where(CaseCarte.carte_id == carte.id)
-        )
-        db.add_all([
-            CaseCarte(
-                carte_id=carte.id,
-                x=case.x,
-                y=case.y,
-                terrain_code=case.terrain_code,
-                variant=case.variant,
-            )
-            for case in cases
-        ])
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-    return {
-        "code": carte.code,
-        "nom": carte.nom,
-        "largeur": carte.largeur,
-        "hauteur": carte.hauteur,
-        "cases": cases,
-    }
+    carte = _obtenir_carte_administrable(db, code)
+    return _enregistrer_cases_carte(cases, request, db, carte)
 
 
 @router.get("/admin/cartes")
 def administration_cartes(
     request: Request,
-    utilisateur: Utilisateur = Depends(exiger_admin)
+    utilisateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+    code: str = "terres_neutres"
 ):
+    if code not in CARTES_ADMINISTRABLES:
+        code = "terres_neutres"
+
     return templates.TemplateResponse(
         request=request,
         name="admin_cartes.html",
         context={
             "utilisateur": utilisateur,
-            "peut_preparer_itineraires": True
+            "peut_preparer_itineraires": True,
+            "cartes": db.scalars(
+                select(Carte)
+                .where(Carte.code.in_(CARTES_ADMINISTRABLES))
+                .order_by(Carte.nom)
+            ).all(),
+            "carte_selectionnee": code
         }
     )
 

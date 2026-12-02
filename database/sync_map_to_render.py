@@ -31,6 +31,7 @@ ALLOWED_TERRAIN_CODES = frozenset(
         "coal",
         "cloud",
         "mountain",
+        "snow",
         "road",
         "city",
     }

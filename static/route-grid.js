@@ -1,4 +1,12 @@
-import { createHexGrid, drawForestTrees } from "./hex-grid.js";
+import {
+    createHexGrid,
+    drawDesertTexture,
+    drawForestTrees,
+    drawMountain,
+    drawRoadNetwork,
+    drawPlainMarks,
+    drawSnowTexture
+} from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import {
     getTerrainByCode,
@@ -132,23 +140,46 @@ if (canvas instanceof HTMLCanvasElement) {
                     context.fillStyle = backgroundColor;
                     context.fill();
                 },
-                onCellOverlay(context, cell, geometry) {
+                onCellDecoration(context, cell, geometry) {
                     const paint = paintedCells.get(`${cell.x};${cell.y}`);
-                    if (
-                        !paint
-                        || (paint.terrainCode !== "forest"
-                            && paint.terrainCode !== "deep_forest")
-                    ) {
+                    if (!paint) {
                         return;
                     }
 
-                    drawForestTrees(
-                        context,
-                        geometry,
-                        paint.terrainCode,
-                        paint.variant,
-                        variantColors.get(paint.terrainCode).get(paint.variant)
-                    );
+                    if (paint.terrainCode === "desert") {
+                        drawDesertTexture(context, geometry, cell);
+                    } else if (paint.terrainCode === "snow") {
+                        drawSnowTexture(context, geometry, paint.variant);
+                    } else if (
+                        paint.terrainCode === "plain"
+                        && (paint.variant === 2 || paint.variant === 4)
+                    ) {
+                        drawPlainMarks(context, geometry, paint.variant);
+                    }
+                },
+                onMapOverlay(context, { hexRadius }) {
+                    drawRoadNetwork(context, paintedCells, hexRadius);
+                },
+                onCellOverlay(context, cell, geometry) {
+                    const paint = paintedCells.get(`${cell.x};${cell.y}`);
+                    if (!paint) {
+                        return;
+                    }
+
+                    if (paint.terrainCode === "mountain") {
+                        drawMountain(context, geometry);
+                    } else if (
+                        paint.terrainCode === "forest"
+                        || paint.terrainCode === "deep_forest"
+                    ) {
+                        drawForestTrees(
+                            context,
+                            geometry,
+                            paint.terrainCode,
+                            paint.variant,
+                            variantColors.get(paint.terrainCode).get(paint.variant)
+                        );
+                    }
                 },
                 onSelectionChange(cell) {
                     updateSelectedCellPanel(cell, getCellDetails(cell));

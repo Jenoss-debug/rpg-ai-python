@@ -1,4 +1,12 @@
-import { createHexGrid, drawForestTrees } from "./hex-grid.js";
+import {
+    createHexGrid,
+    drawDesertTexture,
+    drawForestTrees,
+    drawMountain,
+    drawRoadNetwork,
+    drawPlainMarks,
+    drawSnowTexture
+} from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import {
     getTerrainByCode,
@@ -9,6 +17,8 @@ import {
 const canvas = document.getElementById("admin-map-grid");
 const coordinatesToggle = document.getElementById("admin-map-show-coordinates");
 const overlays = document.querySelector(".canvas-overlays");
+const mapSelector = document.getElementById("admin-map-selector");
+const mapName = document.getElementById("admin-map-name");
 const terrainTools = document.getElementById("terrain-tools");
 const terrainPicker = document.getElementById("terrain-picker");
 const variantTools = document.getElementById("variant-tools");
@@ -17,11 +27,12 @@ const variantPicker = document.getElementById("variant-picker");
 const modeButtons = Array.from(document.querySelectorAll("[data-map-mode]"));
 const saveButton = document.getElementById("admin-map-save");
 const saveStatus = document.getElementById("admin-map-save-status");
-const MAP_API_URL = "/api/admin/cartes/terres_neutres";
 
 if (canvas instanceof HTMLCanvasElement) {
     if (
-        !(terrainTools instanceof HTMLElement)
+        !(mapSelector instanceof HTMLSelectElement)
+        || !(mapName instanceof HTMLElement)
+        || !(terrainTools instanceof HTMLElement)
         || !(terrainPicker instanceof HTMLElement)
         || !(variantTools instanceof HTMLElement)
         || !(variantHeading instanceof HTMLElement)
@@ -49,6 +60,7 @@ if (canvas instanceof HTMLCanvasElement) {
         ])
     );
     let grid;
+    let currentMapCode = null;
     let mapReady = false;
     let saveInProgress = false;
     let changeVersion = 0;
@@ -303,23 +315,46 @@ if (canvas instanceof HTMLCanvasElement) {
                 context.fillStyle = backgroundColor;
                 context.fill();
             },
-            onCellOverlay(context, cell, geometry) {
+            onCellDecoration(context, cell, geometry) {
                 const paint = paintedCells.get(getCellKey(cell));
-                if (
-                    !paint
-                    || (paint.terrainCode !== "forest"
-                        && paint.terrainCode !== "deep_forest")
-                ) {
+                if (!paint) {
                     return;
                 }
 
-                drawForestTrees(
-                    context,
-                    geometry,
-                    paint.terrainCode,
-                    paint.variant,
-                    variantColors.get(paint.terrainCode).get(paint.variant)
-                );
+                if (paint.terrainCode === "desert") {
+                    drawDesertTexture(context, geometry, cell);
+                } else if (paint.terrainCode === "snow") {
+                    drawSnowTexture(context, geometry, paint.variant);
+                } else if (
+                    paint.terrainCode === "plain"
+                    && (paint.variant === 2 || paint.variant === 4)
+                ) {
+                    drawPlainMarks(context, geometry, paint.variant);
+                }
+            },
+            onMapOverlay(context, { hexRadius }) {
+                drawRoadNetwork(context, paintedCells, hexRadius);
+            },
+            onCellOverlay(context, cell, geometry) {
+                const paint = paintedCells.get(getCellKey(cell));
+                if (!paint) {
+                    return;
+                }
+
+                if (paint.terrainCode === "mountain") {
+                    drawMountain(context, geometry);
+                } else if (
+                    paint.terrainCode === "forest"
+                    || paint.terrainCode === "deep_forest"
+                ) {
+                    drawForestTrees(
+                        context,
+                        geometry,
+                        paint.terrainCode,
+                        paint.variant,
+                        variantColors.get(paint.terrainCode).get(paint.variant)
+                    );
+                }
             },
             onSelectionChange(cell) {
                 updateSelectedCellPanel(cell, getCellDetails(cell));
@@ -331,10 +366,10 @@ if (canvas instanceof HTMLCanvasElement) {
         grid?.setCoordinatesVisible(coordinatesToggle.checked);
     });
 
-    function decodeMapData(data) {
+    function decodeMapData(data, expectedCode) {
         if (
             !data
-            || data.code !== "terres_neutres"
+            || data.code !== expectedCode
             || !Number.isInteger(data.largeur)
             || data.largeur < 1
             || !Number.isInteger(data.hauteur)
@@ -377,31 +412,57 @@ if (canvas instanceof HTMLCanvasElement) {
         return cells;
     }
 
-    async function loadMap() {
+    async function loadMap(code) {
+        mapReady = false;
+        mapSelector.disabled = true;
+        setEditorControlsEnabled(false);
+        updateSaveButton();
         try {
-            const response = await fetch(MAP_API_URL, {
-                credentials: "same-origin",
-                headers: { Accept: "application/json" }
-            });
+            const response = await fetch(
+                `/api/admin/cartes/${encodeURIComponent(code)}`,
+                {
+                    credentials: "same-origin",
+                    headers: { Accept: "application/json" }
+                }
+            );
             if (!response.ok) {
                 throw new Error(`Erreur HTTP ${response.status}.`);
             }
 
             const mapData = await response.json();
-            const loadedCells = decodeMapData(mapData);
+            const loadedCells = decodeMapData(mapData, code);
+            const previousCells = new Map(paintedCells);
             paintedCells.clear();
             for (const [key, paint] of loadedCells) {
                 paintedCells.set(key, paint);
             }
 
-            grid = createMapGrid(mapData.largeur, mapData.hauteur);
+            let nextGrid;
+            try {
+                nextGrid = createMapGrid(mapData.largeur, mapData.hauteur);
+            } catch (error) {
+                paintedCells.clear();
+                for (const [key, paint] of previousCells) {
+                    paintedCells.set(key, paint);
+                }
+                throw error;
+            }
+            grid?.dispose();
+            grid = nextGrid;
+            currentMapCode = mapData.code;
+            mapName.textContent = mapData.code === "terres_neutres"
+                ? "Terre Neutre"
+                : mapData.nom;
+            updateSelectedCellPanel(null, null);
             canvas.setAttribute(
                 "aria-label",
                 `Carte ${mapData.nom}, quadrillage hexagonal de `
                 + `${mapData.largeur} colonnes et ${mapData.hauteur} lignes`
             );
+            changeVersion = 0;
+            savedVersion = 0;
             mapReady = true;
-            savedVersion = changeVersion;
+            mapSelector.value = currentMapCode;
             setEditorControlsEnabled(true);
             updateSaveButton();
             setSaveStatus(
@@ -409,25 +470,31 @@ if (canvas instanceof HTMLCanvasElement) {
                 "success"
             );
         } catch (error) {
-            setEditorControlsEnabled(false);
+            mapReady = currentMapCode !== null;
+            mapSelector.value = currentMapCode ?? code;
+            mapSelector.disabled = false;
+            setEditorControlsEnabled(mapReady);
             updateSaveButton();
             const detail = error instanceof Error
                 ? error.message
                 : "Erreur inconnue.";
             setSaveStatus(
-                `Échec du chargement : ${detail} L'éditeur reste désactivé.`,
+                `Échec du chargement : ${detail}`,
                 "error"
             );
+            return false;
         }
+        mapSelector.disabled = false;
+        return true;
     }
 
-    saveButton.addEventListener("click", async () => {
+    async function saveCurrentMap() {
         if (
             !mapReady
             || saveInProgress
             || changeVersion === savedVersion
         ) {
-            return;
+            return changeVersion === savedVersion;
         }
 
         const saveVersion = changeVersion;
@@ -442,20 +509,24 @@ if (canvas instanceof HTMLCanvasElement) {
         });
 
         saveInProgress = true;
+        mapSelector.disabled = true;
         saveButton.textContent = "Enregistrement…";
         updateSaveButton();
         setSaveStatus("Enregistrement en cours…", "pending");
 
         try {
-            const response = await fetch(MAP_API_URL, {
-                method: "PUT",
-                credentials: "same-origin",
-                headers: {
-                    Accept: "application/json",
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(cases)
-            });
+            const response = await fetch(
+                `/api/admin/cartes/${encodeURIComponent(currentMapCode)}`,
+                {
+                    method: "PUT",
+                    credentials: "same-origin",
+                    headers: {
+                        Accept: "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(cases)
+                }
+            );
             if (!response.ok) {
                 throw new Error(`Erreur HTTP ${response.status}.`);
             }
@@ -467,6 +538,7 @@ if (canvas instanceof HTMLCanvasElement) {
                     : "Sauvegarde terminée; des modifications restent à enregistrer.",
                 changeVersion === saveVersion ? "success" : "pending"
             );
+            return true;
         } catch (error) {
             const detail = error instanceof Error
                 ? error.message
@@ -475,12 +547,35 @@ if (canvas instanceof HTMLCanvasElement) {
                 `Échec de l'enregistrement : ${detail}`,
                 "error"
             );
+            return false;
         } finally {
             saveInProgress = false;
+            mapSelector.disabled = !mapReady;
             saveButton.textContent = "Enregistrer";
             updateSaveButton();
         }
+    }
+
+    saveButton.addEventListener("click", saveCurrentMap);
+
+    mapSelector.addEventListener("change", async () => {
+        const nextMapCode = mapSelector.value;
+        if (nextMapCode === currentMapCode) {
+            return;
+        }
+
+        mapSelector.disabled = true;
+        if (
+            currentMapCode !== null
+            && changeVersion !== savedVersion
+            && !(await saveCurrentMap())
+        ) {
+            mapSelector.value = currentMapCode;
+            mapSelector.disabled = false;
+            return;
+        }
+        await loadMap(nextMapCode);
     });
 
-    loadMap();
+    loadMap(mapSelector.value);
 }
