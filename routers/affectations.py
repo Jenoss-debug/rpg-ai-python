@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, selectinload
 from database.connexion import get_db
 from database.models import (
     Affectation,
-    Grade,
+    Coursier,
     Mission,
     Personnage,
     Utilisateur
@@ -43,37 +43,54 @@ def charger_mission(db: Session, mission_id: int) -> Mission:
 def charger_donnees_affectations(
     db: Session,
     mission: Mission
-) -> tuple[list[Affectation], list[Personnage]]:
+) -> tuple[list[Affectation], list[Coursier]]:
     affectations = db.scalars(
         select(Affectation)
         .options(
-            selectinload(Affectation.personnage).selectinload(Personnage.grade),
-            selectinload(Affectation.personnage).selectinload(Personnage.compte)
+            selectinload(Affectation.coursier)
+            .selectinload(Coursier.personnage)
+            .selectinload(Personnage.compte),
+            selectinload(Affectation.coursier).selectinload(Coursier.grade),
+            selectinload(Affectation.personnage_historique)
+            .selectinload(Personnage.compte)
         )
         .where(Affectation.mission_id == mission.id)
         .order_by(Affectation.created_at, Affectation.id)
     ).all()
-    personnages_affectes = {affectation.personnage_id for affectation in affectations}
+    coursiers_affectes = {
+        affectation.coursier_id
+        for affectation in affectations
+        if affectation.coursier_id is not None
+    }
+    personnages_historiques_affectes = {
+        affectation.personnage_historique_id
+        for affectation in affectations
+        if affectation.personnage_historique_id is not None
+    }
     grades_autorises = {grade.id for grade in mission.grades_autorises}
     if not grades_autorises:
         return affectations, []
 
-    requete_personnages = (
-        select(Personnage)
-        .join(Grade, Personnage.grade_id == Grade.id)
+    requete_coursiers = (
+        select(Coursier)
+        .join(Personnage, Coursier.personnage_id == Personnage.id)
         .options(
-            selectinload(Personnage.grade),
-            selectinload(Personnage.compte)
+            selectinload(Coursier.grade),
+            selectinload(Coursier.personnage).selectinload(Personnage.compte)
         )
-        .where(Grade.id.in_(grades_autorises))
+        .where(Coursier.grade_id.in_(grades_autorises))
         .order_by(Personnage.matricule, Personnage.id)
     )
-    if personnages_affectes:
-        requete_personnages = requete_personnages.where(
-            Personnage.id.not_in(personnages_affectes)
+    if coursiers_affectes:
+        requete_coursiers = requete_coursiers.where(
+            Coursier.id.not_in(coursiers_affectes)
         )
-    personnages_disponibles = db.scalars(requete_personnages).all()
-    return affectations, personnages_disponibles
+    if personnages_historiques_affectes:
+        requete_coursiers = requete_coursiers.where(
+            Coursier.personnage_id.not_in(personnages_historiques_affectes)
+        )
+    coursiers_disponibles = db.scalars(requete_coursiers).all()
+    return affectations, coursiers_disponibles
 
 
 def rendre_fiche_affectations(
@@ -84,7 +101,7 @@ def rendre_fiche_affectations(
     erreur: str | None = None,
     status_code: int = 200
 ):
-    affectations, personnages_disponibles = charger_donnees_affectations(
+    affectations, coursiers_disponibles = charger_donnees_affectations(
         db,
         mission
     )
@@ -95,9 +112,10 @@ def rendre_fiche_affectations(
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": False,
             "peut_gerer_affectations": True,
+            "peut_gerer_clients": True,
             "mission": mission,
             "affectations": affectations,
-            "personnages_disponibles": personnages_disponibles,
+            "coursiers_disponibles": coursiers_disponibles,
             "statuts_affectation": STATUTS_AFFECTATION,
             "erreur": erreur
         },
@@ -123,6 +141,7 @@ def liste_missions_affectations(
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": False,
             "peut_gerer_affectations": True,
+            "peut_gerer_clients": True,
             "missions": missions,
             "statuts_mission": {
                 "brouillon": "Brouillon",
@@ -150,27 +169,27 @@ def fiche_mission_affectations(
 def creer_affectations(
     request: Request,
     mission_id: int,
-    personnage_ids: list[int] = Form(...),
+    coursier_ids: list[int] = Form(...),
     utilisateur: Utilisateur = Depends(exiger_gestion_affectations),
     db: Session = Depends(get_db)
 ):
     mission = charger_mission(db, mission_id)
-    if not personnage_ids:
+    if not coursier_ids:
         return rendre_fiche_affectations(
             request,
             utilisateur,
             db,
             mission,
-            erreur="Sélectionnez au moins un personnage.",
+            erreur="Sélectionnez au moins un coursier.",
             status_code=400
         )
-    if len(personnage_ids) != len(set(personnage_ids)):
+    if len(coursier_ids) != len(set(coursier_ids)):
         return rendre_fiche_affectations(
             request,
             utilisateur,
             db,
             mission,
-            erreur="Un personnage est présent plusieurs fois dans la sélection.",
+            erreur="Un coursier est présent plusieurs fois dans la sélection.",
             status_code=400
         )
 
@@ -185,49 +204,62 @@ def creer_affectations(
             status_code=400
         )
 
-    personnages = db.scalars(
-        select(Personnage)
-        .options(selectinload(Personnage.grade))
-        .where(Personnage.id.in_(personnage_ids))
+    coursiers = db.scalars(
+        select(Coursier)
+        .options(selectinload(Coursier.grade), selectinload(Coursier.personnage))
+        .where(Coursier.id.in_(coursier_ids))
     ).all()
-    if len(personnages) != len(personnage_ids):
+    if len(coursiers) != len(coursier_ids):
         return rendre_fiche_affectations(
             request,
             utilisateur,
             db,
             mission,
-            erreur="Un personnage sélectionné est introuvable.",
+            erreur="Un profil Coursier sélectionné est introuvable.",
             status_code=404
         )
 
     incompatibles = [
-        personnage for personnage in personnages
-        if personnage.grade_id not in grades_autorises
+        coursier for coursier in coursiers
+        if coursier.grade_id not in grades_autorises
     ]
     if incompatibles:
         matricules = ", ".join(
-            personnage.matricule for personnage in incompatibles
+            coursier.personnage.matricule for coursier in incompatibles
         )
         return rendre_fiche_affectations(
             request,
             utilisateur,
             db,
             mission,
-            erreur=f"Le grade du ou des personnages suivants n’est pas autorisé : {matricules}.",
+            erreur=f"Le grade du ou des coursiers suivants n’est pas autorisé : {matricules}.",
             status_code=400
         )
 
+    personnages_coursiers = {coursier.personnage_id for coursier in coursiers}
     deja_affectes = set(db.scalars(
-        select(Affectation.personnage_id).where(
+        select(Affectation.coursier_id).where(
             Affectation.mission_id == mission.id,
-            Affectation.personnage_id.in_(personnage_ids)
+            Affectation.coursier_id.in_(coursier_ids)
         )
     ).all())
+    personnages_deja_affectes = set(db.scalars(
+        select(Affectation.personnage_historique_id).where(
+            Affectation.mission_id == mission.id,
+            Affectation.personnage_historique_id.in_(personnages_coursiers)
+        )
+    ).all())
+    if personnages_deja_affectes:
+        deja_affectes.update(
+            coursier.id
+            for coursier in coursiers
+            if coursier.personnage_id in personnages_deja_affectes
+        )
     if deja_affectes:
         matricules = ", ".join(
-            personnage.matricule
-            for personnage in personnages
-            if personnage.id in deja_affectes
+            coursier.personnage.matricule
+            for coursier in coursiers
+            if coursier.id in deja_affectes
         )
         return rendre_fiche_affectations(
             request,
@@ -241,10 +273,10 @@ def creer_affectations(
     db.add_all([
         Affectation(
             mission_id=mission.id,
-            personnage_id=personnage.id,
+            coursier_id=coursier.id,
             statut="en_cours"
         )
-        for personnage in personnages
+        for coursier in coursiers
     ])
     try:
         db.commit()
@@ -252,17 +284,29 @@ def creer_affectations(
         db.rollback()
         mission = charger_mission(db, mission_id)
         conflits = set(db.scalars(
-            select(Affectation.personnage_id).where(
+            select(Affectation.coursier_id).where(
                 Affectation.mission_id == mission.id,
-                Affectation.personnage_id.in_(personnage_ids)
+                Affectation.coursier_id.in_(coursier_ids)
             )
         ).all())
+        personnages_conflits = set(db.scalars(
+            select(Affectation.personnage_historique_id).where(
+                Affectation.mission_id == mission.id,
+                Affectation.personnage_historique_id.in_(personnages_coursiers)
+            )
+        ).all())
+        if personnages_conflits:
+            conflits.update(
+                coursier.id
+                for coursier in coursiers
+                if coursier.personnage_id in personnages_conflits
+            )
         if not conflits:
             raise
         matricules = ", ".join(
-            personnage.matricule
-            for personnage in personnages
-            if personnage.id in conflits
+            coursier.personnage.matricule
+            for coursier in coursiers
+            if coursier.id in conflits
         )
         return rendre_fiche_affectations(
             request,

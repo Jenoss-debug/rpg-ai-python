@@ -28,6 +28,39 @@
         <label for="description_publique">Description publique</label>
         <textarea id="description_publique" name="description_publique">{{ description_publique }}</textarea>
 
+        <fieldset>
+            <legend>Client (facultatif)</legend>
+            <label for="client_lookup">Rechercher un personnage par nom ou matricule</label>
+            <input id="client_lookup" name="client_lookup" list="personnages-client"
+                value="{{ client_lookup }}" autocomplete="off">
+            <datalist id="personnages-client">
+                {% for personnage in personnages_client %}
+                <option value="{{ personnage.matricule }}"
+                    label="{{ personnage.nom }} — {{ personnage.matricule }}{% if personnage.client %} (Client){% else %} (profil Client à créer){% endif %}">
+                </option>
+                <option value="{{ personnage.nom }}"
+                    label="{{ personnage.matricule }}{% if personnage.client %} (Client){% else %} (profil Client à créer){% endif %}">
+                </option>
+                {% endfor %}
+            </datalist>
+            <p>Un personnage existant sera réutilisé. Si son profil Client manque, confirmez sa création ci-dessous.</p>
+            <label>
+                <input type="checkbox" name="creer_client_pour_personnage" value="true"
+                    {% if creer_client_pour_personnage %}checked{% endif %}>
+                Créer le profil Client pour le personnage recherché s’il n’en possède pas
+            </label>
+
+            <label for="nouveau_client_matricule">Matricule d’une nouvelle identité</label>
+            <input id="nouveau_client_matricule" name="nouveau_client_matricule" maxlength="50"
+                value="{{ nouveau_client_matricule }}">
+            <label for="nouveau_client_nom">Nom d’une nouvelle identité</label>
+            <input id="nouveau_client_nom" name="nouveau_client_nom" maxlength="100"
+                value="{{ nouveau_client_nom }}">
+            <label for="client_description">Description du nouveau profil Client (facultative)</label>
+            <textarea id="client_description" name="client_description">{{ client_description }}</textarea>
+            <p>Renseignez le matricule et le nom uniquement pour créer une identité absente du registre.</p>
+        </fieldset>
+
         <label for="type_mission_id">Type de mission</label>
         <select id="type_mission_id" name="type_mission_id" required>
             <option value="">Sélectionner un type</option>

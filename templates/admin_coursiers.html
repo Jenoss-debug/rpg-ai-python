@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Coursiers - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR03.png" alt="" width="64" height="64">
+        <h1>Gestion des coursiers</h1>
+    </div>
+
+    <form class="admin-form" action="/admin/coursiers" method="get">
+        <label for="recherche-coursier">Rechercher par nom ou matricule</label>
+        <input id="recherche-coursier" name="q" type="search" value="{{ q }}">
+        <button type="submit">Rechercher</button>
+    </form>
+
+    {% if coursiers %}
+    <div class="admin-table-container">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Matricule</th>
+                    <th scope="col">Personnage</th>
+                    <th scope="col">Grade</th>
+                    <th scope="col">Compte MR</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for coursier in coursiers %}
+                <tr>
+                    <td>
+                        <a href="/admin/personnages/{{ coursier.personnage.id }}">
+                            {{ coursier.personnage.matricule }}
+                        </a>
+                    </td>
+                    <td>{{ coursier.personnage.nom }}</td>
+                    <td>{{ coursier.grade.nom }}</td>
+                    <td>
+                        {% if coursier.personnage.compte %}
+                        {{ coursier.personnage.compte.username }}
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif q %}
+    <p class="empty-state">Aucun coursier ne correspond à cette recherche.</p>
+    {% else %}
+    <p class="empty-state">Aucun profil Coursier n’est enregistré.</p>
+    {% endif %}
+</section>
+{% endblock %}

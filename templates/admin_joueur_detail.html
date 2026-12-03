@@ -6,6 +6,10 @@
 <section class="admin-page">
     <h1>Fiche du joueur</h1>
 
+    {% if erreur_suppression %}
+    <p class="form-error" role="alert">{{ erreur_suppression }}</p>
+    {% endif %}
+
     <dl class="player-details">
         <dt>Identifiant</dt>
         <dd>{{ joueur.id }}</dd>
@@ -37,6 +41,9 @@
             <button type="submit">Réactiver le joueur</button>
         </form>
         {% endif %}
+        <button class="button-danger" id="open-delete-player-dialog" type="button">
+            Supprimer le joueur
+        </button>
         <a href="/admin/joueurs">Retour à la liste</a>
     </div>
 
@@ -48,7 +55,7 @@
                 <tr>
                     <th scope="col">Matricule</th>
                     <th scope="col">Nom</th>
-                    <th scope="col">Grade</th>
+                    <th scope="col">Profils métier</th>
                 </tr>
             </thead>
             <tbody>
@@ -56,7 +63,13 @@
                 <tr>
                     <td><a href="/admin/personnages/{{ personnage.id }}">{{ personnage.matricule }}</a></td>
                     <td>{{ personnage.nom }}</td>
-                    <td>{{ personnage.grade.nom if personnage.grade else "Prestataire externe" }}</td>
+                    <td>
+                        {% if personnage.coursier %}Coursier — {{ personnage.coursier.grade.nom }}{% endif %}
+                        {% if personnage.client %}
+                        {% if personnage.coursier %}<br>{% endif %}Client
+                        {% endif %}
+                        {% if not personnage.coursier and not personnage.client %}Aucun profil{% endif %}
+                    </td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -66,4 +79,33 @@
     <p class="empty-state">Ce joueur ne possède pas encore de personnage.</p>
     {% endif %}
 </section>
+
+<dialog class="confirmation-dialog" id="delete-player-dialog"
+    aria-labelledby="delete-player-title" aria-describedby="delete-player-description">
+    <div class="confirmation-dialog__content">
+        <h2 id="delete-player-title">Supprimer {{ joueur.username }} ?</h2>
+        <p id="delete-player-description">
+            Le compte sera supprimé, mais les personnages, profils Client ou Coursier, missions
+            et affectations seront conservés. Les références au compte comme propriétaire, créateur
+            ou validateur seront effacées. Cette action est irréversible.
+        </p>
+        <div class="confirmation-dialog__actions">
+            <form method="dialog">
+                <button type="submit">Annuler</button>
+            </form>
+            <form action="/admin/joueurs/{{ joueur.id }}/supprimer" method="post">
+                <button class="button-danger" type="submit">Confirmer la suppression</button>
+            </form>
+        </div>
+    </div>
+</dialog>
+
+<script>
+    (() => {
+        const dialog = document.getElementById("delete-player-dialog");
+        const openButton = document.getElementById("open-delete-player-dialog");
+
+        openButton.addEventListener("click", () => dialog.showModal());
+    })();
+</script>
 {% endblock %}

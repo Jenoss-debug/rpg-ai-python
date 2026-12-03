@@ -5,53 +5,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import select
 
 from database.connexion import SessionLocal
-from database.models import Utilisateur, Livraison
-
-
-LIVRAISONS_DEMO = [
-    {
-        "reference": "DEMO-001",
-        "nom_client": "Auberge du Dragon",
-        "destinataire": "Auberge du Dragon",
-        "secteur_depart": "Palaiseau",
-        "secteur_arrivee": "Massy",
-        "coord_depart_x": 10,
-        "coord_depart_y": 12,
-        "coord_arrivee_x": 14,
-        "coord_arrivee_y": 12,
-        "description": "Livraison de 3 potions de soin",
-        "recompense_po": 25,
-        "statut": "a_preparer",
-    },
-    {
-        "reference": "DEMO-002",
-        "nom_client": "Marchand Gildas",
-        "destinataire": "Marchand Gildas",
-        "secteur_depart": "Massy",
-        "secteur_arrivee": "Antony",
-        "coord_depart_x": 14,
-        "coord_depart_y": 12,
-        "coord_arrivee_x": 17,
-        "coord_arrivee_y": 15,
-        "description": "Livraison de 2 épées en acier",
-        "recompense_po": 40,
-        "statut": "en_cours",
-    },
-    {
-        "reference": "DEMO-003",
-        "nom_client": "Guilde des Artisans",
-        "destinataire": "Guilde des Artisans",
-        "secteur_depart": "Antony",
-        "secteur_arrivee": "Versailles",
-        "coord_depart_x": 17,
-        "coord_depart_y": 15,
-        "coord_arrivee_x": 23,
-        "coord_arrivee_y": 19,
-        "description": "Livraison de matériaux de construction",
-        "recompense_po": 60,
-        "statut": "livree",
-    },
-]
+from database.models import Utilisateur
 
 def creer_donnees_demo():
     hasher = PasswordHasher()
@@ -121,31 +75,9 @@ def creer_donnees_demo():
 
             print("Compte coursier créé.")
 
-        print("\n--- Création des livraisons ---")
-
-        for donnees in LIVRAISONS_DEMO:
-
-            livraison_existante = db.scalar(
-                select(Livraison).where(
-                    Livraison.reference == donnees["reference"]
-                )
-            )
-
-            if livraison_existante is not None:
-                print(f"{donnees['reference']} existe déjà : ignorée.")
-                continue
-
-            livraison = Livraison(
-                **donnees,
-                coursier_id=coursier.id
-            )
-
-            db.add(livraison)
-            print(f"{donnees['reference']} ajoutée.")
-
         db.commit()
 
-        print("\nDonnées de démonstration créées avec succès !")
+        print("\nCompte de démonstration prêt.")
         print(f"Coursier : {coursier.username}")
 
 

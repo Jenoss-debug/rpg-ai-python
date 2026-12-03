@@ -19,40 +19,144 @@
     {% endif %}
 
     <form class="admin-form" action="{{ action }}" method="post">
+        {% if mode == "creation" and creation_depuis_joueur %}
+        <input type="hidden" name="joueur_id" value="{{ joueur_id }}">
+        <label class="checkbox-option" for="personnage-existant">
+            <input id="personnage-existant" name="personnage_existant" type="checkbox" value="true"
+                {% if personnage_existant %}checked{% endif %}>
+            Personnage déjà en base
+        </label>
+
+        <section id="existing-character-fields" {% if not personnage_existant %}hidden{% endif %}>
+            <label for="recherche-personnage">Rechercher par nom ou matricule</label>
+            <input id="recherche-personnage" name="recherche_personnage" type="search"
+                value="{{ recherche_personnage }}" placeholder="Nom ou matricule"
+                {% if not personnage_existant %}disabled{% endif %}>
+            <button type="submit" formaction="/admin/personnages/nouveau" formmethod="get"
+                {% if not personnage_existant %}disabled{% endif %}>
+                Rechercher
+            </button>
+
+            <fieldset class="character-search-results"
+                {% if not personnage_existant %}disabled{% endif %}>
+                <legend>Personnages disponibles sans compte associé</legend>
+                {% if personnages_existants %}
+                {% for personnage in personnages_existants %}
+                <label class="character-search-option">
+                    <input type="radio" name="personnage_existant_id" value="{{ personnage.id }}"
+                        {% if personnage_existant_id == personnage.id|string %}checked{% endif %}>
+                    {{ personnage.nom }} — {{ personnage.matricule }}
+                </label>
+                {% endfor %}
+                {% elif recherche_personnage %}
+                <p>Aucun personnage disponible ne correspond à cette recherche.</p>
+                {% else %}
+                <p>Saisissez un nom ou un matricule, puis lancez la recherche.</p>
+                {% endif %}
+                {% if personnages_existants %}
+                <p>Les 20 premiers résultats au maximum sont affichés.</p>
+                {% endif %}
+            </fieldset>
+        </section>
+
+        <section id="new-character-fields" {% if personnage_existant %}hidden{% endif %}>
+            <h2>Création d’un nouveau personnage</h2>
+            <label for="matricule">Matricule</label>
+            <input type="text" id="matricule" name="matricule" maxlength="50" value="{{ matricule }}"
+                {% if personnage_existant %}disabled{% else %}required{% endif %}>
+
+            <label for="nom">Nom</label>
+            <input type="text" id="nom" name="nom" maxlength="100" value="{{ nom }}"
+                {% if personnage_existant %}disabled{% else %}required{% endif %}>
+
+            <label for="grade_id">Grade du profil Coursier</label>
+            <select id="grade_id" name="grade_id" {% if personnage_existant %}disabled{% endif %}>
+                <option value="">Aucun profil Coursier</option>
+                {% for grade in grades %}
+                <option value="{{ grade.id }}" {% if grade_id == grade.id|string %}selected{% endif %}>
+                    {{ grade.nom }}
+                </option>
+                {% endfor %}
+            </select>
+        </section>
+        {% else %}
         <label for="matricule">Matricule</label>
         <input type="text" id="matricule" name="matricule" maxlength="50" value="{{ matricule }}" required>
 
         <label for="nom">Nom</label>
         <input type="text" id="nom" name="nom" maxlength="100" value="{{ nom }}" required>
+        {% endif %}
 
-        <label for="joueur_id">Joueur propriétaire</label>
-        <select id="joueur_id" name="joueur_id" required>
-            <option value="">Sélectionner un joueur</option>
+        {% if not creation_depuis_joueur %}
+        <label for="joueur_id">Compte MR propriétaire (facultatif)</label>
+        <select id="joueur_id" name="joueur_id">
+            <option value="">Aucun compte associé</option>
             {% for joueur in joueurs %}
-            <option value="{{ joueur.id }}" {% if joueur_id == joueur.id %}selected{% endif %}>
+            <option value="{{ joueur.id }}" {% if joueur_id == joueur.id|string %}selected{% endif %}>
                 {{ joueur.username }}{% if not joueur.is_active %} (désactivé){% endif %}
             </option>
             {% endfor %}
         </select>
+        {% endif %}
 
-        <label for="grade_id">Grade</label>
+        {% if not (mode == "creation" and creation_depuis_joueur) %}
+        <label for="grade_id">Grade du profil Coursier</label>
         <select id="grade_id" name="grade_id">
-            <option value="">Prestataire externe (aucun grade)</option>
+            <option value="">Aucun profil Coursier</option>
             {% for grade in grades %}
             <option value="{{ grade.id }}" {% if grade_id == grade.id|string %}selected{% endif %}>
                 {{ grade.nom }}
             </option>
             {% endfor %}
         </select>
+        {% endif %}
 
         <div class="admin-actions">
-            <button type="submit">Enregistrer</button>
+            <button type="submit">
+                {% if creation_depuis_joueur and personnage_existant %}
+                Associer le personnage
+                {% elif creation_depuis_joueur %}
+                Créer et ajouter le personnage
+                {% else %}
+                Enregistrer
+                {% endif %}
+            </button>
             {% if mode == "creation" %}
+            {% if creation_depuis_joueur %}
+            <a href="/admin/joueurs/{{ joueur_id }}">Annuler</a>
+            {% else %}
             <a href="/admin/personnages">Annuler</a>
+            {% endif %}
             {% else %}
             <a href="/admin/personnages/{{ personnage_id }}">Annuler</a>
             {% endif %}
         </div>
     </form>
 </section>
+
+{% if mode == "creation" and creation_depuis_joueur %}
+<script>
+    (() => {
+        const checkbox = document.getElementById("personnage-existant");
+        const existingFields = document.getElementById("existing-character-fields");
+        const newFields = document.getElementById("new-character-fields");
+
+        const updateFields = () => {
+            const useExisting = checkbox.checked;
+            existingFields.hidden = !useExisting;
+            newFields.hidden = useExisting;
+            existingFields.querySelectorAll("input, button, fieldset").forEach((field) => {
+                field.disabled = !useExisting;
+            });
+            newFields.querySelectorAll("input, select").forEach((field) => {
+                field.disabled = useExisting;
+                field.required = !useExisting && (field.id === "matricule" || field.id === "nom");
+            });
+        };
+
+        checkbox.addEventListener("change", updateFields);
+        updateFields();
+    })();
+</script>
+{% endif %}
 {% endblock %}

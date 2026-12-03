@@ -1,11 +1,20 @@
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
-from database.models import Carte, Grade, Mission, Secteur, TypeMission, Utilisateur
+from database.models import (
+    Carte,
+    Client,
+    Grade,
+    Mission,
+    Personnage,
+    Secteur,
+    TypeMission,
+    Utilisateur
+)
 from dependencies.auth import exiger_admin
 from routers.affectations import (
     STATUTS_AFFECTATION,
@@ -31,7 +40,8 @@ def _obtenir_mission(db: Session, mission_id: int) -> Mission:
             selectinload(Mission.type_mission),
             selectinload(Mission.secteur),
             selectinload(Mission.carte),
-            selectinload(Mission.grades_autorises)
+            selectinload(Mission.grades_autorises),
+            selectinload(Mission.client).selectinload(Client.personnage)
         )
         .where(Mission.id == mission_id)
     )
@@ -162,6 +172,11 @@ def _rendre_formulaire_mission(
     recompense_po: str = "",
     statut: str = "brouillon",
     grade_ids: list[int] | None = None,
+    client_lookup: str = "",
+    nouveau_client_matricule: str = "",
+    nouveau_client_nom: str = "",
+    client_description: str = "",
+    creer_client_pour_personnage: bool = False,
     mission_id: int | None = None,
     erreur: str | None = None,
     status_code: int = 200
@@ -183,6 +198,7 @@ def _rendre_formulaire_mission(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "mode": mode,
             "titre": titre,
             "description": description,
@@ -198,6 +214,16 @@ def _rendre_formulaire_mission(
             "recompense_po": recompense_po,
             "statut": statut,
             "grade_ids": grade_ids or [],
+            "client_lookup": client_lookup,
+            "nouveau_client_matricule": nouveau_client_matricule,
+            "nouveau_client_nom": nouveau_client_nom,
+            "client_description": client_description,
+            "creer_client_pour_personnage": creer_client_pour_personnage,
+            "personnages_client": db.scalars(
+                select(Personnage)
+                .options(selectinload(Personnage.client))
+                .order_by(Personnage.matricule)
+            ).all(),
             "mission_id": mission_id,
             "erreur": erreur,
             "types_missions": db.scalars(
@@ -252,10 +278,114 @@ def _charger_liste_missions(db: Session) -> list[Mission]:
         .options(
             selectinload(Mission.type_mission),
             selectinload(Mission.secteur),
-            selectinload(Mission.carte)
+            selectinload(Mission.carte),
+            selectinload(Mission.client).selectinload(Client.personnage)
         )
         .order_by(Mission.created_at.desc(), Mission.id.desc())
     ).all()
+
+
+def _resoudre_client(
+    db: Session,
+    recherche: str,
+    nouveau_matricule: str,
+    nouveau_nom: str,
+    description: str,
+    creer_profil_personnage: bool,
+    createur_id: int
+) -> tuple[Client | None, str | None]:
+    recherche = recherche.strip()
+    nouveau_matricule = nouveau_matricule.strip()
+    nouveau_nom = nouveau_nom.strip()
+    description = description.strip()
+
+    personnage = None
+    if recherche:
+        valeur = recherche.lower()
+        personnages = db.scalars(
+            select(Personnage)
+            .options(selectinload(Personnage.client))
+            .where(
+                or_(
+                    func.lower(Personnage.matricule) == valeur,
+                    func.lower(Personnage.nom) == valeur
+                )
+            )
+        ).all()
+        if len(personnages) > 1:
+            return None, (
+                "Plusieurs personnages correspondent à cette recherche. "
+                "Utilisez leur matricule pour les distinguer."
+            )
+        if personnages:
+            personnage = personnages[0]
+            if personnage.client is not None:
+                return personnage.client, None
+            if not creer_profil_personnage:
+                return None, (
+                    "Ce personnage n’a pas encore de profil Client. "
+                    "Confirmez sa création en cochant la case correspondante."
+                )
+
+    if personnage is not None:
+        return Client(
+            personnage_id=personnage.id,
+            description=description or None
+        ), None
+
+    if not nouveau_matricule and not nouveau_nom:
+        if recherche:
+            return None, (
+                "Aucun personnage ne correspond. Pour créer une nouvelle "
+                "identité, renseignez son nom et son matricule."
+            )
+        return None, None
+    if not nouveau_matricule or not nouveau_nom:
+        return None, (
+            "Pour créer un nouveau personnage, le nom et le matricule "
+            "sont obligatoires."
+        )
+    if len(nouveau_matricule) > 50:
+        return None, "Le matricule du client ne peut pas dépasser 50 caractères."
+    if len(nouveau_nom) > 100:
+        return None, "Le nom du personnage ne peut pas dépasser 100 caractères."
+
+    personnages = db.scalars(
+        select(Personnage)
+        .options(selectinload(Personnage.client))
+        .where(func.lower(Personnage.matricule) == nouveau_matricule.lower())
+    ).all()
+    if len(personnages) > 1:
+        return None, (
+            "Plusieurs personnages correspondent à ce matricule. "
+            "Vérifiez les données avant de créer le client."
+        )
+    if personnages:
+        personnage = personnages[0]
+        if personnage.client is not None:
+            return personnage.client, None
+        if not creer_profil_personnage:
+            return None, (
+                "Ce matricule appartient déjà à un personnage sans profil "
+                "Client. Confirmez sa création en cochant la case correspondante."
+            )
+    else:
+        personnage = Personnage(
+            matricule=nouveau_matricule,
+            nom=nouveau_nom,
+            utilisateur_id=None,
+            cree_par_utilisateur_id=createur_id
+        )
+
+    if personnage.id is not None:
+        return Client(
+            personnage_id=personnage.id,
+            description=description or None
+        ), None
+    return Client(
+        personnage=personnage,
+        description=description or None
+    ), None
 
 
 @router.get("/admin/missions")
@@ -270,6 +400,7 @@ def liste_missions(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "missions": _charger_liste_missions(db),
             "libelles_statuts": STATUTS_MISSION
         }
@@ -307,6 +438,11 @@ def creer_mission(
     arrivee_y: str | None = Form(None),
     recompense_po: str = Form(""),
     grade_ids: list[int] = Form([]),
+    client_lookup: str = Form(""),
+    nouveau_client_matricule: str = Form(""),
+    nouveau_client_nom: str = Form(""),
+    client_description: str = Form(""),
+    creer_client_pour_personnage: bool = Form(False),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -321,8 +457,17 @@ def creer_mission(
         carte_id,
         (depart_x, depart_y, arrivee_x, arrivee_y)
     )
+    client, erreur_client = _resoudre_client(
+        db,
+        client_lookup,
+        nouveau_client_matricule,
+        nouveau_client_nom,
+        client_description,
+        creer_client_pour_personnage,
+        administrateur.id
+    )
     if erreur is None:
-        erreur = erreur_refs or erreur_coordonnees
+        erreur = erreur_refs or erreur_coordonnees or erreur_client
 
     if erreur:
         return _rendre_formulaire_mission(
@@ -344,6 +489,11 @@ def creer_mission(
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
+            client_lookup=client_lookup,
+            nouveau_client_matricule=nouveau_client_matricule,
+            nouveau_client_nom=nouveau_client_nom,
+            client_description=client_description,
+            creer_client_pour_personnage=creer_client_pour_personnage,
             erreur=erreur,
             status_code=400
         )
@@ -362,6 +512,7 @@ def creer_mission(
         arrivee_y=coordonnees[3],
         recompense_po=recompense,
         statut=statut,
+        client=client,
         cree_par_utilisateur_id=administrateur.id,
         grades_autorises=grades
     )
@@ -389,6 +540,11 @@ def creer_mission(
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
+            client_lookup=client_lookup,
+            nouveau_client_matricule=nouveau_client_matricule,
+            nouveau_client_nom=nouveau_client_nom,
+            client_description=client_description,
+            creer_client_pour_personnage=creer_client_pour_personnage,
             erreur="Une référence sélectionnée n’est plus valide.",
             status_code=409
         )
@@ -407,7 +563,7 @@ def fiche_mission(
     db: Session = Depends(get_db)
 ):
     mission = _obtenir_mission(db, mission_id)
-    affectations, personnages_disponibles = charger_donnees_affectations(
+    affectations, coursiers_disponibles = charger_donnees_affectations(
         db,
         mission
     )
@@ -417,9 +573,10 @@ def fiche_mission(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "mission": mission,
             "affectations": affectations,
-            "personnages_disponibles": personnages_disponibles,
+            "coursiers_disponibles": coursiers_disponibles,
             "statuts_affectation": STATUTS_AFFECTATION,
             "peut_gerer_affectations": True,
             "libelle_statut": STATUTS_MISSION[mission.statut],
@@ -455,6 +612,11 @@ def formulaire_modifier_mission(
         depart_y=mission.depart_y,
         arrivee_x=mission.arrivee_x,
         arrivee_y=mission.arrivee_y,
+        client_lookup=(
+            mission.client.personnage.matricule
+            if mission.client is not None
+            else ""
+        ),
         recompense_po=(
             str(mission.recompense_po)
             if mission.recompense_po is not None
@@ -484,6 +646,11 @@ def modifier_mission(
     arrivee_y: str | None = Form(None),
     recompense_po: str = Form(""),
     grade_ids: list[int] = Form([]),
+    client_lookup: str = Form(""),
+    nouveau_client_matricule: str = Form(""),
+    nouveau_client_nom: str = Form(""),
+    client_description: str = Form(""),
+    creer_client_pour_personnage: bool = Form(False),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -505,8 +672,17 @@ def modifier_mission(
             mission.arrivee_y
         )
     )
+    client, erreur_client = _resoudre_client(
+        db,
+        client_lookup,
+        nouveau_client_matricule,
+        nouveau_client_nom,
+        client_description,
+        creer_client_pour_personnage,
+        administrateur.id
+    )
     if erreur is None:
-        erreur = erreur_refs or erreur_coordonnees
+        erreur = erreur_refs or erreur_coordonnees or erreur_client
 
     if erreur:
         return _rendre_formulaire_mission(
@@ -528,6 +704,11 @@ def modifier_mission(
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
+            client_lookup=client_lookup,
+            nouveau_client_matricule=nouveau_client_matricule,
+            nouveau_client_nom=nouveau_client_nom,
+            client_description=client_description,
+            creer_client_pour_personnage=creer_client_pour_personnage,
             mission_id=mission.id,
             erreur=erreur,
             status_code=400
@@ -547,6 +728,7 @@ def modifier_mission(
     mission.arrivee_y = coordonnees[3]
     mission.recompense_po = recompense
     mission.statut = statut
+    mission.client = client
     mission.grades_autorises = grades
     try:
         db.commit()
@@ -571,6 +753,11 @@ def modifier_mission(
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
+            client_lookup=client_lookup,
+            nouveau_client_matricule=nouveau_client_matricule,
+            nouveau_client_nom=nouveau_client_nom,
+            client_description=client_description,
+            creer_client_pour_personnage=creer_client_pour_personnage,
             mission_id=mission_id,
             erreur="Une référence sélectionnée n’est plus valide.",
             status_code=409

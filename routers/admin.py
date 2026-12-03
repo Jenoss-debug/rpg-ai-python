@@ -4,12 +4,21 @@ from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
-from database.models import Carte, CaseCarte, Grade, Personnage, Utilisateur
+from database.models import (
+    Affectation,
+    Carte,
+    CaseCarte,
+    Coursier,
+    Grade,
+    Mission,
+    Personnage,
+    Utilisateur
+)
 from dependencies.auth import exiger_acces_preparation_itineraires, exiger_admin
 from routers.templates import templates
 
@@ -58,7 +67,8 @@ def _obtenir_personnage(db: Session, personnage_id: int) -> Personnage:
         select(Personnage)
         .options(
             selectinload(Personnage.compte),
-            selectinload(Personnage.grade),
+            selectinload(Personnage.coursier).selectinload(Coursier.grade),
+            selectinload(Personnage.client),
             selectinload(Personnage.createur)
         )
         .where(Personnage.id == personnage_id)
@@ -90,6 +100,26 @@ def _obtenir_grade_optionnel(
     return identifiant, None
 
 
+def _obtenir_joueur_optionnel(
+    db: Session,
+    joueur_id: str
+) -> tuple[int | None, str | None]:
+    joueur_id = joueur_id.strip()
+    if not joueur_id:
+        return None, None
+
+    try:
+        identifiant = int(joueur_id)
+    except ValueError:
+        return None, "Le joueur sélectionné est invalide."
+
+    try:
+        joueur = _obtenir_joueur(db, identifiant)
+    except HTTPException:
+        return None, "Le joueur sélectionné est introuvable."
+    return joueur.id, None
+
+
 def _erreur_unicite_matricule(
     db: Session,
     matricule: str,
@@ -101,6 +131,29 @@ def _erreur_unicite_matricule(
     if db.scalar(select(Personnage.id).where(*conditions)) is not None:
         return "Ce matricule est déjà utilisé."
     return None
+
+
+def _chercher_personnages_disponibles(
+    db: Session,
+    recherche: str
+) -> list[Personnage]:
+    recherche = recherche.strip()
+    if not recherche:
+        return []
+
+    motif = f"%{recherche}%"
+    return db.scalars(
+        select(Personnage)
+        .where(
+            Personnage.utilisateur_id.is_(None),
+            or_(
+                Personnage.nom.ilike(motif),
+                Personnage.matricule.ilike(motif)
+            )
+        )
+        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+        .limit(20)
+    ).all()
 
 
 def _rendre_formulaire_joueur(
@@ -119,6 +172,7 @@ def _rendre_formulaire_joueur(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "mode": mode,
             "username": username,
             "email": email,
@@ -136,24 +190,42 @@ def _rendre_formulaire_personnage(
     mode: str,
     matricule: str = "",
     nom: str = "",
-    joueur_id: int | None = None,
+    joueur_id: int | str | None = None,
     grade_id: str = "",
     personnage_id: int | None = None,
     erreur: str | None = None,
-    status_code: int = 200
+    status_code: int = 200,
+    personnage_existant: bool | None = None,
+    recherche_personnage: str = "",
+    personnage_existant_id: str = ""
 ):
+    creation_depuis_joueur = mode == "creation" and joueur_id is not None
+    if personnage_existant is None:
+        personnage_existant = creation_depuis_joueur
+    recherche_personnage = recherche_personnage.strip()
+
     return templates.TemplateResponse(
         request=request,
         name="admin_personnage_form.html",
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "mode": mode,
             "matricule": matricule,
             "nom": nom,
-            "joueur_id": joueur_id,
+            "joueur_id": str(joueur_id) if joueur_id is not None else "",
             "grade_id": grade_id,
             "personnage_id": personnage_id,
+            "creation_depuis_joueur": creation_depuis_joueur,
+            "personnage_existant": personnage_existant,
+            "recherche_personnage": recherche_personnage,
+            "personnage_existant_id": personnage_existant_id,
+            "personnages_existants": (
+                _chercher_personnages_disponibles(db, recherche_personnage)
+                if creation_depuis_joueur and recherche_personnage
+                else []
+            ),
             "erreur": erreur,
             "joueurs": _lister_joueurs(db),
             "grades": db.scalars(select(Grade).order_by(Grade.rang)).all()
@@ -395,8 +467,49 @@ def liste_joueurs(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "joueurs": joueurs,
             "nombre_personnages_par_joueur": nombre_personnages_par_joueur
+        }
+    )
+
+
+@router.get("/admin/coursiers")
+def liste_coursiers(
+    request: Request,
+    q: str = "",
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db)
+):
+    recherche = q.strip()
+    requete = (
+        select(Coursier)
+        .join(Coursier.personnage)
+        .options(
+            selectinload(Coursier.grade),
+            selectinload(Coursier.personnage)
+            .selectinload(Personnage.compte)
+        )
+        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+    )
+    if recherche:
+        motif = f"%{recherche}%"
+        requete = requete.where(
+            or_(
+                Personnage.nom.ilike(motif),
+                Personnage.matricule.ilike(motif)
+            )
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="admin_coursiers.html",
+        context={
+            "utilisateur": administrateur,
+            "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
+            "coursiers": db.scalars(requete).all(),
+            "q": recherche
         }
     )
 
@@ -587,17 +700,68 @@ def reactiver_joueur(
     )
 
 
+def _detacher_references_joueur(
+    db: Session,
+    joueur: Utilisateur
+) -> None:
+    db.execute(
+        update(Personnage)
+        .where(Personnage.utilisateur_id == joueur.id)
+        .values(utilisateur_id=None)
+    )
+    db.execute(
+        update(Personnage)
+        .where(Personnage.cree_par_utilisateur_id == joueur.id)
+        .values(cree_par_utilisateur_id=None)
+    )
+    db.execute(
+        update(Mission)
+        .where(Mission.cree_par_utilisateur_id == joueur.id)
+        .values(cree_par_utilisateur_id=None)
+    )
+    db.execute(
+        update(Affectation)
+        .where(Affectation.validee_par_utilisateur_id == joueur.id)
+        .values(validee_par_utilisateur_id=None)
+    )
+
+
+@router.post("/admin/joueurs/{joueur_id}/supprimer")
+def supprimer_joueur(
+    joueur_id: int,
+    db: Session = Depends(get_db),
+    _: Utilisateur = Depends(exiger_admin)
+):
+    joueur = _obtenir_joueur(db, joueur_id)
+    try:
+        _detacher_references_joueur(db, joueur)
+        db.delete(joueur)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return RedirectResponse(
+            url=f"/admin/joueurs/{joueur_id}?suppression_refusee=1",
+            status_code=303
+        )
+
+    return RedirectResponse(url="/admin/joueurs", status_code=303)
+
+
 @router.get("/admin/joueurs/{joueur_id}")
 def fiche_joueur(
     request: Request,
     joueur_id: int,
+    suppression_refusee: bool = False,
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
     joueur = _obtenir_joueur(db, joueur_id)
     personnages = db.scalars(
         select(Personnage)
-        .options(selectinload(Personnage.grade))
+        .options(
+            selectinload(Personnage.coursier).selectinload(Coursier.grade),
+            selectinload(Personnage.client)
+        )
         .where(Personnage.utilisateur_id == joueur.id)
         .order_by(Personnage.matricule, Personnage.id)
     ).all()
@@ -607,8 +771,15 @@ def fiche_joueur(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "joueur": joueur,
-            "personnages": personnages
+            "personnages": personnages,
+            "erreur_suppression": (
+                "La suppression a échoué car des données liées subsistent. "
+                "Aucune modification n’a été conservée."
+                if suppression_refusee
+                else None
+            )
         }
     )
 
@@ -623,7 +794,8 @@ def liste_personnages(
         select(Personnage)
         .options(
             selectinload(Personnage.compte),
-            selectinload(Personnage.grade)
+            selectinload(Personnage.coursier).selectinload(Coursier.grade),
+            selectinload(Personnage.client)
         )
         .order_by(Personnage.matricule, Personnage.id)
     ).all()
@@ -633,6 +805,7 @@ def liste_personnages(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "personnages": personnages
         }
     )
@@ -642,6 +815,7 @@ def liste_personnages(
 def formulaire_nouveau_personnage(
     request: Request,
     joueur_id: int | None = None,
+    recherche_personnage: str = "",
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -652,31 +826,99 @@ def formulaire_nouveau_personnage(
         administrateur,
         db,
         mode="creation",
-        joueur_id=joueur_id
+        joueur_id=joueur_id,
+        recherche_personnage=recherche_personnage
     )
 
 
 @router.post("/admin/personnages")
 def creer_personnage(
     request: Request,
-    matricule: str = Form(...),
-    nom: str = Form(...),
-    joueur_id: int = Form(...),
+    matricule: str = Form(""),
+    nom: str = Form(""),
+    joueur_id: str = Form(""),
     grade_id: str = Form(""),
+    personnage_existant: bool = Form(False),
+    personnage_existant_id: str = Form(""),
+    recherche_personnage: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
     matricule = matricule.strip()
     nom = nom.strip()
+    recherche_personnage = recherche_personnage.strip()
     erreur = None
     status_code = 400
+
+    joueur_id_valide, erreur_joueur = _obtenir_joueur_optionnel(db, joueur_id)
+    if erreur_joueur is not None:
+        erreur = erreur_joueur
+
+    if personnage_existant:
+        if erreur is None and joueur_id_valide is None:
+            erreur = "Sélectionnez un joueur pour associer le personnage."
+        if erreur is None and not personnage_existant_id.strip():
+            erreur = "Sélectionnez un personnage déjà enregistré."
+
+        if erreur is None:
+            try:
+                personnage_id_selectionne = int(personnage_existant_id)
+            except ValueError:
+                erreur = "Le personnage sélectionné est invalide."
+            else:
+                try:
+                    association = db.execute(
+                        update(Personnage)
+                        .where(
+                            Personnage.id == personnage_id_selectionne,
+                            Personnage.utilisateur_id.is_(None)
+                        )
+                        .values(utilisateur_id=joueur_id_valide)
+                    )
+                    if association.rowcount != 1:
+                        db.rollback()
+                        erreur = (
+                            "Ce personnage est introuvable ou déjà associé à "
+                            "un compte."
+                        )
+                        status_code = 409
+                    else:
+                        db.commit()
+                        return RedirectResponse(
+                            url=f"/admin/joueurs/{joueur_id_valide}",
+                            status_code=303
+                        )
+                except IntegrityError:
+                    db.rollback()
+                    erreur = (
+                        "Ce personnage vient d’être associé à un compte. "
+                        "Actualisez la recherche avant de réessayer."
+                    )
+                    status_code = 409
+
+        return _rendre_formulaire_personnage(
+            request,
+            administrateur,
+            db,
+            mode="creation",
+            joueur_id=joueur_id,
+            erreur=erreur,
+            status_code=status_code,
+            personnage_existant=True,
+            recherche_personnage=recherche_personnage,
+            personnage_existant_id=personnage_existant_id
+        )
+
     if not matricule or not nom:
-        erreur = "Le matricule et le nom sont obligatoires."
+        if erreur is None:
+            erreur = "Le matricule et le nom sont obligatoires."
     elif len(matricule) > 50:
-        erreur = "Le matricule ne peut pas dépasser 50 caractères."
+        if erreur is None:
+            erreur = "Le matricule ne peut pas dépasser 50 caractères."
     elif len(nom) > 100:
-        erreur = "Le nom ne peut pas dépasser 100 caractères."
-    else:
+        if erreur is None:
+            erreur = "Le nom ne peut pas dépasser 100 caractères."
+    elif erreur is None:
         erreur = _erreur_unicite_matricule(db, matricule)
         if erreur:
             status_code = 409
@@ -696,16 +938,21 @@ def creer_personnage(
             joueur_id=joueur_id,
             grade_id=grade_id,
             erreur=erreur,
-            status_code=status_code
+            status_code=status_code,
+            personnage_existant=False,
+            recherche_personnage=recherche_personnage
         )
 
-    _obtenir_joueur(db, joueur_id)
     personnage = Personnage(
         matricule=matricule,
         nom=nom,
-        utilisateur_id=joueur_id,
-        grade_id=grade_id_valide,
-        cree_par_utilisateur_id=administrateur.id
+        utilisateur_id=joueur_id_valide,
+        cree_par_utilisateur_id=administrateur.id,
+        coursier=(
+            Coursier(grade_id=grade_id_valide)
+            if grade_id_valide is not None
+            else None
+        )
     )
     db.add(personnage)
     try:
@@ -722,13 +969,17 @@ def creer_personnage(
             joueur_id=joueur_id,
             grade_id=grade_id,
             erreur="Le matricule est déjà utilisé ou une référence n’est plus valide.",
-            status_code=409
+            status_code=409,
+            personnage_existant=False,
+            recherche_personnage=recherche_personnage
         )
 
-    return RedirectResponse(
-        url=f"/admin/personnages/{personnage.id}",
-        status_code=303
-    )
+    if joueur_id_valide is not None:
+        return RedirectResponse(
+            url=f"/admin/joueurs/{joueur_id_valide}",
+            status_code=303
+        )
+    return RedirectResponse(url=f"/admin/personnages/{personnage.id}", status_code=303)
 
 
 @router.get("/admin/personnages/{personnage_id}/modifier")
@@ -747,7 +998,11 @@ def formulaire_modifier_personnage(
         matricule=personnage.matricule,
         nom=personnage.nom,
         joueur_id=personnage.utilisateur_id,
-        grade_id=str(personnage.grade_id or ""),
+        grade_id=(
+            str(personnage.coursier.grade_id)
+            if personnage.coursier is not None
+            else ""
+        ),
         personnage_id=personnage.id
     )
 
@@ -758,7 +1013,7 @@ def modifier_personnage(
     personnage_id: int,
     matricule: str = Form(...),
     nom: str = Form(...),
-    joueur_id: int = Form(...),
+    joueur_id: str = Form(""),
     grade_id: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
@@ -779,9 +1034,26 @@ def modifier_personnage(
         if erreur:
             status_code = 409
 
+    joueur_id_valide, erreur_joueur = _obtenir_joueur_optionnel(db, joueur_id)
+    if erreur is None and erreur_joueur is not None:
+        erreur = erreur_joueur
     grade_id_valide, erreur_grade = _obtenir_grade_optionnel(db, grade_id)
     if erreur is None and erreur_grade is not None:
         erreur = erreur_grade
+    if (
+        erreur is None
+        and grade_id_valide is None
+        and personnage.coursier is not None
+        and db.scalar(
+            select(Affectation.id)
+            .where(Affectation.coursier_id == personnage.coursier.id)
+            .limit(1)
+        ) is not None
+    ):
+        erreur = (
+            "Le profil Coursier ne peut pas être retiré car il possède "
+            "des affectations de mission."
+        )
 
     if erreur:
         return _rendre_formulaire_personnage(
@@ -798,12 +1070,17 @@ def modifier_personnage(
             status_code=status_code
         )
 
-    _obtenir_joueur(db, joueur_id)
     personnage_id = personnage.id
     personnage.matricule = matricule
     personnage.nom = nom
-    personnage.utilisateur_id = joueur_id
-    personnage.grade_id = grade_id_valide
+    personnage.utilisateur_id = joueur_id_valide
+    if grade_id_valide is None:
+        if personnage.coursier is not None:
+            db.delete(personnage.coursier)
+    elif personnage.coursier is None:
+        personnage.coursier = Coursier(grade_id=grade_id_valide)
+    else:
+        personnage.coursier.grade_id = grade_id_valide
     try:
         db.commit()
     except IntegrityError:
@@ -842,12 +1119,8 @@ def fiche_personnage(
         context={
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "personnage": personnage,
-            "libelle_grade": (
-                personnage.grade.nom
-                if personnage.grade is not None
-                else "Prestataire externe"
-            )
         }
     )
 
@@ -906,6 +1179,7 @@ def administration_cartes(
         context={
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
             "cartes": db.scalars(
                 select(Carte)
                 .where(Carte.code.in_(CARTES_ADMINISTRABLES))

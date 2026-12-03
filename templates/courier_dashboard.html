@@ -1,25 +1,26 @@
 {% extends "base.html" %}
 
-{% block title %}Mon espace coursier - Médiéval Relais{% endblock %}
+{% block title %}Mes missions - Médiéval Relais{% endblock %}
 
 {% block content %}
 <section class="dashboard">
-    <h1>Mes livraisons</h1>
-    <p>Bonjour {{ utilisateur.username }}, seules vos livraisons vous sont affichées.</p>
+    <h1>Mes missions</h1>
+    <p>Bonjour {{ utilisateur.username }}, voici les missions affectées à vos profils Coursier.</p>
 
-    {% if livraisons %}
-    <div class="delivery-list">
-        {% for livraison in livraisons %}
-        <article class="delivery-card">
-            <h2>{{ livraison.reference }} — {{ livraison.destinataire }}</h2>
-            <p>{{ livraison.secteur_depart }} → {{ livraison.secteur_arrivee }}</p>
-            <p>{{ livraison.description }}</p>
-            <p>Statut : <strong>{{ libelles_statuts.get(livraison.statut, livraison.statut) }}</strong></p>
+    {% if affectations %}
+    <div class="mission-list">
+        {% for affectation in affectations %}
+        <article class="mission-card">
+            <h2>{{ affectation.mission.titre }}</h2>
+            <p>Statut : <strong>{{ libelles_statuts.get(affectation.statut, affectation.statut) }}</strong></p>
+            {% if affectation.prime_po is not none %}
+            <p>Prime : {{ affectation.prime_po }} PO</p>
+            {% endif %}
         </article>
         {% endfor %}
     </div>
     {% else %}
-    <p class="empty-state">Aucune livraison ne vous est attribuée pour le moment.</p>
+    <p class="empty-state">Aucune mission ne vous est affectée pour le moment.</p>
     {% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% if mode == "creation" %}
+{% set titre_page = "Créer un client" %}
+{% set action = "/clients" %}
+{% else %}
+{% set titre_page = "Modifier la description du client" %}
+{% set action = "/clients/" ~ client_id ~ "/modifier" %}
+{% endif %}
+
+{% block title %}{{ titre_page }} - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <h1>{{ titre_page }}</h1>
+
+    {% if erreur %}
+    <p class="form-error" role="alert">{{ erreur }}</p>
+    {% endif %}
+
+    <form class="admin-form" action="{{ action }}" method="post">
+        {% if mode == "creation" %}
+        <label for="matricule">Matricule Angémoniaque</label>
+        <input id="matricule" name="matricule" maxlength="50" value="{{ matricule }}" required>
+
+        <label for="nom">Nom du personnage (requis pour une nouvelle identité)</label>
+        <input id="nom" name="nom" maxlength="100" value="{{ nom }}">
+        <p>Si ce matricule existe déjà, son personnage sera réutilisé sans modifier son identité; le nom peut rester vide.</p>
+        {% else %}
+        <p><strong>Personnage :</strong> {{ nom }} — {{ matricule }}</p>
+        {% endif %}
+
+        <label for="description">Description (facultative)</label>
+        <textarea id="description" name="description">{{ description }}</textarea>
+
+        <div class="admin-actions">
+            <button type="submit">Enregistrer</button>
+            {% if mode == "creation" %}
+            <a href="/clients">Annuler</a>
+            {% else %}
+            <a href="/clients/{{ client_id }}">Annuler</a>
+            {% endif %}
+        </div>
+    </form>
+</section>
+{% endblock %}

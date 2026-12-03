@@ -65,10 +65,11 @@ def connecter(
     request.session.clear()
     request.session["user_id"] = utilisateur.id
 
-    return RedirectResponse(url="/", status_code=303)
+    destination = "/admin" if utilisateur.role == "admin" else "/coursier"
+    return RedirectResponse(url=destination, status_code=303)
 
 
 @router.post("/logout")
 def deconnecter(request: Request):
     request.session.clear()
-    return RedirectResponse(url="/login", status_code=303)
+    return RedirectResponse(url="/", status_code=303)

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Clients - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR04.png" alt="" width="64" height="64">
+        <h1>Clients</h1>
+    </div>
+    <div class="admin-actions">
+        <form class="admin-form" action="/clients" method="get">
+            <label for="recherche-client">Rechercher par nom ou matricule</label>
+            <input id="recherche-client" name="q" type="search" value="{{ q }}">
+            <button type="submit">Rechercher</button>
+        </form>
+        <a class="button-link" href="/clients/nouveau">Créer un client</a>
+    </div>
+
+    {% if clients %}
+    <div class="admin-table-container">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th scope="col">Matricule</th>
+                    <th scope="col">Personnage</th>
+                    <th scope="col">Profil métier</th>
+                    <th scope="col">Compte MR</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                <tr>
+                    <td>
+                        <a href="/clients/{{ client.id }}">{{ client.personnage.matricule }}</a>
+                    </td>
+                    <td>{{ client.personnage.nom }}</td>
+                    <td>
+                        Client{% if client.personnage.coursier %} · Coursier
+                        ({{ client.personnage.coursier.grade.nom }}){% endif %}
+                    </td>
+                    <td>
+                        {% if client.personnage.compte %}
+                        {{ client.personnage.compte.username }}
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif q %}
+    <p class="empty-state">Aucun client ne correspond à cette recherche.</p>
+    {% else %}
+    <p class="empty-state">Aucun client n’est enregistré.</p>
+    {% endif %}
+</section>
+{% endblock %}

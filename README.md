@@ -26,13 +26,29 @@ python -m database.seed_demo
 ```
 
 Le script demande un identifiant, une adresse e-mail et un mot de passe
-(12 caractères minimum), crée le compte coursier si nécessaire, puis ajoute
-trois livraisons de démonstration qui lui sont attribuées. Les identifiants ne
-sont pas enregistrés dans le code.
+(12 caractères minimum), puis crée le compte coursier si nécessaire. Il ne
+crée plus de livraisons de démonstration. Les identifiants ne sont pas
+enregistrés dans le code.
+
+La migration `0009_remove_legacy_livraisons` supprime la table historique
+`livraisons` et son contenu. Cette suppression n’est pas réversible pour les
+données; un downgrade recrée une table vide.
+
+La migration `0010_nullable_user_attributions` permet de supprimer un compte
+joueur sans supprimer ses personnages, profils Client ou Coursier, missions
+et affectations. Les liens au compte (propriétaire, créateur ou validateur)
+sont détachés; appliquez les migrations avant d’utiliser cette suppression.
 
 La page `/preparation-itineraires` est accessible aux administrateurs et aux
-coursiers possédant un personnage avec un grade. Elle affiche uniquement la
-carte Terre Neutre, hexagonale, déplaçable et zoomable à la souris. Le joueur
+joueurs possédant au moins un profil Coursier, quel que soit son grade. La
+rubrique `/clients` est accessible aux administrateurs et aux joueurs ayant
+au moins un profil Coursier de rang 1, 2 ou 3. Elle permet de rechercher et
+gérer les profils Client rattachés aux personnages. Les affectations de
+missions sont liées aux profils Coursier; les anciennes affectations qui ne
+peuvent pas être converties restent conservées comme historiques.
+
+La page `/preparation-itineraires` affiche uniquement la carte Terre Neutre,
+hexagonale, déplaçable et zoomable à la souris. Le joueur
 peut choisir un départ et une arrivée par coordonnées ou en cliquant sur les
 cases, puis calculer un itinéraire optimal avec A*. Le coût d’une étape est
 celui de la case d’arrivée; la case de départ n’ajoute aucun coût. Le chemin

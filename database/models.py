@@ -139,87 +139,6 @@ class Utilisateur(Base):
 
 
 
-class Livraison(Base):
-    __tablename__ = "livraisons"
-
-    __table_args__ = (
-        CheckConstraint(
-            "statut IN ('a_preparer', 'en_cours', 'livree')",
-            name="ck_livraisons_statut"
-        ),
-        CheckConstraint(
-            "recompense_po >= 0",
-            name="ck_livraisons_recompense"
-        ),
-    )
-
-    id: Mapped[int] = mapped_column(
-        Integer,
-        primary_key=True
-    )
-
-    reference: Mapped[str] = mapped_column(
-        String(30),
-        unique=True,
-        nullable=False
-    )
-
-    nom_client: Mapped[str | None] = mapped_column(
-        String(100),
-        nullable=True
-    )
-
-    destinataire: Mapped[str] = mapped_column(
-        String(100),
-        nullable=False
-    )
-
-    secteur_depart: Mapped[str] = mapped_column(
-        String(100),
-        nullable=False
-    )
-
-    secteur_arrivee: Mapped[str] = mapped_column(
-        String(100),
-        nullable=False
-    )
-
-    coord_depart_x: Mapped[int | None] = mapped_column(Integer)
-    coord_depart_y: Mapped[int | None] = mapped_column(Integer)
-
-    coord_arrivee_x: Mapped[int | None] = mapped_column(Integer)
-    coord_arrivee_y: Mapped[int | None] = mapped_column(Integer)
-
-    description: Mapped[str] = mapped_column(
-        Text,
-        nullable=False
-    )
-
-    recompense_po: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-        default=0
-    )
-
-    statut: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
-        default="a_preparer"
-    )
-
-    coursier_id: Mapped[int] = mapped_column(
-        ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
-        nullable=False,
-        index=True
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now()
-    )
-
-
 class Grade(Base):
     __tablename__ = "grades"
 
@@ -233,13 +152,67 @@ class Grade(Base):
     nom: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     rang: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    personnages: Mapped[list[Personnage]] = relationship(
+    coursiers: Mapped[list[Coursier]] = relationship(
         back_populates="grade"
     )
     missions_autorisees: Mapped[list[Mission]] = relationship(
         secondary="mission_grades",
         back_populates="grades_autorises"
     )
+
+
+class Coursier(Base):
+    __tablename__ = "coursiers"
+
+    __table_args__ = (
+        Index("ix_coursiers_grade_id", "grade_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    personnage_id: Mapped[int] = mapped_column(
+        ForeignKey("personnages.id", ondelete="RESTRICT"),
+        unique=True,
+        nullable=False
+    )
+    grade_id: Mapped[int] = mapped_column(
+        ForeignKey("grades.id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    personnage: Mapped[Personnage] = relationship(
+        back_populates="coursier"
+    )
+    grade: Mapped[Grade] = relationship(back_populates="coursiers")
+    affectations: Mapped[list[Affectation]] = relationship(
+        back_populates="coursier"
+    )
+
+
+class Client(Base):
+    __tablename__ = "clients"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    personnage_id: Mapped[int] = mapped_column(
+        ForeignKey("personnages.id", ondelete="RESTRICT"),
+        unique=True,
+        nullable=False
+    )
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    personnage: Mapped[Personnage] = relationship(
+        back_populates="client"
+    )
+    missions: Mapped[list[Mission]] = relationship(back_populates="client")
 
 
 class Secteur(Base):
@@ -291,23 +264,18 @@ class Personnage(Base):
 
     __table_args__ = (
         Index("ix_personnages_utilisateur_id", "utilisateur_id"),
-        Index("ix_personnages_grade_id", "grade_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     matricule: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     nom: Mapped[str] = mapped_column(String(100), nullable=False)
-    utilisateur_id: Mapped[int] = mapped_column(
+    utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
-        nullable=False
-    )
-    grade_id: Mapped[int | None] = mapped_column(
-        ForeignKey("grades.id", ondelete="RESTRICT"),
         nullable=True
     )
-    cree_par_utilisateur_id: Mapped[int] = mapped_column(
+    cree_par_utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
-        nullable=False
+        nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -315,18 +283,25 @@ class Personnage(Base):
         server_default=func.now()
     )
 
-    compte: Mapped[Utilisateur] = relationship(
+    compte: Mapped[Utilisateur | None] = relationship(
         back_populates="personnages",
         foreign_keys=[utilisateur_id]
     )
-    createur: Mapped[Utilisateur] = relationship(
+    createur: Mapped[Utilisateur | None] = relationship(
         back_populates="personnages_crees",
         foreign_keys=[cree_par_utilisateur_id]
     )
-    grade: Mapped[Grade | None] = relationship(back_populates="personnages")
-    affectations: Mapped[list[Affectation]] = relationship(
+    coursier: Mapped[Coursier | None] = relationship(
         back_populates="personnage",
-        foreign_keys="Affectation.personnage_id"
+        uselist=False
+    )
+    client: Mapped[Client | None] = relationship(
+        back_populates="personnage",
+        uselist=False
+    )
+    affectations_historiques: Mapped[list[Affectation]] = relationship(
+        back_populates="personnage_historique",
+        foreign_keys="Affectation.personnage_historique_id"
     )
     affectations_comme_recrue: Mapped[list[Affectation]] = relationship(
         back_populates="recrue",
@@ -350,6 +325,7 @@ class Mission(Base):
         Index("ix_missions_secteur_id", "secteur_id"),
         Index("ix_missions_statut", "statut"),
         Index("ix_missions_carte_id", "carte_id"),
+        Index("ix_missions_client_id", "client_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -374,6 +350,10 @@ class Mission(Base):
         ForeignKey("cartes.id", ondelete="RESTRICT"),
         nullable=False
     )
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="RESTRICT"),
+        nullable=True
+    )
     depart_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
     depart_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
     arrivee_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -385,9 +365,9 @@ class Mission(Base):
         default="brouillon",
         server_default="brouillon"
     )
-    cree_par_utilisateur_id: Mapped[int] = mapped_column(
+    cree_par_utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
-        nullable=False
+        nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -401,6 +381,7 @@ class Mission(Base):
         foreign_keys=[secteur_id]
     )
     carte: Mapped[Carte] = relationship(back_populates="missions")
+    client: Mapped[Client | None] = relationship(back_populates="missions")
     grades_autorises: Mapped[list[Grade]] = relationship(
         secondary=mission_grades,
         back_populates="missions_autorisees"
@@ -432,7 +413,18 @@ class Affectation(Base):
             "personnage_id",
             name="uq_affectations_mission_personnage"
         ),
+        UniqueConstraint(
+            "mission_id",
+            "coursier_id",
+            name="uq_affectations_mission_coursier"
+        ),
+        CheckConstraint(
+            "(coursier_id IS NOT NULL AND personnage_id IS NULL) OR "
+            "(coursier_id IS NULL AND personnage_id IS NOT NULL)",
+            name="ck_affectations_participant"
+        ),
         Index("ix_affectations_personnage_id", "personnage_id"),
+        Index("ix_affectations_coursier_id", "coursier_id"),
         Index("ix_affectations_recrue_personnage_id", "recrue_personnage_id"),
         Index("ix_affectations_statut", "statut"),
     )
@@ -442,9 +434,14 @@ class Affectation(Base):
         ForeignKey("missions.id", ondelete="RESTRICT"),
         nullable=False
     )
-    personnage_id: Mapped[int] = mapped_column(
+    personnage_historique_id: Mapped[int | None] = mapped_column(
+        "personnage_id",
         ForeignKey("personnages.id", ondelete="RESTRICT"),
-        nullable=False
+        nullable=True
+    )
+    coursier_id: Mapped[int | None] = mapped_column(
+        ForeignKey("coursiers.id", ondelete="RESTRICT"),
+        nullable=True
     )
     recrue_personnage_id: Mapped[int | None] = mapped_column(
         ForeignKey("personnages.id", ondelete="RESTRICT"),
@@ -480,9 +477,13 @@ class Affectation(Base):
     )
 
     mission: Mapped[Mission] = relationship(back_populates="affectations")
-    personnage: Mapped[Personnage] = relationship(
+    personnage_historique: Mapped[Personnage | None] = relationship(
+        back_populates="affectations_historiques",
+        foreign_keys=[personnage_historique_id]
+    )
+    coursier: Mapped[Coursier | None] = relationship(
         back_populates="affectations",
-        foreign_keys=[personnage_id]
+        foreign_keys=[coursier_id]
     )
     recrue: Mapped[Personnage | None] = relationship(
         back_populates="affectations_comme_recrue",

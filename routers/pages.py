@@ -1,14 +1,21 @@
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
-from database.models import Livraison, Mission, Utilisateur
+from database.models import (
+    Affectation,
+    Client,
+    Coursier,
+    Mission,
+    Personnage,
+    Utilisateur
+)
 from dependencies.auth import (
     exiger_admin,
     exiger_acces_preparation_itineraires,
     exiger_coursier,
+    peut_gerer_clients,
     peut_gerer_affectations,
     obtenir_utilisateur_connecte,
     peut_preparer_itineraires
@@ -18,9 +25,9 @@ from routers.templates import templates
 
 router = APIRouter()
 LIBELLES_STATUTS = {
-    "a_preparer": "À préparer",
     "en_cours": "En cours",
-    "livree": "Livrée"
+    "terminee": "Terminée",
+    "revoquee": "Révoquée"
 }
 
 
@@ -54,18 +61,20 @@ def accueil(
     utilisateur: Utilisateur = Depends(obtenir_utilisateur_connecte),
     db: Session = Depends(get_db)
 ):
-    if utilisateur is not None:
-        if utilisateur.role == "admin":
-            return RedirectResponse(url="/admin", status_code=303)
-        if utilisateur.role == "coursier":
-            return RedirectResponse(url="/coursier", status_code=303)
-        return RedirectResponse(url="/login", status_code=303)
+    if utilisateur is None:
+        lien_entree_guilde = "/login"
+    elif utilisateur.role == "admin":
+        lien_entree_guilde = "/admin"
+    else:
+        lien_entree_guilde = "/coursier"
 
     return templates.TemplateResponse(
         request=request,
         name="public_home.html",
         context={
-            "utilisateur": None,
+            "utilisateur": utilisateur,
+            "afficher_navigation_publique": True,
+            "lien_entree_guilde": lien_entree_guilde,
             "missions": _charger_missions_publiques_ouvertes(db, limite=3)
         }
     )
@@ -92,13 +101,22 @@ def tableau_admin(
     utilisateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
-    nombre_coursiers = db.scalar(
+    nombre_joueurs = db.scalar(
         select(func.count()).select_from(Utilisateur).where(
             Utilisateur.role == "coursier"
         )
     )
-    nombre_livraisons = db.scalar(
-        select(func.count()).select_from(Livraison)
+    nombre_personnages = db.scalar(
+        select(func.count()).select_from(Personnage)
+    )
+    nombre_coursiers = db.scalar(
+        select(func.count()).select_from(Coursier)
+    )
+    nombre_clients = db.scalar(
+        select(func.count()).select_from(Client)
+    )
+    nombre_missions = db.scalar(
+        select(func.count()).select_from(Mission)
     )
 
     return templates.TemplateResponse(
@@ -106,9 +124,13 @@ def tableau_admin(
         name="admin_dashboard.html",
         context={
             "utilisateur": utilisateur,
+            "nombre_joueurs": nombre_joueurs,
+            "nombre_personnages": nombre_personnages,
             "nombre_coursiers": nombre_coursiers,
-            "nombre_livraisons": nombre_livraisons,
-            "peut_preparer_itineraires": True
+            "nombre_clients": nombre_clients,
+            "nombre_missions": nombre_missions,
+            "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True
         }
     )
 
@@ -119,10 +141,13 @@ def tableau_coursier(
     utilisateur: Utilisateur = Depends(exiger_coursier),
     db: Session = Depends(get_db)
 ):
-    livraisons = db.scalars(
-        select(Livraison)
-        .where(Livraison.coursier_id == utilisateur.id)
-        .order_by(Livraison.created_at.desc())
+    affectations = db.scalars(
+        select(Affectation)
+        .join(Coursier, Affectation.coursier_id == Coursier.id)
+        .join(Personnage, Coursier.personnage_id == Personnage.id)
+        .options(selectinload(Affectation.mission))
+        .where(Personnage.utilisateur_id == utilisateur.id)
+        .order_by(Affectation.created_at.desc(), Affectation.id.desc())
     ).all()
 
     return templates.TemplateResponse(
@@ -130,13 +155,17 @@ def tableau_coursier(
         name="courier_dashboard.html",
         context={
             "utilisateur": utilisateur,
-            "livraisons": livraisons,
+            "affectations": affectations,
             "libelles_statuts": LIBELLES_STATUTS,
             "peut_preparer_itineraires": peut_preparer_itineraires(
                 utilisateur,
                 db
             ),
             "peut_gerer_affectations": peut_gerer_affectations(
+                utilisateur,
+                db
+            ),
+            "peut_gerer_clients": peut_gerer_clients(
                 utilisateur,
                 db
             )
@@ -157,6 +186,10 @@ def preparation_itineraires(
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_affectations": peut_gerer_affectations(
+                utilisateur,
+                db
+            ),
+            "peut_gerer_clients": peut_gerer_clients(
                 utilisateur,
                 db
             )

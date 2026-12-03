@@ -1,5 +1,5 @@
 <section class="mission-assignments" aria-labelledby="mission-assignments-title">
-    <h2 id="mission-assignments-title">Personnages affectés</h2>
+    <h2 id="mission-assignments-title">Coursiers affectés</h2>
 
     {% if erreur %}
     <p class="form-error" role="alert">{{ erreur }}</p>
@@ -10,7 +10,7 @@
         <table class="admin-table">
             <thead>
                 <tr>
-                    <th scope="col">Personnage</th>
+                    <th scope="col">Coursier</th>
                     <th scope="col">Grade</th>
                     <th scope="col">Joueur propriétaire</th>
                     <th scope="col">Statut</th>
@@ -19,14 +19,30 @@
             </thead>
             <tbody>
                 {% for affectation in affectations %}
+                {% set personnage = affectation.coursier.personnage if affectation.coursier else affectation.personnage_historique %}
                 <tr>
-                    <td>{{ affectation.personnage.matricule }} — {{ affectation.personnage.nom }}</td>
-                    <td>{{ affectation.personnage.grade.nom if affectation.personnage.grade else "Prestataire externe" }}</td>
                     <td>
-                        {% if utilisateur.role == "admin" %}
-                        <a href="/admin/joueurs/{{ affectation.personnage.compte.id }}">{{ affectation.personnage.compte.username }}</a>
+                        {{ personnage.matricule }} — {{ personnage.nom }}
+                        {% if not affectation.coursier %}
+                        <br><small>Affectation historique conservée sans profil Coursier.</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if affectation.coursier %}
+                        {{ affectation.coursier.grade.nom }}
                         {% else %}
-                        {{ affectation.personnage.compte.username }}
+                        —
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if personnage.compte %}
+                        {% if utilisateur.role == "admin" %}
+                        <a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a>
+                        {% else %}
+                        {{ personnage.compte.username }}
+                        {% endif %}
+                        {% else %}
+                        —
                         {% endif %}
                     </td>
                     <td>{{ statuts_affectation.get(affectation.statut, affectation.statut) }}</td>
@@ -50,22 +66,27 @@
     <p class="empty-state">Aucun personnage n’est affecté à cette mission.</p>
     {% endif %}
 
-    <h3>Affecter des personnages</h3>
-    {% if personnages_disponibles %}
+    <h3>Affecter des coursiers</h3>
+    {% if coursiers_disponibles %}
     <form class="admin-form" action="/affectations/missions/{{ mission.id }}" method="post">
-        <label for="personnage-ids">Personnages compatibles (sélection multiple)</label>
-        <select id="personnage-ids" name="personnage_ids" multiple size="8" required>
-            {% for personnage in personnages_disponibles %}
-            <option value="{{ personnage.id }}">
-                {{ personnage.matricule }} — {{ personnage.nom }}
-                ({{ personnage.grade.nom }}, joueur : {{ personnage.compte.username }})
+        <label for="coursier-ids">Coursiers compatibles (sélection multiple)</label>
+        <select id="coursier-ids" name="coursier_ids" multiple size="8" required>
+            {% for coursier in coursiers_disponibles %}
+            <option value="{{ coursier.id }}">
+                {{ coursier.personnage.matricule }} — {{ coursier.personnage.nom }}
+                ({{ coursier.grade.nom }}
+                {% if coursier.personnage.compte %}
+                , joueur : {{ coursier.personnage.compte.username }}
+                {% else %}
+                , sans compte MR
+                {% endif %})
             </option>
             {% endfor %}
         </select>
-        <button type="submit">Affecter les personnages sélectionnés</button>
+        <button type="submit">Affecter les coursiers sélectionnés</button>
     </form>
     {% else %}
-    <p class="empty-state">Aucun personnage non affecté ne possède un grade autorisé par cette mission.</p>
+    <p class="empty-state">Aucun coursier non affecté ne possède un grade autorisé par cette mission.</p>
     {% endif %}
 
     <p class="admin-actions">

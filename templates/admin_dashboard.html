@@ -8,17 +8,32 @@
     <p>Bienvenue, {{ utilisateur.username }}. Voici un aperçu de l’activité.</p>
 
     <div class="stat-cards">
-        <article class="stat-card">
+        <a class="stat-card stat-card-link" href="/admin/joueurs">
+            <img class="management-icon" src="/static/images/LogoMR01.png" alt="" width="64" height="64">
             <h2>Joueurs</h2>
+            <p class="stat-value">{{ nombre_joueurs }}</p>
+        </a>
+        <a class="stat-card stat-card-link" href="/admin/personnages">
+            <img class="management-icon" src="/static/images/LogoMR02.png" alt="" width="64" height="64">
+            <h2>Personnages</h2>
+            <p class="stat-value">{{ nombre_personnages }}</p>
+        </a>
+        <a class="stat-card stat-card-link" href="/admin/coursiers">
+            <img class="management-icon" src="/static/images/LogoMR03.png" alt="" width="64" height="64">
+            <h2>Coursiers</h2>
             <p class="stat-value">{{ nombre_coursiers }}</p>
-        </article>
-        <article class="stat-card">
-            <h2>Livraisons</h2>
-            <p class="stat-value">{{ nombre_livraisons }}</p>
-        </article>
+        </a>
+        <a class="stat-card stat-card-link" href="/clients">
+            <img class="management-icon" src="/static/images/LogoMR04.png" alt="" width="64" height="64">
+            <h2>Clients</h2>
+            <p class="stat-value">{{ nombre_clients }}</p>
+        </a>
+        <a class="stat-card stat-card-link" href="/admin/missions">
+            <img class="management-icon" src="/static/images/LogoMR05.png" alt="" width="64" height="64">
+            <h2>Missions</h2>
+            <p class="stat-value">{{ nombre_missions }}</p>
+        </a>
     </div>
-    <p><a class="button-link" href="/admin/personnages">Personnages</a></p>
-    <p><a class="button-link" href="/admin/missions">Missions</a></p>
     <p><a href="/admin/test">Vérifier l’accès administrateur</a></p>
 </section>
 {% endblock %}

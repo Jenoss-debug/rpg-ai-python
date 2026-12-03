@@ -13,18 +13,35 @@
         <dd>{{ personnage.matricule }}</dd>
         <dt>Nom</dt>
         <dd>{{ personnage.nom }}</dd>
-        <dt>Joueur propriétaire</dt>
-        <dd><a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a></dd>
-        <dt>Grade</dt>
-        <dd>{{ libelle_grade }}</dd>
+        <dt>Compte MR propriétaire</dt>
+        <dd>
+            {% if personnage.compte %}
+            <a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a>
+            {% else %}
+            Aucun compte associé
+            {% endif %}
+        </dd>
+        <dt>Profil Coursier</dt>
+        <dd>{{ personnage.coursier.grade.nom if personnage.coursier else "Aucun" }}</dd>
+        <dt>Profil Client</dt>
+        <dd>
+            {% if personnage.client %}
+            <a href="/clients/{{ personnage.client.id }}">Client</a>
+            {% else %}
+            Aucun
+            {% endif %}
+        </dd>
         <dt>Créé le</dt>
         <dd>{{ personnage.created_at.strftime("%d/%m/%Y %H:%M") }}</dd>
         <dt>Créé par</dt>
-        <dd>{{ personnage.createur.username }}</dd>
+        <dd>{{ personnage.createur.username if personnage.createur else "Compte supprimé" }}</dd>
     </dl>
 
     <div class="admin-actions">
         <a class="button-link" href="/admin/personnages/{{ personnage.id }}/modifier">Modifier le personnage</a>
+        {% if not personnage.client %}
+        <a class="button-link" href="/clients/nouveau?matricule={{ personnage.matricule | urlencode }}&amp;nom={{ personnage.nom | urlencode }}">Créer un profil Client</a>
+        {% endif %}
         <a href="/admin/personnages">Retour à la liste</a>
     </div>
 </section>

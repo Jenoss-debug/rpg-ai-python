@@ -46,7 +46,23 @@
         <dt>Créée le</dt>
         <dd>{{ mission.created_at.strftime("%d/%m/%Y %H:%M") }}</dd>
         <dt>Créée par (ID)</dt>
-        <dd>{{ mission.cree_par_utilisateur_id }}</dd>
+        <dd>
+            {% if mission.cree_par_utilisateur_id is not none %}
+            {{ mission.cree_par_utilisateur_id }}
+            {% else %}
+            Compte supprimé
+            {% endif %}
+        </dd>
+        <dt>Client</dt>
+        <dd>
+            {% if mission.client %}
+            <a href="/clients/{{ mission.client.id }}">
+                {{ mission.client.personnage.nom }} — {{ mission.client.personnage.matricule }}
+            </a>
+            {% else %}
+            Aucun client associé
+            {% endif %}
+        </dd>
         <dt>Grades autorisés</dt>
         <dd>
             {% if grades_autorises %}

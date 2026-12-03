@@ -4,7 +4,10 @@
 
 {% block content %}
 <section class="admin-page">
-    <h1>Gestion des missions</h1>
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
+        <h1>Gestion des missions</h1>
+    </div>
     <p><a class="button-link" href="/admin/missions/nouveau">Créer une mission</a></p>
 
     {% if missions %}
@@ -14,6 +17,7 @@
                 <tr>
                     <th scope="col">Intitulé</th>
                     <th scope="col">Type</th>
+                    <th scope="col">Client</th>
                     <th scope="col">Statut</th>
                     <th scope="col">Secteur</th>
                     <th scope="col">Carte</th>
@@ -26,6 +30,13 @@
                 <tr>
                     <td><a href="/admin/missions/{{ mission.id }}">{{ mission.titre }}</a></td>
                     <td>{{ mission.type_mission.nom }}</td>
+                    <td>
+                        {% if mission.client %}
+                        {{ mission.client.personnage.nom }} — {{ mission.client.personnage.matricule }}
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
                     <td>{{ libelles_statuts.get(mission.statut, mission.statut) }}</td>
                     <td>{{ mission.secteur.nom if mission.secteur else "—" }}</td>
                     <td>{{ mission.carte.nom }}</td>

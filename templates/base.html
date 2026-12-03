@@ -5,13 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261120-mr-logos">
+    <link rel="stylesheet" href="/static/style.css?v=20261204-player-management">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
     <header class="site-header">
         <a class="brand" href="/">Médiéval Relais</a>
-        {% if utilisateur is defined and utilisateur %}
+        {% if utilisateur is defined and utilisateur and not (afficher_navigation_publique | default(false)) %}
         <input class="nav-toggle" type="checkbox" id="nav-toggle" aria-controls="primary-navigation">
         <label class="nav-toggle-label" for="nav-toggle">
             <span class="nav-toggle-icon" aria-hidden="true">
@@ -25,12 +25,17 @@
             <a href="/admin">Administration</a>
             <a href="/admin/joueurs">Gestion des joueurs</a>
             <a href="/admin/personnages">Personnages</a>
+            <a href="/admin/coursiers">Coursiers</a>
+            <a href="/clients">Clients</a>
             <a href="/admin/missions">Missions</a>
             <a href="/admin/cartes">Gestion des cartes</a>
             {% elif utilisateur.role == "coursier" %}
             <a href="/coursier">Mon espace coursier</a>
             {% if peut_gerer_affectations | default(false) %}
             <a href="/affectations">Gérer les affectations</a>
+            {% endif %}
+            {% if peut_gerer_clients | default(false) %}
+            <a href="/clients">Clients</a>
             {% endif %}
             {% endif %}
             {% if peut_preparer_itineraires %}
@@ -53,7 +58,13 @@
             </div>
             <nav class="public-header-nav" aria-label="Navigation publique">
                 <a href="/annonces">Annonces ouvertes</a>
+                {% if utilisateur is defined and utilisateur %}
+                <form class="public-logout-form" action="/logout" method="post">
+                    <button class="button-link public-login-link" type="submit">Se déconnecter</button>
+                </form>
+                {% else %}
                 <a class="button-link public-login-link" href="/login">Connexion</a>
+                {% endif %}
             </nav>
         </div>
         {% endif %}
