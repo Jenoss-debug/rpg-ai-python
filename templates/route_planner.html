@@ -30,6 +30,55 @@
                     Chargement de Terres Neutres…
                 </p>
             </section>
+            <section
+                id="route-planner-controls"
+                class="canvas-overlay-panel canvas-overlay-panel--bottom-left route-planner-controls"
+                aria-labelledby="route-planner-heading"
+            >
+                <div id="route-point-picker">
+                    <h2 id="route-planner-heading">Choisir le point de départ</h2>
+                    <p id="route-point-guidance">
+                        Saisissez les coordonnées ou cliquez sur une case, puis validez.
+                    </p>
+                    <div class="route-coordinate-fields">
+                        <label for="route-coordinate-x">
+                            X
+                            <input id="route-coordinate-x" type="number" min="0" step="1" inputmode="numeric">
+                        </label>
+                        <label for="route-coordinate-y">
+                            Y
+                            <input id="route-coordinate-y" type="number" min="0" step="1" inputmode="numeric">
+                        </label>
+                    </div>
+                    <div class="route-picker-actions">
+                        <button id="route-point-confirm" type="button" disabled>
+                            Valider le départ
+                        </button>
+                        <button id="route-return-to-start" type="button" hidden>
+                            Modifier le départ
+                        </button>
+                    </div>
+                </div>
+                <div id="route-summary" hidden>
+                    <h2>Itinéraire</h2>
+                    <dl class="route-summary-coordinates">
+                        <dt>Départ</dt>
+                        <dd id="route-start-summary">—</dd>
+                        <dt>Arrivée</dt>
+                        <dd id="route-end-summary">—</dd>
+                    </dl>
+                    <p id="route-result-cost" class="route-result-cost" hidden>
+                        Coût total : <strong id="route-total-cost">—</strong>
+                    </p>
+                    <p id="route-result-message" role="status" aria-live="polite"></p>
+                    <div class="route-summary-actions">
+                        <button id="route-edit-start" type="button">Modifier le départ</button>
+                        <button id="route-edit-end" type="button">Modifier l’arrivée</button>
+                        <button id="route-reset" type="button">Réinitialiser</button>
+                    </div>
+                </div>
+                <p id="route-planner-status" role="status" aria-live="polite"></p>
+            </section>
             {% include "_selected_cell_panel.html" %}
         </div>
     </div>

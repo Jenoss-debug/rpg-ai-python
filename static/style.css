@@ -568,6 +568,26 @@ input[type="radio"] {
     left: 12px;
 }
 
+.map-top-left-stack {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    width: max-content;
+    max-width: calc(100% - 24px);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    pointer-events: none;
+}
+
+.map-top-left-stack .canvas-overlay-panel {
+    position: relative;
+    inset: auto;
+    width: max-content;
+    max-width: 100%;
+}
+
 .canvas-overlay-panel--top-right {
     top: 12px;
     right: 12px;
@@ -746,14 +766,108 @@ input[type="radio"] {
 .map-card-selector {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     gap: 0.35rem;
-    margin-top: 0.3rem;
+    margin-top: 0;
     font-size: 0.8rem;
 }
 
 .map-card-selector select {
     max-width: 11rem;
+}
+
+.route-planner-controls {
+    width: min(340px, calc(100% - 24px));
+    max-height: 48%;
+    padding: 0.55rem;
+    overflow-y: auto;
+}
+
+.route-planner-controls h2 {
+    margin: 0 0 0.3rem;
+    font-size: 0.95rem;
+}
+
+.route-planner-controls p {
+    margin: 0 0 0.45rem;
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.route-planner-controls [hidden] {
+    display: none;
+}
+
+.route-coordinate-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-bottom: 0.45rem;
+}
+
+.route-coordinate-fields label {
+    display: grid;
+    gap: 0.15rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.route-coordinate-fields input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem;
+}
+
+.route-planner-controls button {
+    min-height: 34px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.76rem;
+}
+
+.route-picker-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.route-summary-coordinates {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.15rem 0.55rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.8rem;
+}
+
+.route-summary-coordinates dd {
+    margin: 0;
+    font-weight: 700;
+}
+
+.route-planner-controls .route-result-cost {
+    margin-bottom: 0.35rem;
+}
+
+.route-result-cost strong {
+    color: #176b35;
+    font-size: 1rem;
+}
+
+.route-summary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.route-planner-controls #route-planner-status:empty {
+    display: none;
+}
+
+.route-planner-controls [data-state="error"] {
+    color: var(--color-danger);
+}
+
+.route-planner-controls [data-state="success"] {
+    color: var(--color-green);
 }
 
 .canvas-overlay-panel.map-cell-details {
@@ -1021,6 +1135,12 @@ body.map-canvas-page .route-grid-frame {
         left: 6px;
     }
 
+    .map-top-left-stack {
+        top: 52px;
+        left: 6px;
+        max-width: calc(100% - 12px);
+    }
+
     .canvas-overlay-panel--top-right {
         top: 52px;
         right: 6px;
@@ -1055,6 +1175,16 @@ body.map-canvas-page .route-grid-frame {
 
     .map-terrain-tools {
         max-height: 35vh;
+    }
+
+    .route-planner-controls {
+        width: min(340px, calc(100% - 12px));
+        max-height: 45%;
+        padding: 0.45rem;
+    }
+
+    .route-summary-actions button {
+        flex: 1 1 auto;
     }
 
     .map-save-panel p,

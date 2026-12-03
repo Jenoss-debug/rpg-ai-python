@@ -2,12 +2,14 @@ import {
     createHexGrid,
     drawDesertTexture,
     drawForestTrees,
+    getHexCellCenter,
     drawMountain,
     drawRoadNetwork,
     drawPlainMarks,
     drawSnowTexture
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
+import { findOptimalRoute } from "./route-finder.js";
 import {
     getTerrainByCode,
     getTerrainVariants,
@@ -18,11 +20,49 @@ const canvas = document.getElementById("route-grid");
 const coordinatesToggle = document.getElementById("show-coordinates");
 const overlays = document.querySelector(".canvas-overlays");
 const loadStatus = document.getElementById("route-map-load-status");
+const routeControls = document.getElementById("route-planner-controls");
+const pointPicker = document.getElementById("route-point-picker");
+const pointHeading = document.getElementById("route-planner-heading");
+const pointGuidance = document.getElementById("route-point-guidance");
+const coordinateX = document.getElementById("route-coordinate-x");
+const coordinateY = document.getElementById("route-coordinate-y");
+const confirmPointButton = document.getElementById("route-point-confirm");
+const returnToStartButton = document.getElementById("route-return-to-start");
+const routeSummary = document.getElementById("route-summary");
+const startSummary = document.getElementById("route-start-summary");
+const endSummary = document.getElementById("route-end-summary");
+const resultCost = document.getElementById("route-result-cost");
+const totalCost = document.getElementById("route-total-cost");
+const resultMessage = document.getElementById("route-result-message");
+const plannerStatus = document.getElementById("route-planner-status");
+const editStartButton = document.getElementById("route-edit-start");
+const editEndButton = document.getElementById("route-edit-end");
+const resetRouteButton = document.getElementById("route-reset");
 const MAP_API_URL = "/api/admin/cartes/terres_neutres";
 
 if (canvas instanceof HTMLCanvasElement) {
-    if (!(loadStatus instanceof HTMLElement)) {
-        throw new Error("The route map status element is missing from the page.");
+    if (
+        !(loadStatus instanceof HTMLElement)
+        || !(routeControls instanceof HTMLElement)
+        || !(pointPicker instanceof HTMLElement)
+        || !(pointHeading instanceof HTMLElement)
+        || !(pointGuidance instanceof HTMLElement)
+        || !(coordinateX instanceof HTMLInputElement)
+        || !(coordinateY instanceof HTMLInputElement)
+        || !(confirmPointButton instanceof HTMLButtonElement)
+        || !(returnToStartButton instanceof HTMLButtonElement)
+        || !(routeSummary instanceof HTMLElement)
+        || !(startSummary instanceof HTMLElement)
+        || !(endSummary instanceof HTMLElement)
+        || !(resultCost instanceof HTMLElement)
+        || !(totalCost instanceof HTMLElement)
+        || !(resultMessage instanceof HTMLElement)
+        || !(plannerStatus instanceof HTMLElement)
+        || !(editStartButton instanceof HTMLButtonElement)
+        || !(editEndButton instanceof HTMLButtonElement)
+        || !(resetRouteButton instanceof HTMLButtonElement)
+    ) {
+        throw new Error("The route planner controls are missing from the page.");
     }
 
     const updateSelectedCellPanel = createSelectedCellPanel(
@@ -39,6 +79,307 @@ if (canvas instanceof HTMLCanvasElement) {
             )
         ])
     );
+    const routeState = {
+        start: null,
+        end: null,
+        result: null,
+        activePoint: "start",
+        width: 0,
+        height: 0,
+        cells: null
+    };
+    let grid;
+
+    function pointLabel(point) {
+        return `(${point.x}, ${point.y})`;
+    }
+
+    function setPlannerStatus(message, state = "") {
+        plannerStatus.textContent = message;
+        plannerStatus.dataset.state = state;
+    }
+
+    function drawRouteMarker(context, point, radius, label, color) {
+        if (!point) {
+            return;
+        }
+
+        const center = getHexCellCenter(point, radius);
+        const poleX = center.x;
+        const poleTop = center.y - radius * 1.4;
+        const poleBottom = center.y;
+        const flagWidth = radius * 1.12;
+        const flagHeight = radius * 0.66;
+        const flagTop = poleTop + radius * 0.18;
+        const finialSize = radius * 0.15;
+        const waveHeight = flagHeight * 0.1;
+        const flagEdge = (progress) => poleX + flagWidth * progress;
+        context.save();
+        context.lineCap = "round";
+        context.lineJoin = "round";
+
+        context.beginPath();
+        context.moveTo(poleX, poleBottom);
+        context.lineTo(poleX, poleTop);
+        context.strokeStyle = "#70777d";
+        context.lineWidth = radius * 0.2;
+        context.stroke();
+        context.strokeStyle = "#ffffff";
+        context.lineWidth = radius * 0.13;
+        context.stroke();
+
+        context.beginPath();
+        context.moveTo(poleX, flagTop);
+        context.quadraticCurveTo(
+            flagEdge(0.25),
+            flagTop - waveHeight,
+            flagEdge(0.5),
+            flagTop
+        );
+        context.quadraticCurveTo(
+            flagEdge(0.75),
+            flagTop + waveHeight,
+            flagEdge(1),
+            flagTop
+        );
+        context.quadraticCurveTo(
+            flagEdge(0.93),
+            flagTop + flagHeight * 0.5,
+            flagEdge(1),
+            flagTop + flagHeight
+        );
+        context.quadraticCurveTo(
+            flagEdge(0.75),
+            flagTop + flagHeight + waveHeight,
+            flagEdge(0.5),
+            flagTop + flagHeight
+        );
+        context.quadraticCurveTo(
+            flagEdge(0.25),
+            flagTop + flagHeight - waveHeight,
+            poleX,
+            flagTop + flagHeight
+        );
+        context.closePath();
+        context.fillStyle = color;
+        context.fill();
+        context.strokeStyle = "#3e454b";
+        context.lineWidth = radius * 0.06;
+        context.stroke();
+
+        context.beginPath();
+        context.moveTo(poleX, poleTop - finialSize);
+        context.lineTo(poleX + finialSize, poleTop);
+        context.lineTo(poleX, poleTop + finialSize);
+        context.lineTo(poleX - finialSize, poleTop);
+        context.closePath();
+        context.fillStyle = "#ffffff";
+        context.fill();
+        context.strokeStyle = "#70777d";
+        context.lineWidth = radius * 0.025;
+        context.stroke();
+
+        context.fillStyle = "#ffffff";
+        context.strokeStyle = "rgba(35, 38, 42, 0.85)";
+        context.lineWidth = radius * 0.055;
+        context.font = `bold ${radius * 0.43}px Arial, sans-serif`;
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        const labelX = poleX + flagWidth / 2;
+        context.strokeText(label, labelX, flagTop + flagHeight / 2);
+        context.fillText(label, labelX, flagTop + flagHeight / 2);
+        context.restore();
+    }
+
+    function drawEndpointBorder(context, geometry, color) {
+        const { centerX, centerY, radius, height } = geometry;
+        const innerRadius = radius * 0.88;
+        const innerHeight = height * 0.88;
+        context.save();
+        context.beginPath();
+        context.moveTo(centerX - innerRadius, centerY);
+        context.lineTo(centerX - innerRadius / 2, centerY - innerHeight / 2);
+        context.lineTo(centerX + innerRadius / 2, centerY - innerHeight / 2);
+        context.lineTo(centerX + innerRadius, centerY);
+        context.lineTo(centerX + innerRadius / 2, centerY + innerHeight / 2);
+        context.lineTo(centerX - innerRadius / 2, centerY + innerHeight / 2);
+        context.closePath();
+        context.strokeStyle = color;
+        context.lineWidth = radius * 0.085;
+        context.stroke();
+        context.restore();
+    }
+
+    function drawCalculatedRoute(context, radius) {
+        const route = routeState.result;
+        if (route && route.cells.length > 1) {
+            context.save();
+            context.beginPath();
+            route.cells.forEach((cell, index) => {
+                const center = getHexCellCenter(cell, radius);
+                if (index === 0) {
+                    context.moveTo(center.x, center.y);
+                } else {
+                    context.lineTo(center.x, center.y);
+                }
+            });
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            context.strokeStyle = "#11161e";
+            context.lineWidth = radius * 0.3;
+            context.stroke();
+            context.strokeStyle = "#41d66f";
+            context.lineWidth = radius * 0.19;
+            context.stroke();
+            context.restore();
+        }
+
+        drawRouteMarker(
+            context,
+            routeState.start,
+            radius,
+            "D",
+            "#2477d4"
+        );
+        drawRouteMarker(
+            context,
+            routeState.end,
+            radius,
+            "A",
+            "#c93636"
+        );
+    }
+
+    function showPointPicker(pointType, initialPoint = null) {
+        routeState.activePoint = pointType;
+        pointPicker.hidden = false;
+        routeSummary.hidden = true;
+        resultMessage.textContent = "";
+        resultCost.hidden = true;
+        const isStart = pointType === "start";
+        pointHeading.textContent = isStart
+            ? "Choisir le point de départ"
+            : "Choisir le point d’arrivée";
+        pointGuidance.textContent = isStart
+            ? "Saisissez les coordonnées ou cliquez sur une case de la carte, puis validez."
+            : `Départ sélectionné : ${pointLabel(routeState.start)}. `
+                + "Saisissez l’arrivée ou cliquez sur une case, puis validez.";
+        confirmPointButton.textContent = isStart
+            ? "Valider le départ"
+            : "Valider l’arrivée";
+        returnToStartButton.hidden = isStart || !routeState.start;
+        coordinateX.value = initialPoint ? String(initialPoint.x) : "";
+        coordinateY.value = initialPoint ? String(initialPoint.y) : "";
+        setPlannerStatus("");
+    }
+
+    function showRouteSummary() {
+        routeState.activePoint = null;
+        pointPicker.hidden = true;
+        routeSummary.hidden = false;
+        startSummary.textContent = pointLabel(routeState.start);
+        endSummary.textContent = pointLabel(routeState.end);
+        if (routeState.result) {
+            totalCost.textContent = (
+                `${routeState.result.totalCost.toLocaleString("fr-FR")} PM`
+            );
+            resultCost.hidden = false;
+            resultMessage.textContent = (
+                `${routeState.result.cells.length} cases traversées.`
+            );
+            resultMessage.dataset.state = "success";
+        } else {
+            resultCost.hidden = true;
+            resultMessage.textContent = (
+                "Aucun chemin praticable ne relie ces deux points."
+            );
+            resultMessage.dataset.state = "error";
+        }
+        setPlannerStatus("");
+    }
+
+    function calculateRoute() {
+        routeState.result = findOptimalRoute(
+            routeState.start,
+            routeState.end,
+            routeState.cells
+        );
+        showRouteSummary();
+        grid?.redraw();
+    }
+
+    function confirmPoint() {
+        const x = coordinateX.valueAsNumber;
+        const y = coordinateY.valueAsNumber;
+        if (
+            !Number.isInteger(x)
+            || !Number.isInteger(y)
+            || x < 0
+            || x >= routeState.width
+            || y < 0
+            || y >= routeState.height
+        ) {
+            setPlannerStatus(
+                `Coordonnées invalides. X doit être compris entre 0 et `
+                + `${routeState.width - 1} et Y entre 0 et ${routeState.height - 1}.`,
+                "error"
+            );
+            return;
+        }
+
+        const point = { x, y };
+        if (!routeState.cells.has(`${x};${y}`)) {
+            setPlannerStatus(
+                "Cette case n’existe pas sur la carte.",
+                "error"
+            );
+            return;
+        }
+
+        if (routeState.activePoint === "start") {
+            routeState.start = point;
+            if (routeState.end) {
+                calculateRoute();
+            } else {
+                showPointPicker("end");
+                grid?.redraw();
+            }
+        } else {
+            routeState.end = point;
+            calculateRoute();
+        }
+    }
+
+    coordinateX.addEventListener("input", () => {
+        setPlannerStatus("");
+    });
+    coordinateY.addEventListener("input", () => {
+        setPlannerStatus("");
+    });
+    confirmPointButton.addEventListener("click", confirmPoint);
+    returnToStartButton.addEventListener("click", () => {
+        routeState.result = null;
+        showPointPicker("start", routeState.start);
+        grid?.redraw();
+    });
+    editStartButton.addEventListener("click", () => {
+        routeState.result = null;
+        showPointPicker("start", routeState.start);
+        grid?.redraw();
+    });
+    editEndButton.addEventListener("click", () => {
+        routeState.result = null;
+        showPointPicker("end", routeState.end);
+        grid?.redraw();
+    });
+    resetRouteButton.addEventListener("click", () => {
+        routeState.start = null;
+        routeState.end = null;
+        routeState.result = null;
+        showPointPicker("start");
+        grid?.setSelectedCell(null);
+        grid?.redraw();
+    });
 
     function decodeMapData(data) {
         if (
@@ -98,6 +439,12 @@ if (canvas instanceof HTMLCanvasElement) {
 
             const mapData = await response.json();
             const paintedCells = decodeMapData(mapData);
+            routeState.width = mapData.largeur;
+            routeState.height = mapData.hauteur;
+            routeState.cells = paintedCells;
+            coordinateX.max = String(mapData.largeur - 1);
+            coordinateY.max = String(mapData.hauteur - 1);
+
             function getCellDetails(cell) {
                 if (!cell) {
                     return null;
@@ -118,7 +465,7 @@ if (canvas instanceof HTMLCanvasElement) {
                 };
             }
 
-            const grid = createHexGrid(canvas, {
+            grid = createHexGrid(canvas, {
                 columns: mapData.largeur,
                 rows: mapData.hauteur,
                 hexRadius: 42,
@@ -128,6 +475,19 @@ if (canvas instanceof HTMLCanvasElement) {
                 coordinateZoomThreshold: 0.75,
                 interactionBlockers: overlays ? [overlays] : [],
                 showCoordinates: coordinatesToggle?.checked ?? false,
+                interactionMode: {
+                    onCellClick(cell, event, api) {
+                        api.setSelectedCell(cell, event);
+                        if (!cell || !routeState.activePoint) {
+                            return;
+                        }
+                        coordinateX.value = String(cell.x);
+                        coordinateY.value = String(cell.y);
+                        setPlannerStatus(
+                            `Case ${pointLabel(cell)} sélectionnée; confirmez ce point.`
+                        );
+                    }
+                },
                 onCellRender(context, cell) {
                     const paint = paintedCells.get(`${cell.x};${cell.y}`);
                     if (!paint) {
@@ -159,6 +519,7 @@ if (canvas instanceof HTMLCanvasElement) {
                 },
                 onMapOverlay(context, { hexRadius }) {
                     drawRoadNetwork(context, paintedCells, hexRadius);
+                    drawCalculatedRoute(context, hexRadius);
                 },
                 onCellOverlay(context, cell, geometry) {
                     const paint = paintedCells.get(`${cell.x};${cell.y}`);
@@ -181,6 +542,22 @@ if (canvas instanceof HTMLCanvasElement) {
                         );
                     }
                 },
+                onCellBorder(context, cell, geometry) {
+                    if (
+                        routeState.start
+                        && cell.x === routeState.start.x
+                        && cell.y === routeState.start.y
+                    ) {
+                        drawEndpointBorder(context, geometry, "#2477d4");
+                    }
+                    if (
+                        routeState.end
+                        && cell.x === routeState.end.x
+                        && cell.y === routeState.end.y
+                    ) {
+                        drawEndpointBorder(context, geometry, "#c93636");
+                    }
+                },
                 onSelectionChange(cell) {
                     updateSelectedCellPanel(cell, getCellDetails(cell));
                 }
@@ -189,6 +566,8 @@ if (canvas instanceof HTMLCanvasElement) {
             coordinatesToggle?.addEventListener("change", () => {
                 grid.setCoordinatesVisible(coordinatesToggle.checked);
             });
+            confirmPointButton.disabled = false;
+            showPointPicker("start");
             canvas.setAttribute(
                 "aria-label",
                 `Carte ${mapData.nom}, quadrillage hexagonal de `
@@ -197,6 +576,7 @@ if (canvas instanceof HTMLCanvasElement) {
             loadStatus.textContent = `${mapData.nom} chargée.`;
             loadStatus.dataset.state = "success";
         } catch (error) {
+            confirmPointButton.disabled = true;
             const detail = error instanceof Error
                 ? error.message
                 : "Erreur inconnue.";

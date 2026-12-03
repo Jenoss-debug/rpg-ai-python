@@ -19,24 +19,28 @@
             <section class="canvas-overlay-panel canvas-overlay-panel--top-center map-title-panel">
                 <h1>Gestion des cartes</h1>
                 <p id="admin-map-name">Terres Neutres</p>
-                <label class="map-card-selector" for="admin-map-selector">
-                    Carte
-                    <select id="admin-map-selector">
-                        {% for carte in cartes %}
-                        <option
-                            value="{{ carte.code }}"
-                            {% if carte.code == carte_selectionnee %}selected{% endif %}
-                        >{{ "Terre Neutre" if carte.code == "terres_neutres" else carte.nom }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
             </section>
-            <section class="canvas-overlay-panel canvas-overlay-panel--top-left">
-                <label class="coordinates-toggle" for="admin-map-show-coordinates">
-                    <input id="admin-map-show-coordinates" type="checkbox">
-                    Afficher les coordonnées
-                </label>
-            </section>
+            <div class="map-top-left-stack">
+                <section class="canvas-overlay-panel">
+                    <label class="map-card-selector" for="admin-map-selector">
+                        Carte
+                        <select id="admin-map-selector">
+                            {% for carte in cartes %}
+                            <option
+                                value="{{ carte.code }}"
+                                {% if carte.code == carte_selectionnee %}selected{% endif %}
+                            >{{ "Terre Neutre" if carte.code == "terres_neutres" else carte.nom }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </section>
+                <section class="canvas-overlay-panel">
+                    <label class="coordinates-toggle" for="admin-map-show-coordinates">
+                        <input id="admin-map-show-coordinates" type="checkbox">
+                        Afficher les coordonnées
+                    </label>
+                </section>
+            </div>
             <section
                 class="canvas-overlay-panel canvas-overlay-panel--top-right map-save-panel"
                 aria-label="Sauvegarde de la carte"

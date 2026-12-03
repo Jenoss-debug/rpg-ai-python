@@ -79,6 +79,84 @@ const FOREST_TREE_LAYOUTS = Object.freeze({
 });
 const forestTreeColorCache = new Map();
 
+export function getHexNeighborCoordinates(cell) {
+    const diagonalRow = cell.x % 2 === 0 ? -1 : 1;
+    return [
+        { x: cell.x, y: cell.y - 1 },
+        { x: cell.x, y: cell.y + 1 },
+        { x: cell.x - 1, y: cell.y },
+        { x: cell.x - 1, y: cell.y + diagonalRow },
+        { x: cell.x + 1, y: cell.y },
+        { x: cell.x + 1, y: cell.y + diagonalRow }
+    ];
+}
+
+export function getHexCellCenter(cell, radius) {
+    const hexHeight = Math.sqrt(3) * radius;
+    return {
+        x: radius + cell.x * radius * 1.5,
+        y: hexHeight / 2 + cell.y * hexHeight
+            + (cell.x % 2) * hexHeight / 2
+    };
+}
+
+function offsetToAxial(cell) {
+    return { q: cell.x, r: cell.y - Math.floor(cell.x / 2) };
+}
+
+function axialToOffset(q, r) {
+    return { x: q, y: r + Math.floor(q / 2) };
+}
+
+export function getHexDistance(first, second) {
+    const firstAxial = offsetToAxial(first);
+    const secondAxial = offsetToAxial(second);
+    const deltaQ = firstAxial.q - secondAxial.q;
+    const deltaR = firstAxial.r - secondAxial.r;
+    return Math.max(
+        Math.abs(deltaQ),
+        Math.abs(deltaR),
+        Math.abs(deltaQ + deltaR)
+    );
+}
+
+export function getDirectHexLine(start, end) {
+    const distance = getHexDistance(start, end);
+    if (distance === 0) {
+        return [{ x: start.x, y: start.y }];
+    }
+
+    const first = offsetToAxial(start);
+    const last = offsetToAxial(end);
+    const firstCube = { x: first.q, z: first.r, y: -first.q - first.r };
+    const lastCube = { x: last.q, z: last.r, y: -last.q - last.r };
+    const line = [];
+
+    for (let step = 0; step <= distance; step += 1) {
+        const ratio = step / distance;
+        const x = firstCube.x + (lastCube.x - firstCube.x) * ratio;
+        const y = firstCube.y + (lastCube.y - firstCube.y) * ratio;
+        const z = firstCube.z + (lastCube.z - firstCube.z) * ratio;
+        let roundedX = Math.round(x);
+        let roundedY = Math.round(y);
+        let roundedZ = Math.round(z);
+        const xError = Math.abs(roundedX - x);
+        const yError = Math.abs(roundedY - y);
+        const zError = Math.abs(roundedZ - z);
+
+        if (xError > yError && xError > zError) {
+            roundedX = -roundedY - roundedZ;
+        } else if (yError > zError) {
+            roundedY = -roundedX - roundedZ;
+        } else {
+            roundedZ = -roundedX - roundedY;
+        }
+        line.push(axialToOffset(roundedX, roundedZ));
+    }
+
+    return line;
+}
+
 function getDesertPattern(context) {
     let patterns = desertPatternCache.get(context);
     if (!patterns) {
@@ -304,33 +382,17 @@ export function drawRoadNetwork(context, paintedCells, radius) {
         return;
     }
 
-    const hexHeight = Math.sqrt(3) * radius;
-    const getCenter = (cell) => ({
-        x: radius + cell.x * radius * 1.5,
-        y: hexHeight / 2 + cell.y * hexHeight
-            + (cell.x % 2) * hexHeight / 2
-    });
-    const getNeighborCoordinates = (cell) => {
-        const diagonalRow = cell.x % 2 === 0 ? -1 : 1;
-        return [
-            [cell.x, cell.y - 1],
-            [cell.x, cell.y + 1],
-            [cell.x - 1, cell.y],
-            [cell.x - 1, cell.y + diagonalRow],
-            [cell.x + 1, cell.y],
-            [cell.x + 1, cell.y + diagonalRow]
-        ];
-    };
-
     context.save();
     context.beginPath();
     const isolatedRoads = [];
     let segmentCount = 0;
     for (const cell of networkCells.values()) {
         let neighborCount = 0;
-        const center = getCenter(cell);
-        for (const [x, y] of getNeighborCoordinates(cell)) {
-            const neighbor = networkCells.get(`${x};${y}`);
+        const center = getHexCellCenter(cell, radius);
+        for (const neighborCoordinates of getHexNeighborCoordinates(cell)) {
+            const neighbor = networkCells.get(
+                `${neighborCoordinates.x};${neighborCoordinates.y}`
+            );
             if (!neighbor) {
                 continue;
             }
@@ -343,7 +405,7 @@ export function drawRoadNetwork(context, paintedCells, radius) {
                 continue;
             }
 
-            const neighborCenter = getCenter(neighbor);
+            const neighborCenter = getHexCellCenter(neighbor, radius);
             context.moveTo(center.x, center.y);
             context.lineTo(neighborCenter.x, neighborCenter.y);
             segmentCount += 1;
@@ -381,7 +443,7 @@ export function drawRoadNetwork(context, paintedCells, radius) {
     const buildingGroupWidth = buildingWidth * 3 + buildingGap * 2;
     const buildingBaseY = radius * 0.2;
     for (const cell of cityCells) {
-        const center = getCenter(cell);
+        const center = getHexCellCenter(cell, radius);
         const firstBuildingX = center.x - buildingGroupWidth / 2;
         const sideBuildingHeight = radius * 0.27;
         const centerBuildingHeight = radius * 0.42;
@@ -675,10 +737,7 @@ export function createHexGrid(canvas, options = {}) {
     }
 
     function cellCenter(x, y) {
-        return {
-            x: originX + x * columnStep,
-            y: originY + y * hexHeight + columnOffsetY(x)
-        };
+        return getHexCellCenter({ x, y }, hexRadius);
     }
 
     function cellAt(screenX, screenY) {
@@ -816,6 +875,7 @@ export function createHexGrid(canvas, options = {}) {
         if (zoom >= coordinateZoomThreshold) {
             options.onCellOverlay?.(context, cell, geometry);
         }
+        options.onCellBorder?.(context, cell, geometry);
     }
 
     function drawCellCoordinates(centerX, centerY, cell) {
