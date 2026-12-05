@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}{{ commande.intitule }} - Commande - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <h1>{{ commande.intitule }}</h1>
+
+    <dl class="player-details mission-details">
+        <div class="mission-detail">
+            <dt>Numéro de commande</dt>
+            <dd>{{ commande.numero_commande }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Service</dt>
+            <dd>{{ services_commande.get(commande.service, commande.service) }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Statut</dt>
+            <dd>{{ statuts_commande.get(commande.statut, commande.statut) }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Client</dt>
+            <dd>
+                {% if peut_gerer_clients %}
+                <a href="/clients/{{ commande.client.id }}">
+                    {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                </a>
+                {% else %}
+                {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                {% endif %}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Mission</dt>
+            <dd>
+                {% if commande.mission %}
+                {% if utilisateur.role == "admin" %}
+                <a href="/admin/missions/{{ commande.mission.id }}">{{ commande.mission.titre }}</a>
+                {% else %}
+                {{ commande.mission.titre }}
+                {% endif %}
+                {% else %}
+                —
+                {% endif %}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Personnage en charge</dt>
+            <dd>
+                {% if commande.coursier %}
+                {% if utilisateur.role == "admin" %}
+                <a href="/admin/personnages/{{ commande.coursier.personnage.id }}">
+                    {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                </a>
+                {% else %}
+                {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                {% endif %}
+                {% else %}
+                —
+                {% endif %}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Date de la demande</dt>
+            <dd>{{ commande.date_demande.astimezone().strftime("%d/%m/%Y %H:%M") }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Date de prise en charge</dt>
+            <dd>
+                {{ commande.date_prise_en_charge.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_prise_en_charge else "—" }}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Date de clôture</dt>
+            <dd>
+                {{ commande.date_cloture.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_cloture else "—" }}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Nom de l’article</dt>
+            <dd>{{ commande.nom_article or "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Montant de l’article</dt>
+            <dd>{{ commande.montant_article if commande.montant_article is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Frais de livraison</dt>
+            <dd>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Point de rendez-vous</dt>
+            <dd>
+                {% if commande.carte %}
+                {{ commande.carte.nom }} — X : {{ commande.coord_x }}, Y : {{ commande.coord_y }}
+                {% else %}
+                —
+                {% endif %}
+            </dd>
+        </div>
+        <div class="mission-detail mission-detail--wide">
+            <dt>Mot du client</dt>
+            <dd>{{ commande.mot_client or "—" }}</dd>
+        </div>
+    </dl>
+
+    <div class="admin-actions">
+        {% if peut_gerer_commandes %}
+        <a class="button-link" href="/commandes/{{ commande.id }}/modifier">Modifier</a>
+        <button class="button-danger" type="button" data-delete-command
+            data-action="/commandes/{{ commande.id }}/supprimer"
+            data-number="{{ commande.numero_commande }}">
+            Supprimer
+        </button>
+        {% endif %}
+        <a href="/commandes">Retour aux commandes</a>
+    </div>
+</section>
+
+{% if peut_gerer_commandes %}
+{% include "_commande_suppression_dialog.html" %}
+<script src="/static/admin-commandes.js?v=20261205" defer></script>
+{% endif %}
+{% endblock %}

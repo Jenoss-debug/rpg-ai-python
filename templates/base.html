@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261205-mission-layout-and-positions">
+    <link rel="stylesheet" href="/static/style.css?v=20261205-order-filters-assignment-actions">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -28,6 +28,7 @@
             <a href="/admin/coursiers">Coursiers</a>
             <a href="/clients">Clients</a>
             <a href="/admin/missions">Missions</a>
+            <a href="/commandes">Commandes</a>
             <a href="/admin/cartes">Gestion des cartes</a>
             {% elif utilisateur.role == "coursier" %}
             <a href="/coursier">Mon espace coursier</a>
@@ -36,6 +37,9 @@
             {% endif %}
             {% if peut_gerer_clients | default(false) %}
             <a href="/clients">Clients</a>
+            {% endif %}
+            {% if utilisateur.peut_acceder_commandes | default(false) %}
+            <a href="/commandes">Commandes</a>
             {% endif %}
             {% endif %}
             {% if peut_preparer_itineraires %}

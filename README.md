@@ -47,6 +47,14 @@ gérer les profils Client rattachés aux personnages. Les affectations de
 missions sont liées aux profils Coursier; les anciennes affectations qui ne
 peuvent pas être converties restent conservées comme historiques.
 
+La page `/commandes` est accessible aux administrateurs et aux coursiers de
+grade Messager ou supérieur; seuls les administrateurs peuvent créer,
+modifier ou supprimer une commande. Le numéro externe est un entier unique.
+Chaque commande est liée à un Client existant et peut être rattachée à une
+mission de type Livraison. Le montant de l’article et les frais de livraison
+sont facultatifs et exprimés en nombres entiers non négatifs. Après ajout des
+commandes, appliquez la migration avec `python -m alembic upgrade head`.
+
 La page `/preparation-itineraires` affiche uniquement la carte Terres Neutres,
 hexagonale, déplaçable et zoomable à la souris. Le joueur
 peut choisir un départ et une arrivée par coordonnées ou en cliquant sur les

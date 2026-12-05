@@ -1,6 +1,12 @@
 document.querySelectorAll(".assignment-date-form").forEach((form) => {
-    const saveButton = form.querySelector("[data-save-assignment-dates]");
+    const saveButton = document.querySelector(
+        `button[form="${form.id}"][data-save-assignment-dates]`
+    );
     const dateInputs = form.querySelectorAll(".assignment-date-input");
+
+    if (!(saveButton instanceof HTMLButtonElement)) {
+        throw new Error("Le bouton d’enregistrement des dates d’affectation est absent.");
+    }
 
     const updateSaveButton = () => {
         saveButton.hidden = !Array.from(dateInputs).some(

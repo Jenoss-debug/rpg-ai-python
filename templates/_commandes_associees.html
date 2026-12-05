@@ -1,0 +1,81 @@
+{% set libelles_statuts = {
+    "en_attente": "En attente",
+    "confiee": "Confié",
+    "refusee": "Refusée",
+    "terminee": "Terminée",
+    "perdue": "Perdue"
+} %}
+<div class="admin-table-container">
+    <table class="admin-table orders-related-table">
+        <thead>
+            <tr>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Statut</th>
+                {% if afficher_client | default(true) %}
+                <th scope="col">Client</th>
+                {% endif %}
+                <th scope="col">Coût article</th>
+                <th scope="col">Frais</th>
+                <th scope="col">Coursier</th>
+                {% if afficher_mission | default(true) %}
+                <th scope="col">Mission</th>
+                {% endif %}
+                <th scope="col">Date commande</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for commande in commandes %}
+            <tr>
+                <td>
+                    <a class="order-table-truncate" href="/commandes/{{ commande.id }}"
+                        title="{{ commande.intitule }}">{{ commande.intitule }}</a>
+                </td>
+                <td>{{ libelles_statuts.get(commande.statut, commande.statut) }}</td>
+                {% if afficher_client | default(true) %}
+                <td>
+                    {% if utilisateur.role == "admin" or (peut_gerer_clients | default(false)) %}
+                    <a href="/clients/{{ commande.client.id }}">
+                        {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                    </a>
+                    {% else %}
+                    {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td>{{ commande.montant_article if commande.montant_article is not none else "—" }}</td>
+                <td>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</td>
+                <td>
+                    {% if commande.coursier %}
+                    {% if utilisateur.role == "admin" %}
+                    <a href="/admin/personnages/{{ commande.coursier.personnage.id }}">
+                        {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                    </a>
+                    {% else %}
+                    {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                    {% endif %}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                {% if afficher_mission | default(true) %}
+                <td>
+                    {% if commande.mission %}
+                    {% if utilisateur.role == "admin" %}
+                    <a class="order-table-truncate" href="/admin/missions/{{ commande.mission.id }}"
+                        title="{{ commande.mission.titre }}">{{ commande.mission.titre }}</a>
+                    {% else %}
+                    <span class="order-table-truncate" title="{{ commande.mission.titre }}">
+                        {{ commande.mission.titre }}
+                    </span>
+                    {% endif %}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                {% endif %}
+                <td>{{ commande.date_demande.astimezone().strftime("%d/%m/%Y %H:%M") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

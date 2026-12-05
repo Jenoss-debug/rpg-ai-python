@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% if mode == "creation" %}
+{% set titre_page = "Créer une commande" %}
+{% set action = "/commandes" %}
+{% else %}
+{% set titre_page = "Modifier la commande" %}
+{% set action = "/commandes/" ~ commande_id ~ "/modifier" %}
+{% endif %}
+
+{% block title %}{{ titre_page }} - Commandes - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <h1>{{ titre_page }}</h1>
+
+    {% if erreur %}
+    <p class="form-error" role="alert">{{ erreur }}</p>
+    {% endif %}
+
+    <form class="admin-form" action="{{ action }}" method="post">
+        <label for="numero_commande">Numéro de commande</label>
+        <input id="numero_commande" name="numero_commande" type="number" step="1"
+            value="{{ numero_commande }}" required>
+
+        <label for="intitule">Intitulé</label>
+        <input id="intitule" name="intitule" maxlength="150" value="{{ intitule }}" required>
+
+        <label for="service">Service</label>
+        <select id="service" name="service" required>
+            {% for code, libelle in services_commande.items() %}
+            <option value="{{ code }}" {% if service == code %}selected{% endif %}>{{ libelle }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="statut">Statut</label>
+        <select id="statut" name="statut" required>
+            {% for code, libelle in statuts_commande.items() %}
+            <option value="{{ code }}" {% if statut == code %}selected{% endif %}>{{ libelle }}</option>
+            {% endfor %}
+        </select>
+
+        <fieldset class="order-fieldset">
+            <legend>Client obligatoire</legend>
+            <label for="client_lookup">Rechercher un personnage par nom ou matricule</label>
+            <input id="client_lookup" name="client_lookup" list="personnages-client"
+                value="{{ client_lookup }}" autocomplete="off">
+            <datalist id="personnages-client">
+                {% for personnage in personnages_client %}
+                <option value="{{ personnage.matricule }}"
+                    label="{{ personnage.nom }} — {{ personnage.matricule }}{% if personnage.client %} (Client){% else %} (profil Client à créer){% endif %}">
+                </option>
+                <option value="{{ personnage.nom }}"
+                    label="{{ personnage.matricule }}{% if personnage.client %} (Client){% else %} (profil Client à créer){% endif %}">
+                </option>
+                {% endfor %}
+            </datalist>
+            <p>Un personnage existant sera réutilisé. Si son profil Client manque, confirmez sa création ci-dessous.</p>
+            <label>
+                <input type="checkbox" name="creer_client_pour_personnage" value="true"
+                    {% if creer_client_pour_personnage %}checked{% endif %}>
+                Créer le profil Client pour le personnage recherché s’il n’en possède pas
+            </label>
+
+            <label for="nouveau_client_matricule">Matricule d’une nouvelle identité</label>
+            <input id="nouveau_client_matricule" name="nouveau_client_matricule" maxlength="50"
+                value="{{ nouveau_client_matricule }}">
+            <label for="nouveau_client_nom">Nom d’une nouvelle identité</label>
+            <input id="nouveau_client_nom" name="nouveau_client_nom" maxlength="100"
+                value="{{ nouveau_client_nom }}">
+            <label for="client_description">Description du nouveau profil Client (facultative)</label>
+            <textarea id="client_description" name="client_description">{{ client_description }}</textarea>
+            <p>Renseignez le matricule et le nom uniquement pour créer une identité absente du registre.</p>
+        </fieldset>
+
+        <label for="date_demande">Date de la demande</label>
+        <input id="date_demande" name="date_demande" type="datetime-local"
+            value="{{ date_demande }}" required>
+
+        <label for="mission_id">Mission Livraison associée (facultative)</label>
+        <select id="mission_id" name="mission_id">
+            <option value="">Aucune mission</option>
+            {% for mission in missions_livraison %}
+            <option value="{{ mission.id }}" {% if mission_id == mission.id|string %}selected{% endif %}>
+                {{ mission.titre }} — #{{ mission.id }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <fieldset class="order-fieldset">
+            <legend>Article (facultatif)</legend>
+            <label for="nom_article">Nom de l’article</label>
+            <input id="nom_article" name="nom_article" maxlength="200" value="{{ nom_article }}">
+            <label for="montant_article">Montant de l’article</label>
+            <input id="montant_article" name="montant_article" type="number" min="0" step="1"
+                value="{{ montant_article }}">
+            <label for="frais_livraison">Frais de livraison</label>
+            <input id="frais_livraison" name="frais_livraison" type="number" min="0" step="1"
+                value="{{ frais_livraison }}">
+        </fieldset>
+
+        <fieldset id="point-rendezvous-fields" class="order-fieldset"
+            {% if service == "pret" %}hidden{% endif %}>
+            <legend>Point de rendez-vous (facultatif)</legend>
+            <label for="carte_id">Carte</label>
+            <select id="carte_id" name="carte_id">
+                <option value="">Sélectionner une carte</option>
+                {% for carte in cartes %}
+                <option value="{{ carte.id }}" {% if carte_id == carte.id|string %}selected{% endif %}>
+                    {{ carte.nom }}
+                </option>
+                {% endfor %}
+            </select>
+            <label for="coord_x">Coordonnée X</label>
+            <input id="coord_x" name="coord_x" type="number" min="0" step="1" value="{{ coord_x }}">
+            <label for="coord_y">Coordonnée Y</label>
+            <input id="coord_y" name="coord_y" type="number" min="0" step="1" value="{{ coord_y }}">
+            <p>Pour enregistrer un point, renseignez la carte ainsi que les deux coordonnées.</p>
+        </fieldset>
+
+        <label for="mot_client">Mot du client (facultatif)</label>
+        <textarea id="mot_client" name="mot_client">{{ mot_client }}</textarea>
+
+        <label for="coursier_lookup">Coursier en charge (facultatif)</label>
+        <input id="coursier_lookup" name="coursier_lookup" list="coursiers-commande"
+            value="{{ coursier_lookup }}" autocomplete="off">
+        <datalist id="coursiers-commande">
+            {% for coursier in coursiers %}
+            <option value="{{ coursier.personnage.matricule }}"
+                label="{{ coursier.personnage.nom }} — {{ coursier.personnage.matricule }}">
+            </option>
+            <option value="{{ coursier.personnage.nom }}"
+                label="{{ coursier.personnage.matricule }}">
+            </option>
+            {% endfor %}
+        </datalist>
+
+        <label for="date_prise_en_charge">Date de prise en charge (facultative)</label>
+        <input id="date_prise_en_charge" name="date_prise_en_charge" type="datetime-local"
+            value="{{ date_prise_en_charge }}">
+
+        <label for="date_cloture">Date de clôture (facultative)</label>
+        <input id="date_cloture" name="date_cloture" type="datetime-local"
+            value="{{ date_cloture }}">
+
+        <div class="admin-actions">
+            <button type="submit">Enregistrer</button>
+            <a href="/commandes">Annuler</a>
+        </div>
+    </form>
+</section>
+<script src="/static/commande-form.js?v=20261205" defer></script>
+{% endblock %}

@@ -35,5 +35,16 @@
         <a class="button-link" href="/clients/{{ client.id }}/modifier">Modifier la description</a>
         <a href="/clients">Retour à la liste</a>
     </div>
+
+    <section class="related-orders">
+        <h2>Commandes associées</h2>
+        {% if commandes %}
+        {% with afficher_client=false %}
+        {% include "_commandes_associees.html" %}
+        {% endwith %}
+        {% else %}
+        <p class="empty-state">Aucune commande n’est associée à ce client.</p>
+        {% endif %}
+    </section>
 </section>
 {% endblock %}

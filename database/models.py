@@ -5,6 +5,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
+    BigInteger,
     CheckConstraint,
     Column,
     Date,
@@ -45,6 +46,7 @@ class Carte(Base):
         passive_deletes=True
     )
     missions: Mapped[list[Mission]] = relationship(back_populates="carte")
+    commandes: Mapped[list[Commande]] = relationship(back_populates="carte")
 
 
 class CaseCarte(Base):
@@ -192,6 +194,7 @@ class Coursier(Base):
     affectations: Mapped[list[Affectation]] = relationship(
         back_populates="coursier"
     )
+    commandes: Mapped[list[Commande]] = relationship(back_populates="coursier")
 
 
 class Client(Base):
@@ -214,6 +217,7 @@ class Client(Base):
         back_populates="client"
     )
     missions: Mapped[list[Mission]] = relationship(back_populates="client")
+    commandes: Mapped[list[Commande]] = relationship(back_populates="client")
 
 
 class Secteur(Base):
@@ -412,6 +416,7 @@ class Mission(Base):
     affectations: Mapped[list[Affectation]] = relationship(
         back_populates="mission"
     )
+    commandes: Mapped[list[Commande]] = relationship(back_populates="mission")
 
 
 class Affectation(Base):
@@ -518,4 +523,98 @@ class Affectation(Base):
         back_populates="affectations_comme_recrue",
         foreign_keys=[recrue_personnage_id]
     )
+
+
+class Commande(Base):
+    __tablename__ = "commandes"
+
+    __table_args__ = (
+        CheckConstraint(
+            "service IN ('achat', 'course_objet', 'course_or', "
+            "'revente_confiee', 'pret')",
+            name="ck_commandes_service"
+        ),
+        CheckConstraint(
+            "statut IN ('en_attente', 'confiee', 'refusee', 'terminee', 'perdue')",
+            name="ck_commandes_statut"
+        ),
+        CheckConstraint(
+            "montant_article IS NULL OR montant_article >= 0",
+            name="ck_commandes_montant_article"
+        ),
+        CheckConstraint(
+            "frais_livraison IS NULL OR frais_livraison >= 0",
+            name="ck_commandes_frais_livraison"
+        ),
+        CheckConstraint(
+            "(coord_x IS NULL AND coord_y IS NULL AND carte_id IS NULL) OR "
+            "(coord_x IS NOT NULL AND coord_y IS NOT NULL "
+            "AND carte_id IS NOT NULL)",
+            name="ck_commandes_point_rendezvous_complet"
+        ),
+        CheckConstraint(
+            "(coord_x IS NULL OR coord_x >= 0) AND "
+            "(coord_y IS NULL OR coord_y >= 0)",
+            name="ck_commandes_coordonnees_non_negatives"
+        ),
+        UniqueConstraint(
+            "numero_commande",
+            name="uq_commandes_numero_commande"
+        ),
+        Index("ix_commandes_client_id", "client_id"),
+        Index("ix_commandes_mission_id", "mission_id"),
+        Index("ix_commandes_coursier_id", "coursier_id"),
+        Index("ix_commandes_date_demande", "date_demande"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    numero_commande: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    intitule: Mapped[str] = mapped_column(String(150), nullable=False)
+    service: Mapped[str] = mapped_column(String(30), nullable=False)
+    statut: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="en_attente",
+        server_default="en_attente"
+    )
+    client_id: Mapped[int] = mapped_column(
+        ForeignKey("clients.id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    date_demande: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    mission_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missions.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    nom_article: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    montant_article: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    frais_livraison: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    carte_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cartes.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    coord_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    coord_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mot_client: Mapped[str | None] = mapped_column(Text, nullable=True)
+    coursier_id: Mapped[int | None] = mapped_column(
+        ForeignKey("coursiers.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    date_prise_en_charge: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+    date_cloture: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+
+    client: Mapped[Client] = relationship(back_populates="commandes")
+    mission: Mapped[Mission | None] = relationship(back_populates="commandes")
+    carte: Mapped[Carte | None] = relationship(back_populates="commandes")
+    coursier: Mapped[Coursier | None] = relationship(back_populates="commandes")
 

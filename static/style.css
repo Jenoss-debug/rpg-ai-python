@@ -304,6 +304,77 @@ button:active {
     margin: 0;
 }
 
+.orders-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.orders-heading h1 {
+    margin: 0;
+}
+
+.orders-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(9rem, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.orders-filters label {
+    display: grid;
+    gap: 0.3rem;
+}
+
+.orders-filters select {
+    min-width: 0;
+}
+
+.orders-table,
+.orders-related-table {
+    min-width: 62rem;
+}
+
+.order-table-truncate {
+    display: block;
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.command-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.command-actions .button-link,
+.command-actions button {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.order-fieldset {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+    margin: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+}
+
+.order-fieldset[hidden] {
+    display: none;
+}
+
+.related-orders {
+    margin-top: 1.5rem;
+}
+
 .delivery-card {
     border-left: 4px solid var(--color-green);
     overflow-wrap: anywhere;
@@ -564,7 +635,20 @@ input[type="radio"] {
     display: grid;
     justify-items: start;
     gap: 0.75rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0;
+}
+
+.assignment-section-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block: 0.75rem 1rem;
+}
+
+.assignment-section-actions [data-save-assignment-dates][hidden] {
+    display: none;
 }
 
 .assignment-date-input {
@@ -2232,6 +2316,20 @@ body.map-canvas-page .route-grid-frame {
 }
 
 @media (max-width: 767px) {
+    .orders-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .orders-heading>.button-link {
+        align-self: flex-start;
+    }
+
+    .command-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
     .mission-list-toolbar {
         align-items: stretch;
         flex-direction: column;
@@ -2240,6 +2338,10 @@ body.map-canvas-page .route-grid-frame {
     .mission-filters {
         grid-template-columns: minmax(0, 1fr);
         max-width: none;
+    }
+
+    .orders-filters {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .mission-list-toolbar>.button-link {

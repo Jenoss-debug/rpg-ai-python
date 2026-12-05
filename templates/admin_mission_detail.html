@@ -117,6 +117,21 @@
         <a href="/admin/missions">Retour à la liste</a>
     </div>
 
+    {% with afficher_lien_retour_fiche_admin=false %}
     {% include "_mission_affectations.html" %}
+    {% endwith %}
+
+    {% if mission.type_mission.code == "livraison" %}
+    <section class="related-orders">
+        <h2>Commandes associées</h2>
+        {% if commandes %}
+        {% with afficher_mission=false %}
+        {% include "_commandes_associees.html" %}
+        {% endwith %}
+        {% else %}
+        <p class="empty-state">Aucune commande n’est rattachée à cette mission.</p>
+        {% endif %}
+    </section>
+    {% endif %}
 </section>
 {% endblock %}

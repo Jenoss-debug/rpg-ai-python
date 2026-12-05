@@ -1,0 +1,18 @@
+<dialog class="confirmation-dialog" id="delete-command-dialog"
+    aria-labelledby="delete-command-title" aria-describedby="delete-command-description">
+    <div class="confirmation-dialog__content">
+        <h2 id="delete-command-title">Supprimer la commande</h2>
+        <p id="delete-command-description">
+            Confirmez-vous la suppression de la commande
+            <strong id="delete-command-number"></strong> ? Cette action est irréversible.
+        </p>
+        <div class="confirmation-dialog__actions">
+            <form method="dialog">
+                <button type="submit">Annuler</button>
+            </form>
+            <form id="delete-command-form" method="post">
+                <button class="button-danger" type="submit">Confirmer la suppression</button>
+            </form>
+        </div>
+    </div>
+</dialog>

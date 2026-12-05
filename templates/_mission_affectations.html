@@ -7,7 +7,8 @@
 
     <div data-assignment-list>
         {% if affectations %}
-        <form class="assignment-date-form" action="/affectations/missions/{{ mission.id }}/dates" method="post">
+        <form class="assignment-date-form" id="assignment-date-form-{{ mission.id }}"
+            action="/affectations/missions/{{ mission.id }}/dates" method="post">
             <div class="admin-table-container">
                 <table class="admin-table">
                     <thead>
@@ -69,14 +70,21 @@
                     </tbody>
                 </table>
             </div>
-            <button type="submit" data-save-assignment-dates hidden>Enregistrer les dates</button>
         </form>
         {% else %}
         <p class="empty-state">Aucun personnage n’est affecté à cette mission.</p>
         {% endif %}
     </div>
 
-    <button class="button-link" type="button" data-open-assignment-editor>Affecter les coursiers</button>
+    <div class="assignment-section-actions">
+        <button class="button-link" type="button" data-open-assignment-editor>Affecter les coursiers</button>
+        {% if affectations %}
+        <button type="submit" form="assignment-date-form-{{ mission.id }}"
+            data-save-assignment-dates hidden>
+            Enregistrer les dates
+        </button>
+        {% endif %}
+    </div>
 
     <section class="assignment-editor" data-assignment-editor hidden>
         <form action="/affectations/missions/{{ mission.id }}" method="post" data-assignment-form>
@@ -133,6 +141,7 @@
         </form>
     </section>
 
+    {% if afficher_lien_retour_fiche_admin | default(true) %}
     <p class="admin-actions">
         {% if utilisateur.role == "admin" %}
         <a href="/admin/missions/{{ mission.id }}">Retour à la fiche administrateur</a>
@@ -140,5 +149,6 @@
         <a href="/affectations">Retour à la liste des missions</a>
         {% endif %}
     </p>
+    {% endif %}
 </section>
-<script src="/static/admin-mission-assignments.js?v=20261205" defer></script>
+<script src="/static/admin-mission-assignments.js?v=20261205-date-save-actions" defer></script>

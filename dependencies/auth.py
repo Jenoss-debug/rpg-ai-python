@@ -49,6 +49,25 @@ def peut_gerer_clients(utilisateur: Utilisateur, db: Session) -> bool:
     return peut_gerer_affectations(utilisateur, db)
 
 
+def peut_acceder_commandes(utilisateur: Utilisateur, db: Session) -> bool:
+    if utilisateur.role == "admin":
+        return True
+    if utilisateur.role != "coursier":
+        return False
+
+    coursier_id = db.scalar(
+        select(Coursier.id)
+        .join(Personnage, Coursier.personnage_id == Personnage.id)
+        .join(Grade, Coursier.grade_id == Grade.id)
+        .where(
+            Personnage.utilisateur_id == utilisateur.id,
+            Grade.rang <= 4
+        )
+        .limit(1)
+    )
+    return coursier_id is not None
+
+
 def obtenir_utilisateur_connecte(
     request: Request,
     db: Session = Depends(get_db)
@@ -66,6 +85,11 @@ def obtenir_utilisateur_connecte(
         request.session.clear()
         return None
 
+    setattr(
+        utilisateur,
+        "peut_acceder_commandes",
+        peut_acceder_commandes(utilisateur, db)
+    )
     return utilisateur
 
 
@@ -153,4 +177,22 @@ def exiger_acces_clients(
     raise HTTPException(
         status_code=403,
         detail="Accès réservé aux administrateurs et aux coursiers de grade 1, 2 ou 3."
+    )
+
+
+def exiger_acces_commandes(
+    utilisateur: Utilisateur = Depends(exiger_connexion),
+    db: Session = Depends(get_db)
+):
+    """Autorise les administrateurs et les coursiers Messager ou de grade supérieur."""
+
+    acces = getattr(utilisateur, "peut_acceder_commandes", None)
+    if acces is None:
+        acces = peut_acceder_commandes(utilisateur, db)
+    if acces:
+        return utilisateur
+
+    raise HTTPException(
+        status_code=403,
+        detail="Accès réservé aux administrateurs et aux coursiers de grade Messager ou supérieur."
     )

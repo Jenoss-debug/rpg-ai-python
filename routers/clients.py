@@ -5,7 +5,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
-from database.models import Client, Coursier, Personnage, Utilisateur
+from database.models import (
+    Client,
+    Commande,
+    Coursier,
+    Personnage,
+    Utilisateur
+)
 from dependencies.auth import exiger_acces_clients
 from routers.templates import templates
 
@@ -24,6 +30,109 @@ def _charger_client(db: Session, client_id: int) -> Client | None:
         )
         .where(Client.id == client_id)
     )
+
+
+def resoudre_client(
+    db: Session,
+    recherche: str,
+    nouveau_matricule: str,
+    nouveau_nom: str,
+    description: str,
+    creer_profil_personnage: bool,
+    createur_id: int
+) -> tuple[Client | None, str | None]:
+    recherche = recherche.strip()
+    nouveau_matricule = nouveau_matricule.strip()
+    nouveau_nom = nouveau_nom.strip()
+    description = description.strip()
+
+    personnage = None
+    if recherche:
+        valeur = recherche.lower()
+        personnages = db.scalars(
+            select(Personnage)
+            .options(selectinload(Personnage.client))
+            .where(
+                or_(
+                    func.lower(Personnage.matricule) == valeur,
+                    func.lower(Personnage.nom) == valeur
+                )
+            )
+        ).all()
+        if len(personnages) > 1:
+            return None, (
+                "Plusieurs personnages correspondent à cette recherche. "
+                "Utilisez leur matricule pour les distinguer."
+            )
+        if personnages:
+            personnage = personnages[0]
+            if personnage.client is not None:
+                return personnage.client, None
+            if not creer_profil_personnage:
+                return None, (
+                    "Ce personnage n’a pas encore de profil Client. "
+                    "Confirmez sa création en cochant la case correspondante."
+                )
+
+    if personnage is not None:
+        return Client(
+            personnage_id=personnage.id,
+            description=description or None
+        ), None
+
+    if not nouveau_matricule and not nouveau_nom:
+        if recherche:
+            return None, (
+                "Aucun personnage ne correspond. Pour créer une nouvelle "
+                "identité, renseignez son nom et son matricule."
+            )
+        return None, None
+    if not nouveau_matricule or not nouveau_nom:
+        return None, (
+            "Pour créer un nouveau personnage, le nom et le matricule "
+            "sont obligatoires."
+        )
+    if len(nouveau_matricule) > 50:
+        return None, "Le matricule du client ne peut pas dépasser 50 caractères."
+    if len(nouveau_nom) > 100:
+        return None, "Le nom du personnage ne peut pas dépasser 100 caractères."
+
+    personnages = db.scalars(
+        select(Personnage)
+        .options(selectinload(Personnage.client))
+        .where(func.lower(Personnage.matricule) == nouveau_matricule.lower())
+    ).all()
+    if len(personnages) > 1:
+        return None, (
+            "Plusieurs personnages correspondent à ce matricule. "
+            "Vérifiez les données avant de créer le client."
+        )
+    if personnages:
+        personnage = personnages[0]
+        if personnage.client is not None:
+            return personnage.client, None
+        if not creer_profil_personnage:
+            return None, (
+                "Ce matricule appartient déjà à un personnage sans profil "
+                "Client. Confirmez sa création en cochant la case correspondante."
+            )
+    else:
+        personnage = Personnage(
+            matricule=nouveau_matricule,
+            nom=nouveau_nom,
+            utilisateur_id=None,
+            cree_par_utilisateur_id=createur_id
+        )
+
+    if personnage.id is not None:
+        return Client(
+            personnage_id=personnage.id,
+            description=description or None
+        ), None
+    return Client(
+        personnage=personnage,
+        description=description or None
+    ), None
 
 
 def _rendre_formulaire_client(
@@ -258,6 +367,16 @@ def fiche_client(
     client = _charger_client(db, client_id)
     if client is None:
         raise HTTPException(status_code=404, detail="Client introuvable.")
+    commandes = db.scalars(
+        select(Commande)
+        .options(
+            selectinload(Commande.client).selectinload(Client.personnage),
+            selectinload(Commande.mission),
+            selectinload(Commande.coursier).selectinload(Coursier.personnage)
+        )
+        .where(Commande.client_id == client.id)
+        .order_by(Commande.date_demande.desc(), Commande.id.desc())
+    ).all()
     return templates.TemplateResponse(
         request=request,
         name="client_detail.html",
@@ -265,6 +384,7 @@ def fiche_client(
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "client": client
+            "client": client,
+            "commandes": commandes
         }
     )
