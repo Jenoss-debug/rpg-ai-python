@@ -39,7 +39,12 @@ TERRAINS_AUTORISES = frozenset({
     "road",
     "city",
 })
-CARTES_ADMINISTRABLES = frozenset({"terres_neutres", "enfer"})
+CARTES_ADMINISTRABLES = frozenset({
+    "terres_neutres",
+    "enfer",
+    "paradis",
+    "limbes"
+})
 
 
 def _obtenir_joueur(db: Session, joueur_id: int) -> Utilisateur:
@@ -69,7 +74,8 @@ def _obtenir_personnage(db: Session, personnage_id: int) -> Personnage:
             selectinload(Personnage.compte),
             selectinload(Personnage.coursier).selectinload(Coursier.grade),
             selectinload(Personnage.client),
-            selectinload(Personnage.createur)
+            selectinload(Personnage.createur),
+            selectinload(Personnage.carte)
         )
         .where(Personnage.id == personnage_id)
     )
@@ -79,6 +85,42 @@ def _obtenir_personnage(db: Session, personnage_id: int) -> Personnage:
             detail="Personnage introuvable."
         )
     return personnage
+
+
+def _resoudre_position_personnage(
+    db: Session,
+    coord_x_brut: str,
+    coord_y_brut: str,
+    carte_id_brut: str
+) -> tuple[int | None, int | None, int | None, str | None]:
+    coord_x_brut = coord_x_brut.strip()
+    coord_y_brut = coord_y_brut.strip()
+    carte_id_brut = carte_id_brut.strip()
+    if not coord_x_brut and not coord_y_brut and not carte_id_brut:
+        return None, None, None, None
+    if not coord_x_brut or not coord_y_brut or not carte_id_brut:
+        return None, None, None, (
+            "X, Y et le plan doivent être renseignés ensemble."
+        )
+
+    try:
+        coord_x = int(coord_x_brut)
+        coord_y = int(coord_y_brut)
+        carte_id = int(carte_id_brut)
+    except ValueError:
+        return None, None, None, "Les coordonnées ou le plan sont invalides."
+    if coord_x < 0 or coord_y < 0:
+        return None, None, None, "Les coordonnées doivent être positives ou nulles."
+
+    carte = db.get(Carte, carte_id)
+    if carte is None:
+        return None, None, None, "Le plan sélectionné est introuvable."
+    if coord_x >= carte.largeur or coord_y >= carte.hauteur:
+        return None, None, None, (
+            f"Les coordonnées dépassent les limites de la carte {carte.nom} "
+            f"({carte.largeur} × {carte.hauteur})."
+        )
+    return coord_x, coord_y, carte.id, None
 
 
 def _obtenir_grade_optionnel(
@@ -193,6 +235,9 @@ def _rendre_formulaire_personnage(
     joueur_id: int | str | None = None,
     grade_id: str = "",
     personnage_id: int | None = None,
+    coord_x: str = "",
+    coord_y: str = "",
+    carte_id: str = "",
     erreur: str | None = None,
     status_code: int = 200,
     personnage_existant: bool | None = None,
@@ -217,6 +262,9 @@ def _rendre_formulaire_personnage(
             "joueur_id": str(joueur_id) if joueur_id is not None else "",
             "grade_id": grade_id,
             "personnage_id": personnage_id,
+            "coord_x": coord_x,
+            "coord_y": coord_y,
+            "carte_id": carte_id,
             "creation_depuis_joueur": creation_depuis_joueur,
             "personnage_existant": personnage_existant,
             "recherche_personnage": recherche_personnage,
@@ -228,7 +276,8 @@ def _rendre_formulaire_personnage(
             ),
             "erreur": erreur,
             "joueurs": _lister_joueurs(db),
-            "grades": db.scalars(select(Grade).order_by(Grade.rang)).all()
+            "grades": db.scalars(select(Grade).order_by(Grade.rang)).all(),
+            "cartes": db.scalars(select(Carte).order_by(Carte.nom)).all()
         },
         status_code=status_code
     )
@@ -838,6 +887,9 @@ def creer_personnage(
     nom: str = Form(""),
     joueur_id: str = Form(""),
     grade_id: str = Form(""),
+    coord_x: str = Form(""),
+    coord_y: str = Form(""),
+    carte_id: str = Form(""),
     personnage_existant: bool = Form(False),
     personnage_existant_id: str = Form(""),
     recherche_personnage: str = Form(""),
@@ -926,6 +978,11 @@ def creer_personnage(
     grade_id_valide, erreur_grade = _obtenir_grade_optionnel(db, grade_id)
     if erreur is None and erreur_grade is not None:
         erreur = erreur_grade
+    coord_x_valide, coord_y_valide, carte_id_valide, erreur_position = (
+        _resoudre_position_personnage(db, coord_x, coord_y, carte_id)
+    )
+    if erreur is None and erreur_position is not None:
+        erreur = erreur_position
 
     if erreur:
         return _rendre_formulaire_personnage(
@@ -937,6 +994,9 @@ def creer_personnage(
             nom=nom,
             joueur_id=joueur_id,
             grade_id=grade_id,
+            coord_x=coord_x,
+            coord_y=coord_y,
+            carte_id=carte_id,
             erreur=erreur,
             status_code=status_code,
             personnage_existant=False,
@@ -946,6 +1006,9 @@ def creer_personnage(
     personnage = Personnage(
         matricule=matricule,
         nom=nom,
+        coord_x=coord_x_valide,
+        coord_y=coord_y_valide,
+        carte_id=carte_id_valide,
         utilisateur_id=joueur_id_valide,
         cree_par_utilisateur_id=administrateur.id,
         coursier=(
@@ -968,6 +1031,9 @@ def creer_personnage(
             nom=nom,
             joueur_id=joueur_id,
             grade_id=grade_id,
+            coord_x=coord_x,
+            coord_y=coord_y,
+            carte_id=carte_id,
             erreur="Le matricule est déjà utilisé ou une référence n’est plus valide.",
             status_code=409,
             personnage_existant=False,
@@ -1003,6 +1069,21 @@ def formulaire_modifier_personnage(
             if personnage.coursier is not None
             else ""
         ),
+        coord_x=(
+            str(personnage.coord_x)
+            if personnage.coord_x is not None
+            else ""
+        ),
+        coord_y=(
+            str(personnage.coord_y)
+            if personnage.coord_y is not None
+            else ""
+        ),
+        carte_id=(
+            str(personnage.carte_id)
+            if personnage.carte_id is not None
+            else ""
+        ),
         personnage_id=personnage.id
     )
 
@@ -1015,6 +1096,9 @@ def modifier_personnage(
     nom: str = Form(...),
     joueur_id: str = Form(""),
     grade_id: str = Form(""),
+    coord_x: str = Form(""),
+    coord_y: str = Form(""),
+    carte_id: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -1040,6 +1124,11 @@ def modifier_personnage(
     grade_id_valide, erreur_grade = _obtenir_grade_optionnel(db, grade_id)
     if erreur is None and erreur_grade is not None:
         erreur = erreur_grade
+    coord_x_valide, coord_y_valide, carte_id_valide, erreur_position = (
+        _resoudre_position_personnage(db, coord_x, coord_y, carte_id)
+    )
+    if erreur is None and erreur_position is not None:
+        erreur = erreur_position
     if (
         erreur is None
         and grade_id_valide is None
@@ -1065,6 +1154,9 @@ def modifier_personnage(
             nom=nom,
             joueur_id=joueur_id,
             grade_id=grade_id,
+            coord_x=coord_x,
+            coord_y=coord_y,
+            carte_id=carte_id,
             personnage_id=personnage.id,
             erreur=erreur,
             status_code=status_code
@@ -1073,6 +1165,9 @@ def modifier_personnage(
     personnage_id = personnage.id
     personnage.matricule = matricule
     personnage.nom = nom
+    personnage.coord_x = coord_x_valide
+    personnage.coord_y = coord_y_valide
+    personnage.carte_id = carte_id_valide
     personnage.utilisateur_id = joueur_id_valide
     if grade_id_valide is None:
         if personnage.coursier is not None:
@@ -1094,6 +1189,9 @@ def modifier_personnage(
             nom=nom,
             joueur_id=joueur_id,
             grade_id=grade_id,
+            coord_x=coord_x,
+            coord_y=coord_y,
+            carte_id=carte_id,
             personnage_id=personnage_id,
             erreur="Le matricule est déjà utilisé ou une référence n’est plus valide.",
             status_code=409

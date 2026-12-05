@@ -8,16 +8,48 @@
         <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
         <h1>Gestion des missions</h1>
     </div>
-    <p><a class="button-link" href="/admin/missions/nouveau">Créer une mission</a></p>
+    <div class="mission-list-toolbar">
+        {% if missions %}
+        <div class="mission-filters" aria-label="Filtres des missions">
+            <label for="mission-filter-type">
+                Type
+                <select id="mission-filter-type" data-mission-filter="missionType">
+                    <option value="">Tous les types</option>
+                    {% for type_mission in types_missions %}
+                    <option value="{{ type_mission.code }}">{{ type_mission.nom }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="mission-filter-status">
+                Statut
+                <select id="mission-filter-status" data-mission-filter="missionStatus">
+                    <option value="">Tous les statuts</option>
+                    {% for code, libelle in libelles_statuts.items() %}
+                    <option value="{{ code }}">{{ libelle }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="mission-filter-visibility">
+                Visibilité
+                <select id="mission-filter-visibility" data-mission-filter="missionVisibility">
+                    <option value="">Toutes</option>
+                    <option value="publique">Publique</option>
+                    <option value="privee">Privée</option>
+                </select>
+            </label>
+        </div>
+        {% endif %}
+        <a class="button-link" href="/admin/missions/nouveau">Créer une mission</a>
+    </div>
 
     {% if missions %}
     <div class="admin-table-container">
         <table class="admin-table">
             <thead>
                 <tr>
+                    <th scope="col">ID</th>
                     <th scope="col">Intitulé</th>
                     <th scope="col">Type</th>
-                    <th scope="col">Client</th>
                     <th scope="col">Statut</th>
                     <th scope="col">Secteur</th>
                     <th scope="col">Carte</th>
@@ -27,16 +59,12 @@
             </thead>
             <tbody>
                 {% for mission in missions %}
-                <tr>
+                <tr data-mission-row data-mission-type="{{ mission.type_mission.code }}"
+                    data-mission-status="{{ mission.statut }}"
+                    data-mission-visibility="{{ 'publique' if mission.publique else 'privee' }}">
+                    <td>{{ mission.id }}</td>
                     <td><a href="/admin/missions/{{ mission.id }}">{{ mission.titre }}</a></td>
                     <td>{{ mission.type_mission.nom }}</td>
-                    <td>
-                        {% if mission.client %}
-                        {{ mission.client.personnage.nom }} — {{ mission.client.personnage.matricule }}
-                        {% else %}
-                        —
-                        {% endif %}
-                    </td>
                     <td>{{ libelles_statuts.get(mission.statut, mission.statut) }}</td>
                     <td>{{ mission.secteur.nom if mission.secteur else "—" }}</td>
                     <td>{{ mission.carte.nom }}</td>
@@ -44,9 +72,13 @@
                     <td>{{ "Publique" if mission.publique else "Privée" }}</td>
                 </tr>
                 {% endfor %}
+                <tr id="mission-filter-empty" hidden>
+                    <td colspan="8">Aucune mission ne correspond à ces filtres.</td>
+                </tr>
             </tbody>
         </table>
     </div>
+    <script src="/static/admin-missions-list.js?v=20261205" defer></script>
     {% else %}
     <p class="empty-state">Aucune mission n’est enregistrée.</p>
     {% endif %}

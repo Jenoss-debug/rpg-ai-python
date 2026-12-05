@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
@@ -17,11 +19,6 @@ from routers.templates import templates
 
 
 router = APIRouter()
-STATUTS_AFFECTATION = {
-    "en_cours": "En cours",
-    "terminee": "Terminée",
-    "revoquee": "Révoquée"
-}
 
 
 def charger_mission(db: Session, mission_id: int) -> Mission:
@@ -50,12 +47,21 @@ def charger_donnees_affectations(
             selectinload(Affectation.coursier)
             .selectinload(Coursier.personnage)
             .selectinload(Personnage.compte),
+            selectinload(Affectation.coursier)
+            .selectinload(Coursier.personnage)
+            .selectinload(Personnage.carte),
             selectinload(Affectation.coursier).selectinload(Coursier.grade),
             selectinload(Affectation.personnage_historique)
-            .selectinload(Personnage.compte)
+            .selectinload(Personnage.compte),
+            selectinload(Affectation.personnage_historique)
+            .selectinload(Personnage.carte)
         )
         .where(Affectation.mission_id == mission.id)
-        .order_by(Affectation.created_at, Affectation.id)
+        .order_by(
+            Affectation.date_affectation,
+            Affectation.created_at,
+            Affectation.id
+        )
     ).all()
     coursiers_affectes = {
         affectation.coursier_id
@@ -116,7 +122,6 @@ def rendre_fiche_affectations(
             "mission": mission,
             "affectations": affectations,
             "coursiers_disponibles": coursiers_disponibles,
-            "statuts_affectation": STATUTS_AFFECTATION,
             "erreur": erreur
         },
         status_code=status_code
@@ -169,20 +174,11 @@ def fiche_mission_affectations(
 def creer_affectations(
     request: Request,
     mission_id: int,
-    coursier_ids: list[int] = Form(...),
+    coursier_ids: list[int] = Form(default=[]),
     utilisateur: Utilisateur = Depends(exiger_gestion_affectations),
     db: Session = Depends(get_db)
 ):
     mission = charger_mission(db, mission_id)
-    if not coursier_ids:
-        return rendre_fiche_affectations(
-            request,
-            utilisateur,
-            db,
-            mission,
-            erreur="Sélectionnez au moins un coursier.",
-            status_code=400
-        )
     if len(coursier_ids) != len(set(coursier_ids)):
         return rendre_fiche_affectations(
             request,
@@ -194,7 +190,7 @@ def creer_affectations(
         )
 
     grades_autorises = {grade.id for grade in mission.grades_autorises}
-    if not grades_autorises:
+    if coursier_ids and not grades_autorises:
         return rendre_fiche_affectations(
             request,
             utilisateur,
@@ -204,11 +200,18 @@ def creer_affectations(
             status_code=400
         )
 
-    coursiers = db.scalars(
-        select(Coursier)
-        .options(selectinload(Coursier.grade), selectinload(Coursier.personnage))
-        .where(Coursier.id.in_(coursier_ids))
-    ).all()
+    coursiers = (
+        db.scalars(
+            select(Coursier)
+            .options(
+                selectinload(Coursier.grade),
+                selectinload(Coursier.personnage)
+            )
+            .where(Coursier.id.in_(coursier_ids))
+        ).all()
+        if coursier_ids
+        else []
+    )
     if len(coursiers) != len(coursier_ids):
         return rendre_fiche_affectations(
             request,
@@ -236,70 +239,100 @@ def creer_affectations(
             status_code=400
         )
 
+    affectations_existantes = db.scalars(
+        select(Affectation).where(
+            Affectation.mission_id == mission.id,
+            Affectation.coursier_id.is_not(None)
+        )
+    ).all()
+    ids_affectes = {
+        affectation.coursier_id for affectation in affectations_existantes
+    }
     personnages_coursiers = {coursier.personnage_id for coursier in coursiers}
-    deja_affectes = set(db.scalars(
-        select(Affectation.coursier_id).where(
-            Affectation.mission_id == mission.id,
-            Affectation.coursier_id.in_(coursier_ids)
+    personnages_historiques = (
+        set(
+            db.scalars(
+                select(Affectation.personnage_historique_id).where(
+                    Affectation.mission_id == mission.id,
+                    Affectation.personnage_historique_id.in_(
+                        personnages_coursiers
+                    )
+                )
+            ).all()
         )
-    ).all())
-    personnages_deja_affectes = set(db.scalars(
-        select(Affectation.personnage_historique_id).where(
-            Affectation.mission_id == mission.id,
-            Affectation.personnage_historique_id.in_(personnages_coursiers)
-        )
-    ).all())
-    if personnages_deja_affectes:
-        deja_affectes.update(
-            coursier.id
-            for coursier in coursiers
-            if coursier.personnage_id in personnages_deja_affectes
-        )
-    if deja_affectes:
+        if personnages_coursiers
+        else set()
+    )
+    conflits_historiques = [
+        coursier for coursier in coursiers
+        if coursier.personnage_id in personnages_historiques
+    ]
+    if conflits_historiques:
         matricules = ", ".join(
-            coursier.personnage.matricule
-            for coursier in coursiers
-            if coursier.id in deja_affectes
+            coursier.personnage.matricule for coursier in conflits_historiques
         )
         return rendre_fiche_affectations(
             request,
             utilisateur,
             db,
             mission,
-            erreur=f"Une affectation existe déjà pour : {matricules}.",
+            erreur=f"Une affectation historique existe déjà pour : {matricules}.",
             status_code=409
         )
-
-    db.add_all([
-        Affectation(
-            mission_id=mission.id,
-            coursier_id=coursier.id,
-            statut="en_cours"
-        )
-        for coursier in coursiers
-    ])
+    ids_selectionnes = set(coursier_ids)
+    nouveaux_ids = ids_selectionnes - ids_affectes
+    for affectation in affectations_existantes:
+        if affectation.coursier_id not in ids_selectionnes:
+            db.delete(affectation)
+    db.add_all(
+        [
+            Affectation(
+                mission_id=mission.id,
+                coursier_id=coursier.id,
+                statut="en_cours",
+                date_affectation=date.today()
+            )
+            for coursier in coursiers
+            if coursier.id in nouveaux_ids
+        ]
+    )
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        mission = charger_mission(db, mission_id)
-        conflits = set(db.scalars(
-            select(Affectation.coursier_id).where(
-                Affectation.mission_id == mission.id,
-                Affectation.coursier_id.in_(coursier_ids)
+        conflits = set(
+            db.scalars(
+                select(Affectation.coursier_id).where(
+                    Affectation.mission_id == mission.id,
+                    Affectation.coursier_id.in_(nouveaux_ids)
+                )
+            ).all()
+        ) if nouveaux_ids else set()
+        personnages_nouveaux = {
+            coursier.personnage_id
+            for coursier in coursiers
+            if coursier.id in nouveaux_ids
+        }
+        personnages_conflits = (
+            set(
+                db.scalars(
+                    select(Affectation.personnage_historique_id).where(
+                        Affectation.mission_id == mission.id,
+                        Affectation.personnage_historique_id.in_(
+                            personnages_nouveaux
+                        )
+                    )
+                ).all()
             )
-        ).all())
-        personnages_conflits = set(db.scalars(
-            select(Affectation.personnage_historique_id).where(
-                Affectation.mission_id == mission.id,
-                Affectation.personnage_historique_id.in_(personnages_coursiers)
-            )
-        ).all())
+            if personnages_nouveaux
+            else set()
+        )
         if personnages_conflits:
             conflits.update(
                 coursier.id
                 for coursier in coursiers
-                if coursier.personnage_id in personnages_conflits
+                if coursier.id in nouveaux_ids
+                and coursier.personnage_id in personnages_conflits
             )
         if not conflits:
             raise
@@ -313,40 +346,70 @@ def creer_affectations(
             utilisateur,
             db,
             mission,
-            erreur=f"Une affectation vient d’être créée en parallèle pour : {matricules}.",
+            erreur=(
+                "Une affectation vient d’être créée en parallèle pour : "
+                f"{matricules}."
+            ),
             status_code=409
         )
 
     return RedirectResponse(
-        url=f"/affectations/missions/{mission.id}",
+        url=(
+            f"/admin/missions/{mission.id}"
+            if utilisateur.role == "admin"
+            else f"/affectations/missions/{mission.id}"
+        ),
         status_code=303
     )
 
 
-@router.post("/affectations/{affectation_id}/statut")
-def modifier_statut_affectation(
-    affectation_id: int,
-    statut: str = Form(...),
+@router.post("/affectations/missions/{mission_id}/dates")
+async def modifier_dates_affectations(
+    request: Request,
+    mission_id: int,
     utilisateur: Utilisateur = Depends(exiger_gestion_affectations),
     db: Session = Depends(get_db)
 ):
-    affectation = db.get(Affectation, affectation_id)
-    if affectation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Affectation introuvable."
-        )
-    if statut not in STATUTS_AFFECTATION:
-        raise HTTPException(
-            status_code=422,
-            detail="Statut d’affectation non autorisé."
+    mission = charger_mission(db, mission_id)
+    form = await request.form()
+    valeurs_dates = {
+        key[len("date_affectation_"):]: value
+        for key, value in form.multi_items()
+        if key.startswith("date_affectation_")
+    }
+    try:
+        dates = {
+            int(identifiant): date.fromisoformat(str(valeur))
+            for identifiant, valeur in valeurs_dates.items()
+        }
+    except (TypeError, ValueError):
+        return rendre_fiche_affectations(
+            request,
+            utilisateur,
+            db,
+            mission,
+            erreur="Une date d’affectation est invalide.",
+            status_code=400
         )
 
-    affectation.statut = statut
+    if dates:
+        affectations = db.scalars(
+            select(Affectation).where(
+                Affectation.mission_id == mission.id,
+                Affectation.id.in_(dates)
+            )
+        ).all()
+        if len(affectations) != len(dates):
+            raise HTTPException(
+                status_code=404,
+                detail="Une affectation sélectionnée est introuvable."
+            )
+        for affectation in affectations:
+            affectation.date_affectation = dates[affectation.id]
     db.commit()
     destination = (
-        f"/admin/missions/{affectation.mission_id}"
+        f"/admin/missions/{mission.id}"
         if utilisateur.role == "admin"
-        else f"/affectations/missions/{affectation.mission_id}"
+        else f"/affectations/missions/{mission.id}"
     )
     return RedirectResponse(url=destination, status_code=303)

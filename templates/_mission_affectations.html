@@ -5,89 +5,133 @@
     <p class="form-error" role="alert">{{ erreur }}</p>
     {% endif %}
 
-    {% if affectations %}
-    <div class="admin-table-container">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th scope="col">Coursier</th>
-                    <th scope="col">Grade</th>
-                    <th scope="col">Joueur propriétaire</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Modifier le statut</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for affectation in affectations %}
-                {% set personnage = affectation.coursier.personnage if affectation.coursier else affectation.personnage_historique %}
-                <tr>
-                    <td>
-                        {{ personnage.matricule }} — {{ personnage.nom }}
-                        {% if not affectation.coursier %}
-                        <br><small>Affectation historique conservée sans profil Coursier.</small>
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if affectation.coursier %}
-                        {{ affectation.coursier.grade.nom }}
-                        {% else %}
-                        —
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if personnage.compte %}
-                        {% if utilisateur.role == "admin" %}
-                        <a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a>
-                        {% else %}
-                        {{ personnage.compte.username }}
-                        {% endif %}
-                        {% else %}
-                        —
-                        {% endif %}
-                    </td>
-                    <td>{{ statuts_affectation.get(affectation.statut, affectation.statut) }}</td>
-                    <td>
-                        <form class="assignment-status-form" action="/affectations/{{ affectation.id }}/statut" method="post">
-                            <label class="sr-only" for="affectation-status-{{ affectation.id }}">Statut</label>
-                            <select id="affectation-status-{{ affectation.id }}" name="statut">
-                                {% for code, libelle in statuts_affectation.items() %}
-                                <option value="{{ code }}" {% if affectation.statut == code %}selected{% endif %}>{{ libelle }}</option>
-                                {% endfor %}
-                            </select>
-                            <button type="submit">Enregistrer</button>
-                        </form>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div data-assignment-list>
+        {% if affectations %}
+        <form class="assignment-date-form" action="/affectations/missions/{{ mission.id }}/dates" method="post">
+            <div class="admin-table-container">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Coursier</th>
+                            <th scope="col">Grade</th>
+                            <th scope="col">Joueur propriétaire</th>
+                            <th scope="col">X</th>
+                            <th scope="col">Y</th>
+                            <th scope="col">Plan</th>
+                            <th scope="col">Date d’affectation</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for affectation in affectations %}
+                        {% set personnage = affectation.coursier.personnage if affectation.coursier else affectation.personnage_historique %}
+                        <tr>
+                            <td>
+                                {{ personnage.matricule }} — {{ personnage.nom }}
+                                {% if not affectation.coursier %}
+                                <br><small>Affectation historique conservée sans profil Coursier.</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if affectation.coursier %}
+                                {{ affectation.coursier.grade.nom }}
+                                {% else %}
+                                —
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if personnage.compte %}
+                                {% if utilisateur.role == "admin" %}
+                                <a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a>
+                                {% else %}
+                                {{ personnage.compte.username }}
+                                {% endif %}
+                                {% else %}
+                                —
+                                {% endif %}
+                            </td>
+                            <td>{{ personnage.coord_x if personnage.coord_x is not none else "—" }}</td>
+                            <td>{{ personnage.coord_y if personnage.coord_y is not none else "—" }}</td>
+                            <td>{{ personnage.carte.nom if personnage.carte else "—" }}</td>
+                            <td>
+                                <label class="sr-only" for="affectation-date-{{ affectation.id }}">Date d’affectation de {{ personnage.nom }}</label>
+                                <input
+                                    class="assignment-date-input"
+                                    id="affectation-date-{{ affectation.id }}"
+                                    name="date_affectation_{{ affectation.id }}"
+                                    type="date"
+                                    value="{{ affectation.date_affectation.isoformat() }}"
+                                    data-original-date="{{ affectation.date_affectation.isoformat() }}"
+                                    required
+                                >
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" data-save-assignment-dates hidden>Enregistrer les dates</button>
+        </form>
+        {% else %}
+        <p class="empty-state">Aucun personnage n’est affecté à cette mission.</p>
+        {% endif %}
     </div>
-    {% else %}
-    <p class="empty-state">Aucun personnage n’est affecté à cette mission.</p>
-    {% endif %}
 
-    <h3>Affecter des coursiers</h3>
-    {% if coursiers_disponibles %}
-    <form class="admin-form" action="/affectations/missions/{{ mission.id }}" method="post">
-        <label for="coursier-ids">Coursiers compatibles (sélection multiple)</label>
-        <select id="coursier-ids" name="coursier_ids" multiple size="8" required>
-            {% for coursier in coursiers_disponibles %}
-            <option value="{{ coursier.id }}">
-                {{ coursier.personnage.matricule }} — {{ coursier.personnage.nom }}
-                ({{ coursier.grade.nom }}
-                {% if coursier.personnage.compte %}
-                , joueur : {{ coursier.personnage.compte.username }}
-                {% else %}
-                , sans compte MR
-                {% endif %})
-            </option>
-            {% endfor %}
-        </select>
-        <button type="submit">Affecter les coursiers sélectionnés</button>
-    </form>
-    {% else %}
-    <p class="empty-state">Aucun coursier non affecté ne possède un grade autorisé par cette mission.</p>
-    {% endif %}
+    <button class="button-link" type="button" data-open-assignment-editor>Affecter les coursiers</button>
+
+    <section class="assignment-editor" data-assignment-editor hidden>
+        <form action="/affectations/missions/{{ mission.id }}" method="post" data-assignment-form>
+            <div class="assignment-picker">
+                <label class="assignment-picker-column">
+                    <span>Coursiers compatibles</span>
+                    <select multiple size="10" data-compatible-couriers aria-label="Coursiers compatibles">
+                        {% for coursier in coursiers_disponibles %}
+                        <option value="{{ coursier.id }}">
+                            {{ coursier.personnage.matricule }} — {{ coursier.personnage.nom }}
+                            ({{ coursier.grade.nom }}
+                            {% if coursier.personnage.compte %}
+                            , joueur : {{ coursier.personnage.compte.username }}
+                            {% else %}
+                            , sans compte MR
+                            {% endif %})
+                        </option>
+                        {% endfor %}
+                    </select>
+                    {% if not coursiers_disponibles %}
+                    <small>Aucun coursier compatible supplémentaire.</small>
+                    {% endif %}
+                </label>
+
+                <div class="assignment-picker-controls" aria-label="Déplacer les coursiers">
+                    <button type="button" data-assign-couriers aria-label="Affecter les coursiers sélectionnés" title="Affecter">→</button>
+                    <button type="button" data-unassign-couriers aria-label="Retirer les coursiers sélectionnés" title="Retirer">←</button>
+                </div>
+
+                <label class="assignment-picker-column">
+                    <span>Coursiers affectés</span>
+                    <select name="coursier_ids" multiple size="10" data-assigned-couriers aria-label="Coursiers affectés">
+                        {% for affectation in affectations %}
+                        {% if affectation.coursier %}
+                        <option value="{{ affectation.coursier.id }}">
+                            {{ affectation.coursier.personnage.matricule }} — {{ affectation.coursier.personnage.nom }}
+                            ({{ affectation.coursier.grade.nom }}
+                            {% if affectation.coursier.personnage.compte %}
+                            , joueur : {{ affectation.coursier.personnage.compte.username }}
+                            {% else %}
+                            , sans compte MR
+                            {% endif %})
+                        </option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </label>
+            </div>
+
+            <div class="assignment-editor-actions">
+                <button type="submit">Enregistrer</button>
+                <button class="button-secondary" type="button" data-cancel-assignment-editor>Annuler</button>
+            </div>
+        </form>
+    </section>
 
     <p class="admin-actions">
         {% if utilisateur.role == "admin" %}
@@ -97,3 +141,4 @@
         {% endif %}
     </p>
 </section>
+<script src="/static/admin-mission-assignments.js?v=20261205" defer></script>

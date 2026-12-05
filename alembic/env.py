@@ -51,9 +51,25 @@ def run_migrations_online():
             with context.begin_transaction():
                 context.run_migrations()
     except SQLAlchemyError as exc:
+        original_error = getattr(exc, "orig", None)
+        sqlstate = (
+            getattr(original_error, "sqlstate", None)
+            or getattr(original_error, "pgcode", None)
+        )
+        statement = getattr(exc, "statement", None)
+        details = []
+        if sqlstate:
+            details.append(f"SQLSTATE {sqlstate}")
+        if statement:
+            statement = " ".join(statement.split())
+            details.append(f"requête (paramètres masqués) : {statement[:400]}")
+            if len(statement) > 400:
+                details[-1] += "…"
+        diagnostic = f"; {'; '.join(details)}" if details else ""
         raise RuntimeError(
             "Échec de la migration PostgreSQL "
-            f"({type(exc).__name__}); détails de connexion masqués."
+            f"({type(exc).__name__}){diagnostic}; "
+            "détails de connexion et paramètres masqués."
         ) from None
     finally:
         engine.dispose()

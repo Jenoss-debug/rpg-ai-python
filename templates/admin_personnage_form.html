@@ -8,6 +8,28 @@
 {% set action = "/admin/personnages/" ~ personnage_id ~ "/modifier" %}
 {% endif %}
 
+{% macro champs_position() %}
+<fieldset class="position-fields">
+    <legend>Position actuelle (facultative)</legend>
+
+    <label for="coord_x">X</label>
+    <input id="coord_x" name="coord_x" type="number" min="0" step="1" value="{{ coord_x }}">
+
+    <label for="coord_y">Y</label>
+    <input id="coord_y" name="coord_y" type="number" min="0" step="1" value="{{ coord_y }}">
+
+    <label for="carte_id">Plan</label>
+    <select id="carte_id" name="carte_id">
+        <option value="">Aucun plan</option>
+        {% for carte in cartes %}
+        <option value="{{ carte.id }}" {% if carte_id == carte.id|string %}selected{% endif %}>
+            {{ carte.nom }}
+        </option>
+        {% endfor %}
+    </select>
+</fieldset>
+{% endmacro %}
+
 {% block title %}{{ titre }} - Administration - Médiéval Relais{% endblock %}
 
 {% block content %}
@@ -78,6 +100,7 @@
                 </option>
                 {% endfor %}
             </select>
+            {{ champs_position() }}
         </section>
         {% else %}
         <label for="matricule">Matricule</label>
@@ -109,6 +132,10 @@
             </option>
             {% endfor %}
         </select>
+        {% endif %}
+
+        {% if not (mode == "creation" and creation_depuis_joueur) %}
+        {{ champs_position() }}
         {% endif %}
 
         <div class="admin-actions">

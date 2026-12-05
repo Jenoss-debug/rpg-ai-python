@@ -1,12 +1,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -264,6 +265,17 @@ class Personnage(Base):
 
     __table_args__ = (
         Index("ix_personnages_utilisateur_id", "utilisateur_id"),
+        CheckConstraint(
+            "(coord_x IS NULL AND coord_y IS NULL AND carte_id IS NULL) OR "
+            "(coord_x IS NOT NULL AND coord_y IS NOT NULL "
+            "AND carte_id IS NOT NULL)",
+            name="ck_personnages_coordonnees_completes"
+        ),
+        CheckConstraint(
+            "(coord_x IS NULL OR coord_x >= 0) AND "
+            "(coord_y IS NULL OR coord_y >= 0)",
+            name="ck_personnages_coordonnees_non_negatives"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -275,6 +287,16 @@ class Personnage(Base):
     )
     cree_par_utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    coord_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    coord_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    carte_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "cartes.id",
+            name="fk_personnages_carte_id_cartes",
+            ondelete="RESTRICT"
+        ),
         nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(
@@ -291,6 +313,7 @@ class Personnage(Base):
         back_populates="personnages_crees",
         foreign_keys=[cree_par_utilisateur_id]
     )
+    carte: Mapped[Carte | None] = relationship(foreign_keys=[carte_id])
     coursier: Mapped[Coursier | None] = relationship(
         back_populates="personnage",
         uselist=False
@@ -461,6 +484,12 @@ class Affectation(Base):
         nullable=False,
         default="en_cours",
         server_default="en_cours"
+    )
+    date_affectation: Mapped[date] = mapped_column(
+        Date,
+        nullable=False,
+        default=date.today,
+        server_default=func.current_date()
     )
     validee_par_utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),

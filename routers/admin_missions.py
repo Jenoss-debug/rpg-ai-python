@@ -17,7 +17,6 @@ from database.models import (
 )
 from dependencies.auth import exiger_admin
 from routers.affectations import (
-    STATUTS_AFFECTATION,
     charger_donnees_affectations
 )
 from routers.templates import templates
@@ -31,6 +30,11 @@ STATUTS_MISSION = {
     "terminee": "Terminée",
     "annulee": "Annulée"
 }
+TYPES_MISSION_SANS_CLIENT_COORDONNEES = frozenset({
+    "livraison",
+    "gestion_secteur",
+    "recrutement"
+})
 
 
 def _obtenir_mission(db: Session, mission_id: int) -> Mission:
@@ -192,6 +196,11 @@ def _rendre_formulaire_mission(
             )
         carte_id = carte_par_defaut.id
 
+    type_mission_selectionne = (
+        db.get(TypeMission, type_mission_id)
+        if type_mission_id is not None
+        else None
+    )
     return templates.TemplateResponse(
         request=request,
         name="admin_mission_form.html",
@@ -205,6 +214,11 @@ def _rendre_formulaire_mission(
             "description_publique": description_publique,
             "publique": publique,
             "type_mission_id": type_mission_id,
+            "type_mission_code": (
+                type_mission_selectionne.code
+                if type_mission_selectionne is not None
+                else None
+            ),
             "secteur_id": secteur_id,
             "carte_id": carte_id,
             "depart_x": depart_x,
@@ -278,8 +292,7 @@ def _charger_liste_missions(db: Session) -> list[Mission]:
         .options(
             selectinload(Mission.type_mission),
             selectinload(Mission.secteur),
-            selectinload(Mission.carte),
-            selectinload(Mission.client).selectinload(Client.personnage)
+            selectinload(Mission.carte)
         )
         .order_by(Mission.created_at.desc(), Mission.id.desc())
     ).all()
@@ -402,6 +415,9 @@ def liste_missions(
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
             "missions": _charger_liste_missions(db),
+            "types_missions": db.scalars(
+                select(TypeMission).order_by(TypeMission.nom)
+            ).all(),
             "libelles_statuts": STATUTS_MISSION
         }
     )
@@ -452,20 +468,31 @@ def creer_mission(
     type_mission, secteur, grades, erreur_refs = _charger_references(
         db, type_mission_id, secteur_id, grade_ids
     )
-    carte, coordonnees, erreur_coordonnees = _valider_coordonnees(
-        db,
-        carte_id,
-        (depart_x, depart_y, arrivee_x, arrivee_y)
-    )
-    client, erreur_client = _resoudre_client(
-        db,
-        client_lookup,
-        nouveau_client_matricule,
-        nouveau_client_nom,
-        client_description,
-        creer_client_pour_personnage,
-        administrateur.id
-    )
+    if (
+        type_mission is not None
+        and type_mission.code in TYPES_MISSION_SANS_CLIENT_COORDONNEES
+    ):
+        carte = db.get(Carte, carte_id)
+        coordonnees = (None, None, None, None)
+        erreur_coordonnees = (
+            None if carte is not None else "La carte sélectionnée est introuvable."
+        )
+        client, erreur_client = None, None
+    else:
+        carte, coordonnees, erreur_coordonnees = _valider_coordonnees(
+            db,
+            carte_id,
+            (depart_x, depart_y, arrivee_x, arrivee_y)
+        )
+        client, erreur_client = _resoudre_client(
+            db,
+            client_lookup,
+            nouveau_client_matricule,
+            nouveau_client_nom,
+            client_description,
+            creer_client_pour_personnage,
+            administrateur.id
+        )
     if erreur is None:
         erreur = erreur_refs or erreur_coordonnees or erreur_client
 
@@ -577,7 +604,6 @@ def fiche_mission(
             "mission": mission,
             "affectations": affectations,
             "coursiers_disponibles": coursiers_disponibles,
-            "statuts_affectation": STATUTS_AFFECTATION,
             "peut_gerer_affectations": True,
             "libelle_statut": STATUTS_MISSION[mission.statut],
             "grades_autorises": sorted(
@@ -661,26 +687,37 @@ def modifier_mission(
     type_mission, secteur, grades, erreur_refs = _charger_references(
         db, type_mission_id, secteur_id, grade_ids
     )
-    carte, coordonnees, erreur_coordonnees = _valider_coordonnees(
-        db,
-        carte_id,
-        (depart_x, depart_y, arrivee_x, arrivee_y),
-        (
-            mission.depart_x,
-            mission.depart_y,
-            mission.arrivee_x,
-            mission.arrivee_y
+    if (
+        type_mission is not None
+        and type_mission.code in TYPES_MISSION_SANS_CLIENT_COORDONNEES
+    ):
+        carte = db.get(Carte, carte_id)
+        coordonnees = (None, None, None, None)
+        erreur_coordonnees = (
+            None if carte is not None else "La carte sélectionnée est introuvable."
         )
-    )
-    client, erreur_client = _resoudre_client(
-        db,
-        client_lookup,
-        nouveau_client_matricule,
-        nouveau_client_nom,
-        client_description,
-        creer_client_pour_personnage,
-        administrateur.id
-    )
+        client, erreur_client = None, None
+    else:
+        carte, coordonnees, erreur_coordonnees = _valider_coordonnees(
+            db,
+            carte_id,
+            (depart_x, depart_y, arrivee_x, arrivee_y),
+            (
+                mission.depart_x,
+                mission.depart_y,
+                mission.arrivee_x,
+                mission.arrivee_y
+            )
+        )
+        client, erreur_client = _resoudre_client(
+            db,
+            client_lookup,
+            nouveau_client_matricule,
+            nouveau_client_nom,
+            client_description,
+            creer_client_pour_personnage,
+            administrateur.id
+        )
     if erreur is None:
         erreur = erreur_refs or erreur_coordonnees or erreur_client
 

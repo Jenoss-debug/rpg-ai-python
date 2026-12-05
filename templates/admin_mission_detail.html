@@ -5,76 +5,111 @@
 {% block content %}
 <section class="admin-page">
     <h1>{{ mission.titre }}</h1>
+    {% set sans_client_coordonnees = mission.type_mission.code in ["livraison", "gestion_secteur", "recrutement"] %}
 
-    <dl class="player-details">
-        <dt>Identifiant</dt>
-        <dd>{{ mission.id }}</dd>
-        <dt>Type</dt>
-        <dd>{{ mission.type_mission.nom }}</dd>
-        <dt>Statut</dt>
-        <dd>{{ libelle_statut }}</dd>
-        <dt>Visibilité</dt>
-        <dd>{{ "Publique" if mission.publique else "Privée" }}</dd>
-        <dt>Description</dt>
-        <dd>{{ mission.description }}</dd>
-        <dt>Description publique</dt>
-        <dd>{{ mission.description_publique or "—" }}</dd>
-        <dt>Secteur</dt>
-        <dd>{{ mission.secteur.nom if mission.secteur else "—" }}</dd>
-        <dt>Carte</dt>
-        <dd>{{ mission.carte.nom }}</dd>
-        <dt>Départ</dt>
-        <dd>
-            {% if mission.depart_x is not none or mission.depart_y is not none %}
-            X : {{ mission.depart_x if mission.depart_x is not none else "—" }},
-            Y : {{ mission.depart_y if mission.depart_y is not none else "—" }}
-            {% else %}
-            —
-            {% endif %}
-        </dd>
-        <dt>Arrivée</dt>
-        <dd>
-            {% if mission.arrivee_x is not none or mission.arrivee_y is not none %}
-            X : {{ mission.arrivee_x if mission.arrivee_x is not none else "—" }},
-            Y : {{ mission.arrivee_y if mission.arrivee_y is not none else "—" }}
-            {% else %}
-            —
-            {% endif %}
-        </dd>
-        <dt>Récompense (PO)</dt>
-        <dd>{{ mission.recompense_po if mission.recompense_po is not none else "—" }}</dd>
-        <dt>Créée le</dt>
-        <dd>{{ mission.created_at.strftime("%d/%m/%Y %H:%M") }}</dd>
-        <dt>Créée par (ID)</dt>
-        <dd>
-            {% if mission.cree_par_utilisateur_id is not none %}
-            {{ mission.cree_par_utilisateur_id }}
-            {% else %}
-            Compte supprimé
-            {% endif %}
-        </dd>
-        <dt>Client</dt>
-        <dd>
-            {% if mission.client %}
-            <a href="/clients/{{ mission.client.id }}">
-                {{ mission.client.personnage.nom }} — {{ mission.client.personnage.matricule }}
-            </a>
-            {% else %}
-            Aucun client associé
-            {% endif %}
-        </dd>
-        <dt>Grades autorisés</dt>
-        <dd>
-            {% if grades_autorises %}
-            <ul>
-                {% for grade in grades_autorises %}
-                <li>{{ grade.nom }}</li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            Aucun grade associé.
-            {% endif %}
-        </dd>
+    <dl class="player-details mission-details">
+        <div class="mission-detail">
+            <dt>Identifiant</dt>
+            <dd>{{ mission.id }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Type</dt>
+            <dd>{{ mission.type_mission.nom }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Statut</dt>
+            <dd>{{ libelle_statut }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Visibilité</dt>
+            <dd>{{ "Publique" if mission.publique else "Privée" }}</dd>
+        </div>
+        <div class="mission-detail mission-detail--wide">
+            <dt>Description</dt>
+            <dd>{{ mission.description }}</dd>
+        </div>
+        <div class="mission-detail mission-detail--wide">
+            <dt>Description publique</dt>
+            <dd>{{ mission.description_publique or "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Secteur</dt>
+            <dd>{{ mission.secteur.nom if mission.secteur else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Carte</dt>
+            <dd>{{ mission.carte.nom }}</dd>
+        </div>
+        {% if not sans_client_coordonnees %}
+        <div class="mission-detail">
+            <dt>Départ</dt>
+            <dd>
+                {% if mission.depart_x is not none or mission.depart_y is not none %}
+                X : {{ mission.depart_x if mission.depart_x is not none else "—" }},
+                Y : {{ mission.depart_y if mission.depart_y is not none else "—" }}
+                {% else %}
+                —
+                {% endif %}
+            </dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Arrivée</dt>
+            <dd>
+                {% if mission.arrivee_x is not none or mission.arrivee_y is not none %}
+                X : {{ mission.arrivee_x if mission.arrivee_x is not none else "—" }},
+                Y : {{ mission.arrivee_y if mission.arrivee_y is not none else "—" }}
+                {% else %}
+                —
+                {% endif %}
+            </dd>
+        </div>
+        {% endif %}
+        <div class="mission-detail">
+            <dt>Récompense (PO)</dt>
+            <dd>{{ mission.recompense_po if mission.recompense_po is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Créée le</dt>
+            <dd>{{ mission.created_at.strftime("%d/%m/%Y %H:%M") }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Créée par (ID)</dt>
+            <dd>
+                {% if mission.cree_par_utilisateur_id is not none %}
+                {{ mission.cree_par_utilisateur_id }}
+                {% else %}
+                Compte supprimé
+                {% endif %}
+            </dd>
+        </div>
+        {% if not sans_client_coordonnees %}
+        <div class="mission-detail">
+            <dt>Client</dt>
+            <dd>
+                {% if mission.client %}
+                <a href="/clients/{{ mission.client.id }}">
+                    {{ mission.client.personnage.nom }} — {{ mission.client.personnage.matricule }}
+                </a>
+                {% else %}
+                Aucun client associé
+                {% endif %}
+            </dd>
+        </div>
+        {% endif %}
+        <div class="mission-detail">
+            <dt>Grades autorisés</dt>
+            <dd>
+                {% if grades_autorises %}
+                <ul>
+                    {% for grade in grades_autorises %}
+                    <li>{{ grade.nom }}</li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                Aucun grade associé.
+                {% endif %}
+            </dd>
+        </div>
     </dl>
 
     <div class="admin-actions">

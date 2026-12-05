@@ -22,13 +22,25 @@
         <label for="titre">Intitulé</label>
         <input type="text" id="titre" name="titre" maxlength="150" value="{{ titre }}" required>
 
+        <label for="type_mission_id">Type de mission</label>
+        <select id="type_mission_id" name="type_mission_id" required>
+            <option value="">Sélectionner un type</option>
+            {% for type_mission in types_missions %}
+            <option value="{{ type_mission.id }}" data-type-code="{{ type_mission.code }}"
+                {% if type_mission_id == type_mission.id %}selected{% endif %}>
+                {{ type_mission.nom }}{% if not type_mission.actif %} (inactif){% endif %}
+            </option>
+            {% endfor %}
+        </select>
+
         <label for="description">Description</label>
         <textarea id="description" name="description" required>{{ description }}</textarea>
 
         <label for="description_publique">Description publique</label>
         <textarea id="description_publique" name="description_publique">{{ description_publique }}</textarea>
 
-        <fieldset>
+        <fieldset id="mission-client-fields" data-hide-for-special-types
+            {% if type_mission_code in ["livraison", "gestion_secteur", "recrutement"] %}hidden{% endif %}>
             <legend>Client (facultatif)</legend>
             <label for="client_lookup">Rechercher un personnage par nom ou matricule</label>
             <input id="client_lookup" name="client_lookup" list="personnages-client"
@@ -61,16 +73,6 @@
             <p>Renseignez le matricule et le nom uniquement pour créer une identité absente du registre.</p>
         </fieldset>
 
-        <label for="type_mission_id">Type de mission</label>
-        <select id="type_mission_id" name="type_mission_id" required>
-            <option value="">Sélectionner un type</option>
-            {% for type_mission in types_missions %}
-            <option value="{{ type_mission.id }}" {% if type_mission_id == type_mission.id %}selected{% endif %}>
-                {{ type_mission.nom }}{% if not type_mission.actif %} (inactif){% endif %}
-            </option>
-            {% endfor %}
-        </select>
-
         <label for="secteur_id">Secteur principal</label>
         <select id="secteur_id" name="secteur_id">
             <option value="">Aucun</option>
@@ -90,21 +92,28 @@
             {% endfor %}
         </select>
 
-        <fieldset class="coordinate-fields">
-            <legend>Coordonnées du départ (facultatives)</legend>
-            <label for="depart_x">X</label>
-            <input type="number" id="depart_x" name="depart_x" min="0" step="1" value="{{ depart_x if depart_x is not none else '' }}">
-            <label for="depart_y">Y</label>
-            <input type="number" id="depart_y" name="depart_y" min="0" step="1" value="{{ depart_y if depart_y is not none else '' }}">
-        </fieldset>
+        <section id="mission-coordinates-fields" data-hide-for-special-types
+            {% if type_mission_code in ["livraison", "gestion_secteur", "recrutement"] %}hidden{% endif %}>
+            <fieldset class="coordinate-fields">
+                <legend>Coordonnées du départ (facultatives)</legend>
+                <label for="depart_x">X</label>
+                <input type="number" id="depart_x" name="depart_x" min="0" step="1"
+                    value="{{ depart_x if depart_x is not none else '' }}">
+                <label for="depart_y">Y</label>
+                <input type="number" id="depart_y" name="depart_y" min="0" step="1"
+                    value="{{ depart_y if depart_y is not none else '' }}">
+            </fieldset>
 
-        <fieldset class="coordinate-fields">
-            <legend>Coordonnées de l’arrivée (facultatives)</legend>
-            <label for="arrivee_x">X</label>
-            <input type="number" id="arrivee_x" name="arrivee_x" min="0" step="1" value="{{ arrivee_x if arrivee_x is not none else '' }}">
-            <label for="arrivee_y">Y</label>
-            <input type="number" id="arrivee_y" name="arrivee_y" min="0" step="1" value="{{ arrivee_y if arrivee_y is not none else '' }}">
-        </fieldset>
+            <fieldset class="coordinate-fields">
+                <legend>Coordonnées de l’arrivée (facultatives)</legend>
+                <label for="arrivee_x">X</label>
+                <input type="number" id="arrivee_x" name="arrivee_x" min="0" step="1"
+                    value="{{ arrivee_x if arrivee_x is not none else '' }}">
+                <label for="arrivee_y">Y</label>
+                <input type="number" id="arrivee_y" name="arrivee_y" min="0" step="1"
+                    value="{{ arrivee_y if arrivee_y is not none else '' }}">
+            </fieldset>
+        </section>
 
         <label for="recompense_po">Récompense (PO)</label>
         <input type="number" id="recompense_po" name="recompense_po" min="0" step="1" value="{{ recompense_po }}">
@@ -138,4 +147,5 @@
         </div>
     </form>
 </section>
+<script src="/static/admin-mission-form.js?v=20261205-types" defer></script>
 {% endblock %}

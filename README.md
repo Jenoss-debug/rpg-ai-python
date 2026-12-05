@@ -47,7 +47,7 @@ gérer les profils Client rattachés aux personnages. Les affectations de
 missions sont liées aux profils Coursier; les anciennes affectations qui ne
 peuvent pas être converties restent conservées comme historiques.
 
-La page `/preparation-itineraires` affiche uniquement la carte Terre Neutre,
+La page `/preparation-itineraires` affiche uniquement la carte Terres Neutres,
 hexagonale, déplaçable et zoomable à la souris. Le joueur
 peut choisir un départ et une arrivée par coordonnées ou en cliquant sur les
 cases, puis calculer un itinéraire optimal avec A*. Le coût d’une étape est
@@ -56,6 +56,8 @@ est calculé côté client à partir des cases et coûts de terrain existants, s
 modifier la carte ni créer de données persistantes.
 
 La page d’administration `/admin/cartes` permet de modifier et sauvegarder
-les cartes Terre Neutre (100 × 100) et Enfer (36 × 36). Après mise à jour,
-appliquez les migrations avec `python -m alembic upgrade head`. La page
-`/preparation-itineraires` continue d’afficher uniquement Terre Neutre.
+les cartes Terres Neutres (100 × 100), Enfers, Paradis et Limbes (36 × 36).
+Les positions des personnages peuvent être renseignées depuis leur fiche,
+avec vérification des coordonnées selon le plan. Après mise à jour, appliquez
+les migrations avec `python -m alembic upgrade head`. La page
+`/preparation-itineraires` continue d’afficher uniquement Terres Neutres.

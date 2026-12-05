@@ -450,9 +450,7 @@ if (canvas instanceof HTMLCanvasElement) {
             grid?.dispose();
             grid = nextGrid;
             currentMapCode = mapData.code;
-            mapName.textContent = mapData.code === "terres_neutres"
-                ? "Terre Neutre"
-                : mapData.nom;
+            mapName.textContent = mapData.nom;
             updateSelectedCellPanel(null, null);
             canvas.setAttribute(
                 "aria-label",

@@ -13,7 +13,7 @@
             id="admin-map-grid"
             class="hex-grid-canvas"
             role="img"
-            aria-label="Carte Terre Neutre, quadrillage hexagonal de 100 colonnes et 100 lignes"
+            aria-label="Carte Terres Neutres, quadrillage hexagonal de 100 colonnes et 100 lignes"
         >Votre navigateur ne prend pas en charge l’affichage du quadrillage.</canvas>
         <div class="canvas-overlays">
             <section class="canvas-overlay-panel canvas-overlay-panel--top-center map-title-panel">
@@ -29,7 +29,7 @@
                             <option
                                 value="{{ carte.code }}"
                                 {% if carte.code == carte_selectionnee %}selected{% endif %}
-                            >{{ "Terre Neutre" if carte.code == "terres_neutres" else carte.nom }}</option>
+                            >{{ carte.nom }}</option>
                             {% endfor %}
                         </select>
                     </label>
