@@ -3,8 +3,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
+from database.map_config import CARTES_ADMINISTRABLES
 from database.models import (
     Affectation,
+    Carte,
     Client,
     Coursier,
     Mission,
@@ -177,14 +179,25 @@ def tableau_coursier(
 def preparation_itineraires(
     request: Request,
     utilisateur: Utilisateur = Depends(exiger_acces_preparation_itineraires),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    code: str = "terres_neutres"
 ):
+    cartes = db.scalars(
+        select(Carte)
+        .where(Carte.code.in_(CARTES_ADMINISTRABLES))
+        .order_by(Carte.nom)
+    ).all()
+    if code not in CARTES_ADMINISTRABLES:
+        code = "terres_neutres"
+
     return templates.TemplateResponse(
         request=request,
         name="route_planner.html",
         context={
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": True,
+            "cartes": cartes,
+            "carte_selectionnee": code,
             "peut_gerer_affectations": peut_gerer_affectations(
                 utilisateur,
                 db

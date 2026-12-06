@@ -55,17 +55,18 @@ mission de type Livraison. Le montant de l’article et les frais de livraison
 sont facultatifs et exprimés en nombres entiers non négatifs. Après ajout des
 commandes, appliquez la migration avec `python -m alembic upgrade head`.
 
-La page `/preparation-itineraires` affiche uniquement la carte Terres Neutres,
-hexagonale, déplaçable et zoomable à la souris. Le joueur
-peut choisir un départ et une arrivée par coordonnées ou en cliquant sur les
-cases, puis calculer un itinéraire optimal avec A*. Le coût d’une étape est
-celui de la case d’arrivée; la case de départ n’ajoute aucun coût. Le chemin
-est calculé côté client à partir des cases et coûts de terrain existants, sans
-modifier la carte ni créer de données persistantes.
+La page `/preparation-itineraires` permet de choisir l’une des quatre cartes,
+hexagonale, déplaçable et zoomable à la souris. Les Terres Neutres utilisent
+des hexagones à pointes gauche et droite; Enfers, Paradis et Limbes utilisent
+des hexagones à pointes haut et bas. Le joueur peut choisir un départ et une
+arrivée par coordonnées ou en cliquant sur les cases, puis calculer un
+itinéraire optimal avec A*. Le calcul est limité aux cases de la carte active;
+le coût d’une étape est celui de la case d’arrivée et la case de départ
+n’ajoute aucun coût. Les passages entre cartes sont gérés manuellement.
 
 La page d’administration `/admin/cartes` permet de modifier et sauvegarder
 les cartes Terres Neutres (100 × 100), Enfers, Paradis et Limbes (36 × 36).
+Chaque carte conserve son orientation propre dans les deux interfaces.
 Les positions des personnages peuvent être renseignées depuis leur fiche,
 avec vérification des coordonnées selon le plan. Après mise à jour, appliquez
-les migrations avec `python -m alembic upgrade head`. La page
-`/preparation-itineraires` continue d’afficher uniquement Terres Neutres.
+les migrations avec `python -m alembic upgrade head`.

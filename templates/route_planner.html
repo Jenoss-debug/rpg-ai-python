@@ -10,13 +10,24 @@
 <section class="route-planner">
     <div class="route-grid-frame">
         <canvas id="route-grid" class="hex-grid-canvas" role="img"
-            aria-label="Quadrillage hexagonal à pointes gauche et droite">Votre
+            aria-label="Carte avec quadrillage hexagonal">Votre
             navigateur ne prend pas en charge l’affichage du quadrillage.</canvas>
         <div class="canvas-overlays">
             {% set map_heading = "Préparation des itinéraires" %}
             {% set map_subheading = "" %}
             {% include "_map_title_panel.html" %}
             <section class="canvas-overlay-panel canvas-overlay-panel--top-left">
+                <label class="map-card-selector" for="route-map-selector">
+                    Carte
+                    <select id="route-map-selector">
+                        {% for carte in cartes %}
+                        <option
+                            value="{{ carte.code }}"
+                            {% if carte.code == carte_selectionnee %}selected{% endif %}
+                        >{{ carte.nom }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
                 <label class="coordinates-toggle" for="show-coordinates">
                     <input id="show-coordinates" type="checkbox">
                     Afficher les coordonnées
@@ -27,7 +38,7 @@
                 aria-label="État de la carte"
             >
                 <p id="route-map-load-status" role="status" aria-live="polite">
-                    Chargement de Terres Neutres…
+                    Chargement de la carte…
                 </p>
             </section>
             <section

@@ -2,6 +2,16 @@
  * Pages can customize gestures and pass overlay elements as interaction blockers.
  */
 const INITIAL_ZOOM = 0.45;
+export const HEX_GRID_ORIENTATION = Object.freeze({
+    FLAT: "flat",
+    POINTY: "pointy"
+});
+const MAP_ORIENTATIONS = Object.freeze({
+    terres_neutres: HEX_GRID_ORIENTATION.FLAT,
+    enfer: HEX_GRID_ORIENTATION.POINTY,
+    paradis: HEX_GRID_ORIENTATION.POINTY,
+    limbes: HEX_GRID_ORIENTATION.POINTY
+});
 const DESERT_TEXTURE_SPOTS = [
     [13, 12, 7, "light"],
     [28, 10, 5, "dark"],
@@ -79,7 +89,110 @@ const FOREST_TREE_LAYOUTS = Object.freeze({
 });
 const forestTreeColorCache = new Map();
 
-export function getHexNeighborCoordinates(cell) {
+export function getMapOrientation(mapCode) {
+    if (!Object.prototype.hasOwnProperty.call(MAP_ORIENTATIONS, mapCode)) {
+        throw new RangeError(`Unknown map code: ${mapCode}`);
+    }
+    const orientation = MAP_ORIENTATIONS[mapCode];
+    return orientation;
+}
+
+function validateOrientation(orientation) {
+    if (
+        orientation !== HEX_GRID_ORIENTATION.FLAT
+        && orientation !== HEX_GRID_ORIENTATION.POINTY
+    ) {
+        throw new RangeError(`Unknown hex-grid orientation: ${orientation}`);
+    }
+}
+
+export function getHexGridMetrics(radius, orientation = HEX_GRID_ORIENTATION.FLAT) {
+    if (!Number.isFinite(radius) || radius <= 0) {
+        throw new RangeError("Hexagon radius must be positive.");
+    }
+    validateOrientation(orientation);
+
+    const hexWidth = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? radius * 2
+        : Math.sqrt(3) * radius;
+    const hexHeight = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? Math.sqrt(3) * radius
+        : radius * 2;
+    return {
+        hexWidth,
+        hexHeight,
+        columnStep: orientation === HEX_GRID_ORIENTATION.FLAT
+            ? hexWidth * 0.75
+            : hexWidth,
+        rowStep: orientation === HEX_GRID_ORIENTATION.FLAT
+            ? hexHeight
+            : radius * 1.5
+    };
+}
+
+export function getHexGridBounds(
+    columns,
+    rows,
+    radius,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    if (
+        !Number.isInteger(columns)
+        || columns < 1
+        || !Number.isInteger(rows)
+        || rows < 1
+    ) {
+        throw new RangeError("Grid dimensions must be positive integers.");
+    }
+    const { hexWidth, hexHeight, rowStep } = getHexGridMetrics(
+        radius,
+        orientation
+    );
+
+    if (orientation === HEX_GRID_ORIENTATION.FLAT) {
+        const originX = radius;
+        const originY = hexHeight / 2;
+        return {
+            left: originX - radius,
+            right: originX + (columns - 1) * hexWidth * 0.75 + radius,
+            top: originY - hexHeight / 2,
+            bottom: originY
+                + (rows - 1) * hexHeight
+                + ((columns - 1) % 2) * hexHeight * 0.5
+                + hexHeight / 2
+        };
+    }
+
+    const originX = hexWidth / 2;
+    const originY = radius;
+    return {
+        left: originX - hexWidth / 2,
+        right: originX
+            + (columns - 1) * hexWidth
+            + hexWidth / 2
+            + ((rows - 1) % 2) * hexWidth / 2,
+        top: originY - radius,
+        bottom: originY + (rows - 1) * rowStep + radius
+    };
+}
+
+export function getHexNeighborCoordinates(
+    cell,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    validateOrientation(orientation);
+    if (orientation === HEX_GRID_ORIENTATION.POINTY) {
+        const diagonalColumn = cell.y % 2 === 0 ? -1 : 1;
+        return [
+            { x: cell.x - 1, y: cell.y },
+            { x: cell.x + 1, y: cell.y },
+            { x: cell.x, y: cell.y - 1 },
+            { x: cell.x, y: cell.y + 1 },
+            { x: cell.x + diagonalColumn, y: cell.y - 1 },
+            { x: cell.x + diagonalColumn, y: cell.y + 1 }
+        ];
+    }
+
     const diagonalRow = cell.x % 2 === 0 ? -1 : 1;
     return [
         { x: cell.x, y: cell.y - 1 },
@@ -91,7 +204,24 @@ export function getHexNeighborCoordinates(cell) {
     ];
 }
 
-export function getHexCellCenter(cell, radius) {
+export function getHexCellCenter(
+    cell,
+    radius,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    if (!Number.isFinite(radius) || radius <= 0) {
+        throw new RangeError("Hexagon radius must be positive.");
+    }
+    validateOrientation(orientation);
+    if (orientation === HEX_GRID_ORIENTATION.POINTY) {
+        const hexWidth = Math.sqrt(3) * radius;
+        return {
+            x: hexWidth / 2 + cell.x * hexWidth
+                + (cell.y % 2) * hexWidth / 2,
+            y: radius + cell.y * radius * 1.5
+        };
+    }
+
     const hexHeight = Math.sqrt(3) * radius;
     return {
         x: radius + cell.x * radius * 1.5,
@@ -100,17 +230,116 @@ export function getHexCellCenter(cell, radius) {
     };
 }
 
-function offsetToAxial(cell) {
+export function getHexCellAt(
+    mapX,
+    mapY,
+    columns,
+    rows,
+    radius,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    const { hexWidth, hexHeight, columnStep, rowStep } = getHexGridMetrics(
+        radius,
+        orientation
+    );
+    const originX = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? radius
+        : hexWidth / 2;
+    const originY = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? hexHeight / 2
+        : radius;
+
+    if (orientation === HEX_GRID_ORIENTATION.FLAT) {
+        const firstColumn = Math.max(
+            0,
+            Math.ceil((mapX - originX - radius) / columnStep)
+        );
+        const lastColumn = Math.min(
+            columns - 1,
+            Math.floor((mapX - originX + radius) / columnStep)
+        );
+
+        for (let x = firstColumn; x <= lastColumn; x += 1) {
+            const columnY = originY + (x % 2) * hexHeight * 0.5;
+            const firstRow = Math.max(
+                0,
+                Math.ceil((mapY - columnY - hexHeight * 0.5) / rowStep)
+            );
+            const lastRow = Math.min(
+                rows - 1,
+                Math.floor((mapY - columnY + hexHeight * 0.5) / rowStep)
+            );
+
+            for (let y = firstRow; y <= lastRow; y += 1) {
+                const center = getHexCellCenter({ x, y }, radius, orientation);
+                const relativeX = Math.abs(mapX - center.x);
+                const relativeY = Math.abs(mapY - center.y);
+                if (
+                    relativeY <= hexHeight * 0.5
+                    && relativeX <= radius - relativeY / Math.sqrt(3)
+                ) {
+                    return { x, y };
+                }
+            }
+        }
+        return null;
+    }
+
+    const firstRow = Math.max(
+        0,
+        Math.ceil((mapY - originY - radius) / rowStep)
+    );
+    const lastRow = Math.min(
+        rows - 1,
+        Math.floor((mapY - originY + radius) / rowStep)
+    );
+    for (let y = firstRow; y <= lastRow; y += 1) {
+        const rowX = originX + (y % 2) * hexWidth / 2;
+        const firstColumn = Math.max(
+            0,
+            Math.ceil((mapX - rowX - hexWidth / 2) / columnStep)
+        );
+        const lastColumn = Math.min(
+            columns - 1,
+            Math.floor((mapX - rowX + hexWidth / 2) / columnStep)
+        );
+        for (let x = firstColumn; x <= lastColumn; x += 1) {
+            const center = getHexCellCenter({ x, y }, radius, orientation);
+            const relativeX = Math.abs(mapX - center.x);
+            const relativeY = Math.abs(mapY - center.y);
+            if (
+                relativeX <= hexWidth * 0.5
+                && relativeY <= radius - relativeX / Math.sqrt(3)
+            ) {
+                return { x, y };
+            }
+        }
+    }
+    return null;
+}
+
+function offsetToAxial(cell, orientation) {
+    if (orientation === HEX_GRID_ORIENTATION.POINTY) {
+        return { q: cell.x - Math.floor(cell.y / 2), r: cell.y };
+    }
     return { q: cell.x, r: cell.y - Math.floor(cell.x / 2) };
 }
 
-function axialToOffset(q, r) {
+function axialToOffset(q, r, orientation) {
+    if (orientation === HEX_GRID_ORIENTATION.POINTY) {
+        return { x: q + Math.floor(r / 2), y: r };
+    }
     return { x: q, y: r + Math.floor(q / 2) };
 }
 
-export function getHexDistance(first, second) {
-    const firstAxial = offsetToAxial(first);
-    const secondAxial = offsetToAxial(second);
+export function getHexDistance(
+    first,
+    second,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    validateOrientation(orientation);
+    const firstAxial = offsetToAxial(first, orientation);
+    const secondAxial = offsetToAxial(second, orientation);
     const deltaQ = firstAxial.q - secondAxial.q;
     const deltaR = firstAxial.r - secondAxial.r;
     return Math.max(
@@ -120,14 +349,18 @@ export function getHexDistance(first, second) {
     );
 }
 
-export function getDirectHexLine(start, end) {
-    const distance = getHexDistance(start, end);
+export function getDirectHexLine(
+    start,
+    end,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    const distance = getHexDistance(start, end, orientation);
     if (distance === 0) {
         return [{ x: start.x, y: start.y }];
     }
 
-    const first = offsetToAxial(start);
-    const last = offsetToAxial(end);
+    const first = offsetToAxial(start, orientation);
+    const last = offsetToAxial(end, orientation);
     const firstCube = { x: first.q, z: first.r, y: -first.q - first.r };
     const lastCube = { x: last.q, z: last.r, y: -last.q - last.r };
     const line = [];
@@ -151,7 +384,7 @@ export function getDirectHexLine(start, end) {
         } else {
             roundedZ = -roundedX - roundedY;
         }
-        line.push(axialToOffset(roundedX, roundedZ));
+        line.push(axialToOffset(roundedX, roundedZ, orientation));
     }
 
     return line;
@@ -212,29 +445,51 @@ function getDesertPattern(context) {
     return patterns.get("sand");
 }
 
+export function traceHexagonPath(context, geometry) {
+    const {
+        centerX,
+        centerY,
+        radius,
+        width = radius * 2,
+        height = Math.sqrt(3) * radius,
+        orientation = HEX_GRID_ORIENTATION.FLAT
+    } = geometry;
+    validateOrientation(orientation);
+    context.beginPath();
+    if (orientation === HEX_GRID_ORIENTATION.POINTY) {
+        context.moveTo(centerX, centerY - height / 2);
+        context.lineTo(centerX + width / 2, centerY - height / 4);
+        context.lineTo(centerX + width / 2, centerY + height / 4);
+        context.lineTo(centerX, centerY + height / 2);
+        context.lineTo(centerX - width / 2, centerY + height / 4);
+        context.lineTo(centerX - width / 2, centerY - height / 4);
+    } else {
+        context.moveTo(centerX - radius, centerY);
+        context.lineTo(centerX - radius / 2, centerY - height / 2);
+        context.lineTo(centerX + radius / 2, centerY - height / 2);
+        context.lineTo(centerX + radius, centerY);
+        context.lineTo(centerX + radius / 2, centerY + height / 2);
+        context.lineTo(centerX - radius / 2, centerY + height / 2);
+    }
+    context.closePath();
+}
+
 export function drawDesertTexture(context, geometry, cell) {
-    const { centerX, centerY, radius, height } = geometry;
+    const { centerX, centerY, radius, width, height } = geometry;
     const pattern = getDesertPattern(context);
     const duneVariation = (
         ((cell.x * 17 + cell.y * 31) % 5 + 5) % 5 - 2
     ) * radius * 0.025;
 
     context.save();
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + height / 2);
-    context.lineTo(centerX - radius / 2, centerY + height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
     context.clip();
 
     context.fillStyle = pattern;
     context.fillRect(
-        centerX - radius,
+        centerX - width / 2,
         centerY - height / 2,
-        radius * 2,
+        width,
         height
     );
 
@@ -255,48 +510,27 @@ export function drawDesertTexture(context, geometry, cell) {
     context.stroke();
     context.restore();
 
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + height / 2);
-    context.lineTo(centerX - radius / 2, centerY + height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
 }
 
 export function drawSnowTexture(context, geometry, variant) {
-    const { centerX, centerY, radius, height } = geometry;
+    const { centerX, centerY, radius, width, height } = geometry;
     const pattern = getDesertPattern(context);
     const [offsetX, offsetY] = SNOW_CROSS_OFFSETS[variant] ?? [0, 0];
 
     context.save();
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + height / 2);
-    context.lineTo(centerX - radius / 2, centerY + height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
     context.clip();
     context.fillStyle = pattern;
     context.fillRect(
-        centerX - radius,
+        centerX - width / 2,
         centerY - height / 2,
-        radius * 2,
+        width,
         height
     );
     context.restore();
 
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + height / 2);
-    context.lineTo(centerX - radius / 2, centerY + height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
 
     const crossX = centerX + offsetX * radius;
     const crossY = centerY + offsetY * radius;
@@ -321,14 +555,7 @@ export function drawSnowTexture(context, geometry, variant) {
     context.stroke();
     context.restore();
 
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius / 2, centerY - height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + height / 2);
-    context.lineTo(centerX - radius / 2, centerY + height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
 }
 
 export function drawPlainMarks(context, geometry, variant) {
@@ -353,17 +580,15 @@ export function drawPlainMarks(context, geometry, variant) {
     context.stroke();
     context.restore();
 
-    context.beginPath();
-    context.moveTo(centerX - radius, centerY);
-    context.lineTo(centerX - radius / 2, centerY - geometry.height / 2);
-    context.lineTo(centerX + radius / 2, centerY - geometry.height / 2);
-    context.lineTo(centerX + radius, centerY);
-    context.lineTo(centerX + radius / 2, centerY + geometry.height / 2);
-    context.lineTo(centerX - radius / 2, centerY + geometry.height / 2);
-    context.closePath();
+    traceHexagonPath(context, geometry);
 }
 
-export function drawRoadNetwork(context, paintedCells, radius) {
+export function drawRoadNetwork(
+    context,
+    paintedCells,
+    radius,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
     const networkCells = new Map();
     const cityCells = [];
     for (const [key, paint] of paintedCells) {
@@ -388,8 +613,11 @@ export function drawRoadNetwork(context, paintedCells, radius) {
     let segmentCount = 0;
     for (const cell of networkCells.values()) {
         let neighborCount = 0;
-        const center = getHexCellCenter(cell, radius);
-        for (const neighborCoordinates of getHexNeighborCoordinates(cell)) {
+        const center = getHexCellCenter(cell, radius, orientation);
+        for (const neighborCoordinates of getHexNeighborCoordinates(
+            cell,
+            orientation
+        )) {
             const neighbor = networkCells.get(
                 `${neighborCoordinates.x};${neighborCoordinates.y}`
             );
@@ -405,7 +633,11 @@ export function drawRoadNetwork(context, paintedCells, radius) {
                 continue;
             }
 
-            const neighborCenter = getHexCellCenter(neighbor, radius);
+            const neighborCenter = getHexCellCenter(
+                neighbor,
+                radius,
+                orientation
+            );
             context.moveTo(center.x, center.y);
             context.lineTo(neighborCenter.x, neighborCenter.y);
             segmentCount += 1;
@@ -443,7 +675,7 @@ export function drawRoadNetwork(context, paintedCells, radius) {
     const buildingGroupWidth = buildingWidth * 3 + buildingGap * 2;
     const buildingBaseY = radius * 0.2;
     for (const cell of cityCells) {
-        const center = getHexCellCenter(cell, radius);
+        const center = getHexCellCenter(cell, radius, orientation);
         const firstBuildingX = center.x - buildingGroupWidth / 2;
         const sideBuildingHeight = radius * 0.27;
         const centerBuildingHeight = radius * 0.42;
@@ -681,6 +913,7 @@ export function createHexGrid(canvas, options = {}) {
     const dragThreshold = 4;
     const mode = options.interactionMode ?? {};
     const interactionBlockers = options.interactionBlockers ?? [];
+    const orientation = options.orientation ?? HEX_GRID_ORIENTATION.FLAT;
     const eventController = new AbortController();
     let resizeObserver;
 
@@ -701,18 +934,19 @@ export function createHexGrid(canvas, options = {}) {
         throw new RangeError("Zoom limits and recenter threshold are invalid.");
     }
 
-    const hexWidth = hexRadius * 2;
-    const hexHeight = Math.sqrt(3) * hexRadius;
-    const columnStep = hexWidth * 0.75;
-    const originX = hexRadius;
-    const originY = hexHeight / 2;
-    const mapLeft = originX - hexRadius;
-    const mapRight = originX + (columns - 1) * columnStep + hexRadius;
-    const mapTop = originY - hexHeight / 2;
-    const mapBottom = originY
-        + (rows - 1) * hexHeight
-        + ((columns - 1) % 2) * hexHeight * 0.5
-        + hexHeight / 2;
+    const { hexWidth, hexHeight, columnStep, rowStep } = getHexGridMetrics(
+        hexRadius,
+        orientation
+    );
+    const originX = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? hexRadius
+        : hexWidth / 2;
+    const originY = orientation === HEX_GRID_ORIENTATION.FLAT
+        ? hexHeight / 2
+        : hexRadius;
+    const { left: mapLeft, right: mapRight, top: mapTop, bottom: mapBottom } = (
+        getHexGridBounds(columns, rows, hexRadius, orientation)
+    );
 
     let width = 0;
     let height = 0;
@@ -732,53 +966,21 @@ export function createHexGrid(canvas, options = {}) {
         return first?.x === second?.x && first?.y === second?.y;
     }
 
-    function columnOffsetY(x) {
-        return (x % 2) * hexHeight * 0.5;
-    }
-
     function cellCenter(x, y) {
-        return getHexCellCenter({ x, y }, hexRadius);
+        return getHexCellCenter({ x, y }, hexRadius, orientation);
     }
 
     function cellAt(screenX, screenY) {
         const mapX = (screenX - offsetX) / zoom;
         const mapY = (screenY - offsetY) / zoom;
-        const firstColumn = Math.max(
-            0,
-            Math.ceil((mapX - originX - hexRadius) / columnStep)
+        return getHexCellAt(
+            mapX,
+            mapY,
+            columns,
+            rows,
+            hexRadius,
+            orientation
         );
-        const lastColumn = Math.min(
-            columns - 1,
-            Math.floor((mapX - originX + hexRadius) / columnStep)
-        );
-
-        for (let x = firstColumn; x <= lastColumn; x += 1) {
-            const columnY = originY + columnOffsetY(x);
-            const firstRow = Math.max(
-                0,
-                Math.ceil((mapY - columnY - hexHeight * 0.5) / hexHeight)
-            );
-            const lastRow = Math.min(
-                rows - 1,
-                Math.floor((mapY - columnY + hexHeight * 0.5) / hexHeight)
-            );
-
-            for (let y = firstRow; y <= lastRow; y += 1) {
-                const center = cellCenter(x, y);
-                const relativeX = Math.abs(mapX - center.x);
-                const relativeY = Math.abs(mapY - center.y);
-                const horizontalLimit = hexRadius - relativeY / Math.sqrt(3);
-
-                if (
-                    relativeY <= hexHeight * 0.5
-                    && relativeX <= horizontalLimit
-                ) {
-                    return { x, y };
-                }
-            }
-        }
-
-        return null;
     }
 
     function pointerIsInsideCanvas(event) {
@@ -833,15 +1035,6 @@ export function createHexGrid(canvas, options = {}) {
     }
 
     function drawHexagon(centerX, centerY, cell) {
-        context.beginPath();
-        context.moveTo(centerX - hexRadius, centerY);
-        context.lineTo(centerX - hexRadius / 2, centerY - hexHeight / 2);
-        context.lineTo(centerX + hexRadius / 2, centerY - hexHeight / 2);
-        context.lineTo(centerX + hexRadius, centerY);
-        context.lineTo(centerX + hexRadius / 2, centerY + hexHeight / 2);
-        context.lineTo(centerX - hexRadius / 2, centerY + hexHeight / 2);
-        context.closePath();
-
         const isHovered = sameCell(cell, hoveredCell);
         const isSelected = sameCell(cell, selectedCell);
         const geometry = {
@@ -849,8 +1042,10 @@ export function createHexGrid(canvas, options = {}) {
             centerY,
             radius: hexRadius,
             width: hexWidth,
-            height: hexHeight
+            height: hexHeight,
+            orientation
         };
+        traceHexagonPath(context, geometry);
         options.onCellRender?.(context, cell, geometry);
         if (zoom >= coordinateZoomThreshold) {
             options.onCellDecoration?.(context, cell, geometry);
@@ -921,36 +1116,75 @@ export function createHexGrid(canvas, options = {}) {
         const mapViewTop = -offsetY / zoom;
         const mapViewRight = (width - offsetX) / zoom;
         const mapViewBottom = (height - offsetY) / zoom;
-        const firstColumn = Math.max(
-            0,
-            Math.ceil((mapViewLeft - originX - hexRadius) / columnStep)
-        );
-        const lastColumn = Math.min(
-            columns - 1,
-            Math.floor((mapViewRight - originX + hexRadius) / columnStep)
-        );
         const visibleCells = [];
 
-        for (let x = firstColumn; x <= lastColumn; x += 1) {
-            const columnY = originY + columnOffsetY(x);
+        if (orientation === HEX_GRID_ORIENTATION.FLAT) {
+            const firstColumn = Math.max(
+                0,
+                Math.ceil((mapViewLeft - originX - hexRadius) / columnStep)
+            );
+            const lastColumn = Math.min(
+                columns - 1,
+                Math.floor((mapViewRight - originX + hexRadius) / columnStep)
+            );
+
+            for (let x = firstColumn; x <= lastColumn; x += 1) {
+                const columnY = originY + (x % 2) * hexHeight * 0.5;
+                const firstRow = Math.max(
+                    0,
+                    Math.ceil(
+                        (mapViewTop - columnY - hexHeight * 0.5) / hexHeight
+                    )
+                );
+                const lastRow = Math.min(
+                    rows - 1,
+                    Math.floor(
+                        (mapViewBottom - columnY + hexHeight * 0.5) / hexHeight
+                    )
+                );
+
+                for (let y = firstRow; y <= lastRow; y += 1) {
+                    const center = cellCenter(x, y);
+                    const cell = { x, y };
+                    drawHexagon(center.x, center.y, cell);
+                    visibleCells.push({ center, cell });
+                }
+            }
+        } else {
             const firstRow = Math.max(
                 0,
-                Math.ceil((mapViewTop - columnY - hexHeight * 0.5) / hexHeight)
+                Math.ceil((mapViewTop - originY - hexRadius) / rowStep)
             );
             const lastRow = Math.min(
                 rows - 1,
-                Math.floor((mapViewBottom - columnY + hexHeight * 0.5) / hexHeight)
+                Math.floor((mapViewBottom - originY + hexRadius) / rowStep)
             );
 
             for (let y = firstRow; y <= lastRow; y += 1) {
-                const center = cellCenter(x, y);
-                const cell = { x, y };
-                drawHexagon(center.x, center.y, cell);
-                visibleCells.push({ center, cell });
+                const rowX = originX + (y % 2) * hexWidth * 0.5;
+                const firstColumn = Math.max(
+                    0,
+                    Math.ceil(
+                        (mapViewLeft - rowX - hexWidth * 0.5) / columnStep
+                    )
+                );
+                const lastColumn = Math.min(
+                    columns - 1,
+                    Math.floor(
+                        (mapViewRight - rowX + hexWidth * 0.5) / columnStep
+                    )
+                );
+
+                for (let x = firstColumn; x <= lastColumn; x += 1) {
+                    const center = cellCenter(x, y);
+                    const cell = { x, y };
+                    drawHexagon(center.x, center.y, cell);
+                    visibleCells.push({ center, cell });
+                }
             }
         }
 
-        options.onMapOverlay?.(context, { hexRadius, zoom });
+        options.onMapOverlay?.(context, { hexRadius, zoom, orientation });
         if (zoom >= coordinateZoomThreshold && coordinatesVisible) {
             for (const { center, cell } of visibleCells) {
                 drawCellCoordinates(center.x, center.y, cell);

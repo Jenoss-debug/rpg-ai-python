@@ -1,0 +1,502 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const root = new URL("../", import.meta.url);
+const moduleContext = vm.createContext({
+    document: {
+        createElement() {
+            return {
+                getContext() {
+                    return {
+                        createRadialGradient() {
+                            return { addColorStop() {} };
+                        },
+                        fillRect() {}
+                    };
+                }
+            };
+        }
+    }
+});
+
+async function loadModule(filename, linker) {
+    const url = new URL(filename, root);
+    const source = await readFile(url, "utf8");
+    const module = new vm.SourceTextModule(source, {
+        context: moduleContext,
+        identifier: url.href
+    });
+    await module.link(linker);
+    await module.evaluate();
+    return module;
+}
+
+const hexModule = await loadModule("static/hex-grid.js", async () => {
+    throw new Error("hex-grid.js must not import other modules");
+});
+const terrainModule = await loadModule("static/terrain-catalog.js", async () => {
+    throw new Error("terrain-catalog.js must not import other modules");
+});
+const routeModule = await loadModule(
+    "static/route-finder.js",
+    async (specifier) => {
+        if (specifier === "./hex-grid.js") {
+            return hexModule;
+        }
+        if (specifier === "./terrain-catalog.js") {
+            return terrainModule;
+        }
+        throw new Error(`Unexpected module import: ${specifier}`);
+    }
+);
+const hex = hexModule.namespace;
+const routeFinder = routeModule.namespace;
+const terrainCatalog = terrainModule.namespace;
+let passedTests = 0;
+
+function localize(value) {
+    return JSON.parse(JSON.stringify(value));
+}
+
+async function test(name, run) {
+    try {
+        await run();
+        passedTests += 1;
+        console.log(`PASS ${name}`);
+    } catch (error) {
+        console.error(`FAIL ${name}`);
+        console.error(error);
+        process.exitCode = 1;
+    }
+}
+
+function createRecordingContext() {
+    const calls = [];
+    return {
+        calls,
+        beginPath() {
+            calls.push(["beginPath"]);
+        },
+        closePath() {
+            calls.push(["closePath"]);
+        },
+        moveTo(x, y) {
+            calls.push(["moveTo", x, y]);
+        },
+        lineTo(x, y) {
+            calls.push(["lineTo", x, y]);
+        },
+        save() {},
+        restore() {},
+        stroke() {},
+        fill() {
+            calls.push(["fill"]);
+        },
+        arc() {},
+        fillRect(...args) {
+            calls.push(["fillRect", ...args]);
+        },
+        createPattern() {
+            return {};
+        },
+        clip() {
+            calls.push(["clip"]);
+        }
+    };
+}
+
+function getCost(availableCells, cell) {
+    const terrain = availableCells.get(`${cell.x};${cell.y}`);
+    if (!terrain) {
+        return null;
+    }
+    return terrainCatalog.TERRAIN_CATALOG.find(
+        (entry) => entry.code === terrain.terrainCode
+    ).entryCost;
+}
+
+function findDijkstraCost(start, end, availableCells, orientation) {
+    const startKey = `${start.x};${start.y}`;
+    const endKey = `${end.x};${end.y}`;
+    const costs = new Map([[startKey, 0]]);
+    const frontier = new Set([startKey]);
+
+    while (frontier.size > 0) {
+        let currentKey = null;
+        let currentCost = Infinity;
+        for (const key of frontier) {
+            if (costs.get(key) < currentCost) {
+                currentKey = key;
+                currentCost = costs.get(key);
+            }
+        }
+        frontier.delete(currentKey);
+        if (currentKey === endKey) {
+            return currentCost;
+        }
+
+        const [x, y] = currentKey.split(";").map(Number);
+        for (const neighbor of hex.getHexNeighborCoordinates(
+            { x, y },
+            orientation
+        )) {
+            const entryCost = getCost(availableCells, neighbor);
+            if (entryCost === null) {
+                continue;
+            }
+            const neighborKey = `${neighbor.x};${neighbor.y}`;
+            const nextCost = currentCost + entryCost;
+            if (nextCost < (costs.get(neighborKey) ?? Infinity)) {
+                costs.set(neighborKey, nextCost);
+                frontier.add(neighborKey);
+            }
+        }
+    }
+    return null;
+}
+
+function legacyFlatHit(mapX, mapY, columns, rows, radius) {
+    const height = Math.sqrt(3) * radius;
+    const columnStep = radius * 1.5;
+    const originX = radius;
+    const originY = height / 2;
+    const firstColumn = Math.max(
+        0,
+        Math.ceil((mapX - originX - radius) / columnStep)
+    );
+    const lastColumn = Math.min(
+        columns - 1,
+        Math.floor((mapX - originX + radius) / columnStep)
+    );
+    for (let x = firstColumn; x <= lastColumn; x += 1) {
+        const columnY = originY + (x % 2) * height * 0.5;
+        const firstRow = Math.max(
+            0,
+            Math.ceil((mapY - columnY - height * 0.5) / height)
+        );
+        const lastRow = Math.min(
+            rows - 1,
+            Math.floor((mapY - columnY + height * 0.5) / height)
+        );
+        for (let y = firstRow; y <= lastRow; y += 1) {
+            const centerX = radius + x * radius * 1.5;
+            const centerY = height / 2 + y * height + (x % 2) * height / 2;
+            const relativeX = Math.abs(mapX - centerX);
+            const relativeY = Math.abs(mapY - centerY);
+            const horizontalLimit = radius - relativeY / Math.sqrt(3);
+            if (
+                relativeY <= height * 0.5
+                && relativeX <= horizontalLimit
+            ) {
+                return { x, y };
+            }
+        }
+    }
+    return null;
+}
+
+await test("orientation metrics retain the exact flat-grid measurements", () => {
+    const radius = 42;
+    const flat = hex.getHexGridMetrics(radius, hex.HEX_GRID_ORIENTATION.FLAT);
+    assert.equal(flat.hexWidth, 84);
+    assert.equal(flat.hexHeight, Math.sqrt(3) * radius);
+    assert.equal(flat.columnStep, 63);
+    assert.equal(flat.rowStep, Math.sqrt(3) * radius);
+    assert.deepEqual(
+        localize(hex.getHexCellCenter({ x: 2, y: 3 }, radius)),
+        {
+            x: 168,
+            y: Math.sqrt(3) * radius / 2 + 3 * Math.sqrt(3) * radius
+        }
+    );
+    assert.deepEqual(
+        localize(hex.getHexGridBounds(4, 3, radius)),
+        {
+            left: 0,
+            right: 42 + 3 * 63 + 42,
+            top: 0,
+            bottom: 7 * Math.sqrt(3) * radius / 2
+        }
+    );
+    assert.equal(
+        hex.getMapOrientation("terres_neutres"),
+        hex.HEX_GRID_ORIENTATION.FLAT
+    );
+});
+
+await test("pointy-grid dimensions and centers rotate the cell spacing", () => {
+    const radius = 42;
+    const pointy = hex.getHexGridMetrics(radius, hex.HEX_GRID_ORIENTATION.POINTY);
+    assert.equal(pointy.hexWidth, Math.sqrt(3) * radius);
+    assert.equal(pointy.hexHeight, 84);
+    assert.equal(pointy.columnStep, Math.sqrt(3) * radius);
+    assert.equal(pointy.rowStep, 63);
+    assert.deepEqual(
+        localize(hex.getHexCellCenter({ x: 2, y: 3 }, radius, "pointy")),
+        {
+            x: Math.sqrt(3) * radius * 3,
+            y: 42 + 3 * 63
+        }
+    );
+    assert.deepEqual(
+        localize(hex.getHexGridBounds(4, 3, radius, "pointy")),
+        {
+            left: 0,
+            right: 4 * Math.sqrt(3) * radius,
+            top: 0,
+            bottom: 42 + 2 * 63 + 42
+        }
+    );
+    for (const mapCode of ["enfer", "paradis", "limbes"]) {
+        assert.equal(hex.getMapOrientation(mapCode), "pointy");
+    }
+});
+
+await test("pixel hit testing round-trips cell centers on both orientations", () => {
+    for (const orientation of ["flat", "pointy"]) {
+        for (let x = 0; x < 6; x += 1) {
+            for (let y = 0; y < 5; y += 1) {
+                const center = hex.getHexCellCenter(
+                    { x, y },
+                    42,
+                    orientation
+                );
+                assert.deepEqual(
+                    localize(hex.getHexCellAt(
+                        center.x,
+                        center.y,
+                        6,
+                        5,
+                        42,
+                        orientation
+                    )),
+                    { x, y }
+                );
+            }
+        }
+        assert.equal(        localize(hex.getHexCellAt(-100, -100, 6, 5, 42, orientation)), null);
+    }
+});
+
+await test("flat-grid hit testing matches the previous pixel-to-cell mapping", () => {
+    const columns = 8;
+    const rows = 7;
+    const radius = 42;
+    for (let mapY = -8; mapY < 600; mapY += 7) {
+        for (let mapX = -8; mapX < 800; mapX += 7) {
+            assert.deepEqual(
+                localize(hex.getHexCellAt(mapX, mapY, columns, rows, radius)),
+                legacyFlatHit(mapX, mapY, columns, rows, radius)
+            );
+        }
+    }
+});
+
+await test("pointy-grid hit testing matches its rendered hex polygons", () => {
+    const columns = 6;
+    const rows = 5;
+    const radius = 42;
+    const orientation = "pointy";
+    const { hexWidth, hexHeight } = hex.getHexGridMetrics(
+        radius,
+        orientation
+    );
+    const bounds = hex.getHexGridBounds(
+        columns,
+        rows,
+        radius,
+        orientation
+    );
+    for (let mapY = -4; mapY <= bounds.bottom + 4; mapY += 7) {
+        for (let mapX = -4; mapX <= bounds.right + 4; mapX += 7) {
+            let expected = null;
+            for (let y = 0; y < rows && !expected; y += 1) {
+                for (let x = 0; x < columns; x += 1) {
+                    const center = hex.getHexCellCenter(
+                        { x, y },
+                        radius,
+                        orientation
+                    );
+                    const relativeX = Math.abs(mapX - center.x);
+                    const relativeY = Math.abs(mapY - center.y);
+                    if (
+                        relativeX <= hexWidth / 2
+                        && relativeY <= radius - relativeX / Math.sqrt(3)
+                    ) {
+                        expected = { x, y };
+                        break;
+                    }
+                }
+            }
+            assert.deepEqual(
+                localize(hex.getHexCellAt(
+                    mapX,
+                    mapY,
+                    columns,
+                    rows,
+                    radius,
+                    orientation
+                )),
+                expected
+            );
+        }
+    }
+    assert.equal(hexHeight, radius * 2);
+});
+
+await test("six-neighbor relationships and logical distances match each orientation", () => {
+    const flatNeighbors = localize(
+        hex.getHexNeighborCoordinates({ x: 2, y: 3 })
+    );
+    assert.deepEqual(flatNeighbors, [
+        { x: 2, y: 2 },
+        { x: 2, y: 4 },
+        { x: 1, y: 3 },
+        { x: 1, y: 2 },
+        { x: 3, y: 3 },
+        { x: 3, y: 2 }
+    ]);
+
+    for (const orientation of ["flat", "pointy"]) {
+        const cell = { x: 3, y: 4 };
+        const neighbors = hex.getHexNeighborCoordinates(cell, orientation);
+        assert.equal(new Set(neighbors.map(({ x, y }) => `${x};${y}`)).size, 6);
+        for (const neighbor of neighbors) {
+            assert.equal(hex.getHexDistance(cell, neighbor, orientation), 1);
+            assert.ok(
+                hex.getHexNeighborCoordinates(neighbor, orientation).some(
+                    (candidate) => (
+                        candidate.x === cell.x && candidate.y === cell.y
+                    )
+                )
+            );
+        }
+    }
+});
+
+await test("hexagon paths and road/city/forest drawing use orientation geometry", () => {
+    for (const orientation of ["flat", "pointy"]) {
+        const context = createRecordingContext();
+        const radius = 42;
+        const metrics = hex.getHexGridMetrics(radius, orientation);
+        const center = hex.getHexCellCenter({ x: 2, y: 2 }, radius, orientation);
+        const geometry = {
+            ...metrics,
+            centerX: center.x,
+            centerY: center.y,
+            radius,
+            width: metrics.hexWidth,
+            height: metrics.hexHeight,
+            orientation
+        };
+        hex.traceHexagonPath(context, geometry);
+        const firstPoint = context.calls.find((call) => call[0] === "moveTo");
+        assert.deepEqual(
+            firstPoint.slice(1),
+            orientation === "flat"
+                ? [center.x - radius, center.y]
+                : [center.x, center.y - metrics.hexHeight / 2]
+        );
+
+        const snowContext = createRecordingContext();
+        hex.drawSnowTexture(snowContext, geometry, 1);
+        let finalPathStart = -1;
+        snowContext.calls.forEach((call, index) => {
+            if (call[0] === "beginPath") {
+                finalPathStart = index;
+            }
+        });
+        const expectedSnowPath = createRecordingContext();
+        hex.traceHexagonPath(expectedSnowPath, geometry);
+        assert.deepEqual(
+            snowContext.calls.slice(finalPathStart),
+            expectedSnowPath.calls,
+            "snow texture must leave the active hexagon path in its map orientation"
+        );
+
+        const paintedCells = new Map([
+            ["3;2", { terrainCode: "road", variant: 1 }],
+            ["4;2", { terrainCode: "road", variant: 1 }],
+            ["5;2", { terrainCode: "city", variant: 1 }]
+        ]);
+        const roadContext = createRecordingContext();
+        hex.drawRoadNetwork(roadContext, paintedCells, radius, orientation);
+        assert.ok(roadContext.calls.some((call) => call[0] === "fillRect"));
+        assert.ok(roadContext.calls.some((call) => call[0] === "lineTo"));
+
+        for (const terrainCode of ["forest", "deep_forest"]) {
+            const forestContext = createRecordingContext();
+            hex.drawForestTrees(
+                forestContext,
+                geometry,
+                terrainCode,
+                1,
+                "#456d49"
+            );
+            assert.ok(
+                forestContext.calls.some((call) => call[0] === "fill"),
+                `${terrainCode} should render tree shapes`
+            );
+        }
+    }
+});
+
+await test("A* route costs equal Dijkstra on weighted grids in both orientations", () => {
+    const terrainCodes = ["plain", "desert", "forest", "deep_forest", "road"];
+    const availableCells = vm.runInContext("new Map()", moduleContext);
+    for (let x = 0; x < 9; x += 1) {
+        for (let y = 0; y < 8; y += 1) {
+            if ((x * 7 + y * 11) % 13 === 0 && x > 0 && y > 0) {
+                continue;
+            }
+            availableCells.set(`${x};${y}`, {
+                terrainCode: terrainCodes[(x * 3 + y * 2) % terrainCodes.length],
+                variant: 1
+            });
+        }
+    }
+    const start = { x: 0, y: 0 };
+    const end = { x: 8, y: 7 };
+
+    for (const orientation of ["flat", "pointy"]) {
+        const directLine = hex.getDirectHexLine(start, end, orientation);
+        assert.equal(
+            directLine.length,
+            hex.getHexDistance(start, end, orientation) + 1
+        );
+        for (let index = 1; index < directLine.length; index += 1) {
+            assert.equal(
+                hex.getHexDistance(
+                    directLine[index - 1],
+                    directLine[index],
+                    orientation
+                ),
+                1
+            );
+        }
+        const route = routeFinder.findOptimalRoute(
+            start,
+            end,
+            availableCells,
+            orientation
+        );
+        assert.ok(route);
+        assert.equal(
+            route.totalCost,
+            findDijkstraCost(start, end, availableCells, orientation)
+        );
+        for (let index = 1; index < route.cells.length; index += 1) {
+            assert.equal(
+                hex.getHexDistance(
+                    route.cells[index - 1],
+                    route.cells[index],
+                    orientation
+                ),
+                1
+            );
+        }
+    }
+});
+
+console.log(`${passedTests} geometry and pathfinding tests passed.`);

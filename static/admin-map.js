@@ -5,7 +5,8 @@ import {
     drawMountain,
     drawRoadNetwork,
     drawPlainMarks,
-    drawSnowTexture
+    drawSnowTexture,
+    getMapOrientation
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import {
@@ -267,10 +268,11 @@ if (canvas instanceof HTMLCanvasElement) {
         leftShiftPressed = false;
     });
 
-    function createMapGrid(columns, rows) {
+    function createMapGrid(mapCode, columns, rows) {
         return createHexGrid(canvas, {
             columns,
             rows,
+            orientation: getMapOrientation(mapCode),
             hexRadius: 42,
             minZoom: 0.1,
             maxZoom: 3,
@@ -332,8 +334,13 @@ if (canvas instanceof HTMLCanvasElement) {
                     drawPlainMarks(context, geometry, paint.variant);
                 }
             },
-            onMapOverlay(context, { hexRadius }) {
-                drawRoadNetwork(context, paintedCells, hexRadius);
+            onMapOverlay(context, { hexRadius, orientation }) {
+                drawRoadNetwork(
+                    context,
+                    paintedCells,
+                    hexRadius,
+                    orientation
+                );
             },
             onCellOverlay(context, cell, geometry) {
                 const paint = paintedCells.get(getCellKey(cell));
@@ -439,7 +446,11 @@ if (canvas instanceof HTMLCanvasElement) {
 
             let nextGrid;
             try {
-                nextGrid = createMapGrid(mapData.largeur, mapData.hauteur);
+                nextGrid = createMapGrid(
+                    mapData.code,
+                    mapData.largeur,
+                    mapData.hauteur
+                );
             } catch (error) {
                 paintedCells.clear();
                 for (const [key, paint] of previousCells) {

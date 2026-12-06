@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
+from database.map_config import CARTES_ADMINISTRABLES
 from database.models import (
     Affectation,
     Carte,
@@ -38,12 +39,6 @@ TERRAINS_AUTORISES = frozenset({
     "snow",
     "road",
     "city",
-})
-CARTES_ADMINISTRABLES = frozenset({
-    "terres_neutres",
-    "enfer",
-    "paradis",
-    "limbes"
 })
 
 
@@ -1237,7 +1232,7 @@ def lire_carte_terres_neutres(
 @router.get(
     "/api/admin/cartes/{code}",
     response_model=CarteAvecCases,
-    dependencies=[Depends(exiger_admin)]
+    dependencies=[Depends(exiger_acces_preparation_itineraires)]
 )
 def lire_carte_administrable(
     code: str,

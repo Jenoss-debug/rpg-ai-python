@@ -3,10 +3,12 @@ import {
     drawDesertTexture,
     drawForestTrees,
     getHexCellCenter,
+    getMapOrientation,
     drawMountain,
     drawRoadNetwork,
     drawPlainMarks,
-    drawSnowTexture
+    drawSnowTexture,
+    traceHexagonPath
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import { findOptimalRoute } from "./route-finder.js";
@@ -18,6 +20,7 @@ import {
 
 const canvas = document.getElementById("route-grid");
 const coordinatesToggle = document.getElementById("show-coordinates");
+const mapSelector = document.getElementById("route-map-selector");
 const overlays = document.querySelector(".canvas-overlays");
 const loadStatus = document.getElementById("route-map-load-status");
 const routeControls = document.getElementById("route-planner-controls");
@@ -38,11 +41,10 @@ const plannerStatus = document.getElementById("route-planner-status");
 const editStartButton = document.getElementById("route-edit-start");
 const editEndButton = document.getElementById("route-edit-end");
 const resetRouteButton = document.getElementById("route-reset");
-const MAP_API_URL = "/api/admin/cartes/terres_neutres";
-
 if (canvas instanceof HTMLCanvasElement) {
     if (
-        !(loadStatus instanceof HTMLElement)
+        !(mapSelector instanceof HTMLSelectElement)
+        || !(loadStatus instanceof HTMLElement)
         || !(routeControls instanceof HTMLElement)
         || !(pointPicker instanceof HTMLElement)
         || !(pointHeading instanceof HTMLElement)
@@ -86,7 +88,9 @@ if (canvas instanceof HTMLCanvasElement) {
         activePoint: "start",
         width: 0,
         height: 0,
-        cells: null
+        cells: null,
+        orientation: null,
+        mapCode: null
     };
     let grid;
 
@@ -99,12 +103,19 @@ if (canvas instanceof HTMLCanvasElement) {
         plannerStatus.dataset.state = state;
     }
 
-    function drawRouteMarker(context, point, radius, label, color) {
+    function drawRouteMarker(
+        context,
+        point,
+        radius,
+        label,
+        color,
+        orientation
+    ) {
         if (!point) {
             return;
         }
 
-        const center = getHexCellCenter(point, radius);
+        const center = getHexCellCenter(point, radius, orientation);
         const poleX = center.x;
         const poleTop = center.y - radius * 1.4;
         const poleBottom = center.y;
@@ -192,31 +203,29 @@ if (canvas instanceof HTMLCanvasElement) {
     }
 
     function drawEndpointBorder(context, geometry, color) {
-        const { centerX, centerY, radius, height } = geometry;
+        const { radius } = geometry;
         const innerRadius = radius * 0.88;
-        const innerHeight = height * 0.88;
+        const innerGeometry = {
+            ...geometry,
+            radius: innerRadius,
+            width: geometry.width * 0.88,
+            height: geometry.height * 0.88
+        };
         context.save();
-        context.beginPath();
-        context.moveTo(centerX - innerRadius, centerY);
-        context.lineTo(centerX - innerRadius / 2, centerY - innerHeight / 2);
-        context.lineTo(centerX + innerRadius / 2, centerY - innerHeight / 2);
-        context.lineTo(centerX + innerRadius, centerY);
-        context.lineTo(centerX + innerRadius / 2, centerY + innerHeight / 2);
-        context.lineTo(centerX - innerRadius / 2, centerY + innerHeight / 2);
-        context.closePath();
+        traceHexagonPath(context, innerGeometry);
         context.strokeStyle = color;
         context.lineWidth = radius * 0.085;
         context.stroke();
         context.restore();
     }
 
-    function drawCalculatedRoute(context, radius) {
+    function drawCalculatedRoute(context, radius, orientation) {
         const route = routeState.result;
         if (route && route.cells.length > 1) {
             context.save();
             context.beginPath();
             route.cells.forEach((cell, index) => {
-                const center = getHexCellCenter(cell, radius);
+                const center = getHexCellCenter(cell, radius, orientation);
                 if (index === 0) {
                     context.moveTo(center.x, center.y);
                 } else {
@@ -239,14 +248,16 @@ if (canvas instanceof HTMLCanvasElement) {
             routeState.start,
             radius,
             "D",
-            "#2477d4"
+            "#2477d4",
+            orientation
         );
         drawRouteMarker(
             context,
             routeState.end,
             radius,
             "A",
-            "#c93636"
+            "#c93636",
+            orientation
         );
     }
 
@@ -302,7 +313,8 @@ if (canvas instanceof HTMLCanvasElement) {
         routeState.result = findOptimalRoute(
             routeState.start,
             routeState.end,
-            routeState.cells
+            routeState.cells,
+            routeState.orientation
         );
         showRouteSummary();
         grid?.redraw();
@@ -381,10 +393,10 @@ if (canvas instanceof HTMLCanvasElement) {
         grid?.redraw();
     });
 
-    function decodeMapData(data) {
+    function decodeMapData(data, expectedCode) {
         if (
             !data
-            || data.code !== "terres_neutres"
+            || data.code !== expectedCode
             || !Number.isInteger(data.largeur)
             || data.largeur < 1
             || !Number.isInteger(data.hauteur)
@@ -427,145 +439,189 @@ if (canvas instanceof HTMLCanvasElement) {
         return paintedCells;
     }
 
-    async function loadMap() {
+    function createRouteGrid(mapData, paintedCells, orientation) {
+        function getCellDetails(cell) {
+            if (!cell) {
+                return null;
+            }
+
+            const paint = paintedCells.get(`${cell.x};${cell.y}`);
+            if (!paint) {
+                return null;
+            }
+
+            const terrain = getTerrainByCode(paint.terrainCode);
+            return {
+                terrainName: terrain.name,
+                entryCostLabel: `${terrain.entryCost.toLocaleString("fr-FR")} PM`,
+                variant: paint.variant
+            };
+        }
+
+        return createHexGrid(canvas, {
+            columns: mapData.largeur,
+            rows: mapData.hauteur,
+            orientation,
+            hexRadius: 42,
+            minZoom: 0.1,
+            maxZoom: 3,
+            recenterStartZoom: 0.6,
+            coordinateZoomThreshold: 0.75,
+            interactionBlockers: overlays ? [overlays] : [],
+            showCoordinates: coordinatesToggle?.checked ?? false,
+            interactionMode: {
+                onCellClick(cell, event, api) {
+                    api.setSelectedCell(cell, event);
+                    if (!cell || !routeState.activePoint) {
+                        return;
+                    }
+                    coordinateX.value = String(cell.x);
+                    coordinateY.value = String(cell.y);
+                    setPlannerStatus(
+                        `Case ${pointLabel(cell)} sélectionnée; confirmez ce point.`
+                    );
+                }
+            },
+            onCellRender(context, cell) {
+                const paint = paintedCells.get(`${cell.x};${cell.y}`);
+                if (!paint) {
+                    return;
+                }
+
+                const backgroundColor = variantColors.get(
+                    paint.terrainCode
+                ).get(paint.variant);
+                context.fillStyle = backgroundColor;
+                context.fill();
+            },
+            onCellDecoration(context, cell, geometry) {
+                const paint = paintedCells.get(`${cell.x};${cell.y}`);
+                if (!paint) {
+                    return;
+                }
+
+                if (paint.terrainCode === "desert") {
+                    drawDesertTexture(context, geometry, cell);
+                } else if (paint.terrainCode === "snow") {
+                    drawSnowTexture(context, geometry, paint.variant);
+                } else if (
+                    paint.terrainCode === "plain"
+                    && (paint.variant === 2 || paint.variant === 4)
+                ) {
+                    drawPlainMarks(context, geometry, paint.variant);
+                }
+            },
+            onMapOverlay(context, { hexRadius: radius }) {
+                drawRoadNetwork(
+                    context,
+                    paintedCells,
+                    radius,
+                    orientation
+                );
+                drawCalculatedRoute(context, radius, orientation);
+            },
+            onCellOverlay(context, cell, geometry) {
+                const paint = paintedCells.get(`${cell.x};${cell.y}`);
+                if (!paint) {
+                    return;
+                }
+
+                if (paint.terrainCode === "mountain") {
+                    drawMountain(context, geometry);
+                } else if (
+                    paint.terrainCode === "forest"
+                    || paint.terrainCode === "deep_forest"
+                ) {
+                    drawForestTrees(
+                        context,
+                        geometry,
+                        paint.terrainCode,
+                        paint.variant,
+                        variantColors.get(paint.terrainCode).get(paint.variant)
+                    );
+                }
+            },
+            onCellBorder(context, cell, geometry) {
+                if (
+                    routeState.start
+                    && cell.x === routeState.start.x
+                    && cell.y === routeState.start.y
+                ) {
+                    drawEndpointBorder(context, geometry, "#2477d4");
+                }
+                if (
+                    routeState.end
+                    && cell.x === routeState.end.x
+                    && cell.y === routeState.end.y
+                ) {
+                    drawEndpointBorder(context, geometry, "#c93636");
+                }
+            },
+            onSelectionChange(cell) {
+                updateSelectedCellPanel(cell, getCellDetails(cell));
+            }
+        });
+    }
+
+    async function loadMap(code) {
+        const previousMapCode = routeState.mapCode;
+        const selectedOption = mapSelector.selectedOptions[0];
+        loadStatus.textContent = `Chargement de ${selectedOption?.textContent ?? "la carte"}…`;
+        loadStatus.dataset.state = "pending";
+        mapSelector.disabled = true;
+        confirmPointButton.disabled = true;
+
         try {
-            const response = await fetch(MAP_API_URL, {
-                credentials: "same-origin",
-                headers: { Accept: "application/json" }
-            });
+            const response = await fetch(
+                `/api/admin/cartes/${encodeURIComponent(code)}`,
+                {
+                    credentials: "same-origin",
+                    headers: { Accept: "application/json" }
+                }
+            );
             if (!response.ok) {
                 throw new Error(`Erreur HTTP ${response.status}.`);
             }
 
             const mapData = await response.json();
-            const paintedCells = decodeMapData(mapData);
-            routeState.width = mapData.largeur;
-            routeState.height = mapData.hauteur;
-            routeState.cells = paintedCells;
+            const paintedCells = decodeMapData(mapData, code);
+            const orientation = getMapOrientation(code);
+            const previousState = {
+                start: routeState.start,
+                end: routeState.end,
+                result: routeState.result,
+                activePoint: routeState.activePoint,
+                width: routeState.width,
+                height: routeState.height,
+                cells: routeState.cells,
+                orientation: routeState.orientation,
+                mapCode: routeState.mapCode
+            };
+            Object.assign(routeState, {
+                start: null,
+                end: null,
+                result: null,
+                activePoint: "start",
+                width: mapData.largeur,
+                height: mapData.hauteur,
+                cells: paintedCells,
+                orientation,
+                mapCode: code
+            });
+
+            let nextGrid;
+            try {
+                nextGrid = createRouteGrid(mapData, paintedCells, orientation);
+            } catch (error) {
+                Object.assign(routeState, previousState);
+                throw error;
+            }
+            grid?.dispose();
+            grid = nextGrid;
             coordinateX.max = String(mapData.largeur - 1);
             coordinateY.max = String(mapData.hauteur - 1);
-
-            function getCellDetails(cell) {
-                if (!cell) {
-                    return null;
-                }
-
-                const paint = paintedCells.get(`${cell.x};${cell.y}`);
-                if (!paint) {
-                    return null;
-                }
-
-                const terrain = getTerrainByCode(paint.terrainCode);
-                return {
-                    terrainName: terrain.name,
-                    entryCostLabel: (
-                        `${terrain.entryCost.toLocaleString("fr-FR")} PM`
-                    ),
-                    variant: paint.variant
-                };
-            }
-
-            grid = createHexGrid(canvas, {
-                columns: mapData.largeur,
-                rows: mapData.hauteur,
-                hexRadius: 42,
-                minZoom: 0.1,
-                maxZoom: 3,
-                recenterStartZoom: 0.6,
-                coordinateZoomThreshold: 0.75,
-                interactionBlockers: overlays ? [overlays] : [],
-                showCoordinates: coordinatesToggle?.checked ?? false,
-                interactionMode: {
-                    onCellClick(cell, event, api) {
-                        api.setSelectedCell(cell, event);
-                        if (!cell || !routeState.activePoint) {
-                            return;
-                        }
-                        coordinateX.value = String(cell.x);
-                        coordinateY.value = String(cell.y);
-                        setPlannerStatus(
-                            `Case ${pointLabel(cell)} sélectionnée; confirmez ce point.`
-                        );
-                    }
-                },
-                onCellRender(context, cell) {
-                    const paint = paintedCells.get(`${cell.x};${cell.y}`);
-                    if (!paint) {
-                        return;
-                    }
-
-                    const backgroundColor = variantColors.get(
-                        paint.terrainCode
-                    ).get(paint.variant);
-                    context.fillStyle = backgroundColor;
-                    context.fill();
-                },
-                onCellDecoration(context, cell, geometry) {
-                    const paint = paintedCells.get(`${cell.x};${cell.y}`);
-                    if (!paint) {
-                        return;
-                    }
-
-                    if (paint.terrainCode === "desert") {
-                        drawDesertTexture(context, geometry, cell);
-                    } else if (paint.terrainCode === "snow") {
-                        drawSnowTexture(context, geometry, paint.variant);
-                    } else if (
-                        paint.terrainCode === "plain"
-                        && (paint.variant === 2 || paint.variant === 4)
-                    ) {
-                        drawPlainMarks(context, geometry, paint.variant);
-                    }
-                },
-                onMapOverlay(context, { hexRadius }) {
-                    drawRoadNetwork(context, paintedCells, hexRadius);
-                    drawCalculatedRoute(context, hexRadius);
-                },
-                onCellOverlay(context, cell, geometry) {
-                    const paint = paintedCells.get(`${cell.x};${cell.y}`);
-                    if (!paint) {
-                        return;
-                    }
-
-                    if (paint.terrainCode === "mountain") {
-                        drawMountain(context, geometry);
-                    } else if (
-                        paint.terrainCode === "forest"
-                        || paint.terrainCode === "deep_forest"
-                    ) {
-                        drawForestTrees(
-                            context,
-                            geometry,
-                            paint.terrainCode,
-                            paint.variant,
-                            variantColors.get(paint.terrainCode).get(paint.variant)
-                        );
-                    }
-                },
-                onCellBorder(context, cell, geometry) {
-                    if (
-                        routeState.start
-                        && cell.x === routeState.start.x
-                        && cell.y === routeState.start.y
-                    ) {
-                        drawEndpointBorder(context, geometry, "#2477d4");
-                    }
-                    if (
-                        routeState.end
-                        && cell.x === routeState.end.x
-                        && cell.y === routeState.end.y
-                    ) {
-                        drawEndpointBorder(context, geometry, "#c93636");
-                    }
-                },
-                onSelectionChange(cell) {
-                    updateSelectedCellPanel(cell, getCellDetails(cell));
-                }
-            });
-
-            coordinatesToggle?.addEventListener("change", () => {
-                grid.setCoordinatesVisible(coordinatesToggle.checked);
-            });
+            mapSelector.value = code;
+            updateSelectedCellPanel(null, null);
             confirmPointButton.disabled = false;
             showPointPicker("start");
             canvas.setAttribute(
@@ -576,16 +632,25 @@ if (canvas instanceof HTMLCanvasElement) {
             loadStatus.textContent = `${mapData.nom} chargée.`;
             loadStatus.dataset.state = "success";
         } catch (error) {
-            confirmPointButton.disabled = true;
+            mapSelector.value = previousMapCode ?? code;
+            confirmPointButton.disabled = !grid;
             const detail = error instanceof Error
                 ? error.message
                 : "Erreur inconnue.";
             loadStatus.textContent = (
-                `Impossible de charger Terres Neutres : ${detail}`
+                `Impossible de charger la carte : ${detail}`
             );
             loadStatus.dataset.state = "error";
+        } finally {
+            mapSelector.disabled = false;
         }
     }
 
-    loadMap();
+    coordinatesToggle?.addEventListener("change", () => {
+        grid?.setCoordinatesVisible(coordinatesToggle.checked);
+    });
+    mapSelector.addEventListener("change", () => {
+        loadMap(mapSelector.value);
+    });
+    loadMap(mapSelector.value);
 }

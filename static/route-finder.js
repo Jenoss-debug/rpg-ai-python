@@ -1,7 +1,8 @@
 import {
     getDirectHexLine,
     getHexDistance,
-    getHexNeighborCoordinates
+    getHexNeighborCoordinates,
+    HEX_GRID_ORIENTATION
 } from "./hex-grid.js";
 import { TERRAIN_CATALOG } from "./terrain-catalog.js";
 
@@ -59,7 +60,12 @@ export function calculateRouteCost(routeCells, availableCells) {
     return totalCost;
 }
 
-export function findDirectRoute(start, end, availableCells) {
+export function findDirectRoute(
+    start,
+    end,
+    availableCells,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
     if (
         !isValidCoordinate(start)
         || !isValidCoordinate(end)
@@ -70,7 +76,7 @@ export function findDirectRoute(start, end, availableCells) {
         return null;
     }
 
-    const cells = getDirectHexLine(start, end);
+    const cells = getDirectHexLine(start, end, orientation);
     const totalCost = calculateRouteCost(cells, availableCells);
     return totalCost === null ? null : { cells, totalCost };
 }
@@ -130,7 +136,12 @@ class MinHeap {
     }
 }
 
-export function findOptimalRoute(start, end, availableCells) {
+export function findOptimalRoute(
+    start,
+    end,
+    availableCells,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
     if (
         !isValidCoordinate(start)
         || !isValidCoordinate(end)
@@ -150,7 +161,8 @@ export function findOptimalRoute(start, end, availableCells) {
         cell: start,
         key: startKey,
         cost: 0,
-        priority: getHexDistance(start, end) * MINIMUM_TERRAIN_COST
+        priority: getHexDistance(start, end, orientation)
+            * MINIMUM_TERRAIN_COST
     });
 
     while (frontier.size > 0) {
@@ -173,7 +185,10 @@ export function findOptimalRoute(start, end, availableCells) {
             return { cells, totalCost: current.cost };
         }
 
-        for (const neighbor of getHexNeighborCoordinates(current.cell)) {
+        for (const neighbor of getHexNeighborCoordinates(
+            current.cell,
+            orientation
+        )) {
             const neighborKey = getCellKey(neighbor);
             const entryCost = getCellCost(neighbor, availableCells);
             if (entryCost === null) {
@@ -195,8 +210,11 @@ export function findOptimalRoute(start, end, availableCells) {
                 cell: neighbor,
                 key: neighborKey,
                 cost: nextCost,
-                priority: nextCost
-                    + getHexDistance(neighbor, end) * MINIMUM_TERRAIN_COST
+                priority: nextCost + getHexDistance(
+                    neighbor,
+                    end,
+                    orientation
+                ) * MINIMUM_TERRAIN_COST
             });
         }
     }
