@@ -8,6 +8,19 @@
         <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
         <h1>Gestion des missions</h1>
     </div>
+    <section class="mission-totals" aria-label="Bilan financier des missions">
+        <p>
+            Ensemble des sommes estimées par Médiaval Relais :
+            <strong id="mission-estimations-total" class="mission-totals__amount mission-totals__estimated-value"
+                aria-live="polite">{{ total_estimations }}</strong> (PO)
+        </p>
+        <p>
+            Ensemble des sommes encaissées par Médiaval Relais :
+            <strong id="mission-gains-total"
+                class="mission-totals__amount {% if total_gains < 0 %}mission-totals__collected-value--negative{% else %}mission-totals__collected-value--positive{% endif %}"
+                aria-live="polite">{{ total_gains }}</strong> (PO)
+        </p>
+    </section>
     <div class="mission-list-toolbar">
         {% if missions %}
         <div class="mission-filters" aria-label="Filtres des missions">
@@ -53,7 +66,8 @@
                     <th scope="col">Statut</th>
                     <th scope="col">Secteur</th>
                     <th scope="col">Carte</th>
-                    <th scope="col">Récompense</th>
+                    <th scope="col">Estimation</th>
+                    <th scope="col">Gain</th>
                     <th scope="col">Visibilité</th>
                 </tr>
             </thead>
@@ -61,24 +75,27 @@
                 {% for mission in missions %}
                 <tr data-mission-row data-mission-type="{{ mission.type_mission.code }}"
                     data-mission-status="{{ mission.statut }}"
-                    data-mission-visibility="{{ 'publique' if mission.publique else 'privee' }}">
+                    data-mission-visibility="{{ 'publique' if mission.publique else 'privee' }}"
+                    data-mission-estimation="{{ mission.estimation_gain if mission.estimation_gain is not none else 0 }}"
+                    data-mission-gain="{{ mission.gains if mission.gains is not none else 0 }}">
                     <td>{{ mission.id }}</td>
                     <td><a href="/admin/missions/{{ mission.id }}">{{ mission.titre }}</a></td>
                     <td>{{ mission.type_mission.nom }}</td>
                     <td>{{ libelles_statuts.get(mission.statut, mission.statut) }}</td>
                     <td>{{ mission.secteur.nom if mission.secteur else "—" }}</td>
                     <td>{{ mission.carte.nom }}</td>
-                    <td>{{ mission.recompense_po if mission.recompense_po is not none else "—" }}</td>
+                    <td>{{ mission.estimation_gain if mission.estimation_gain is not none else "—" }}</td>
+                    <td>{{ mission.gains if mission.gains is not none else "—" }}</td>
                     <td>{{ "Publique" if mission.publique else "Privée" }}</td>
                 </tr>
                 {% endfor %}
                 <tr id="mission-filter-empty" hidden>
-                    <td colspan="8">Aucune mission ne correspond à ces filtres.</td>
+                    <td colspan="9">Aucune mission ne correspond à ces filtres.</td>
                 </tr>
             </tbody>
         </table>
     </div>
-    <script src="/static/admin-missions-list.js?v=20261205" defer></script>
+    <script src="/static/admin-missions-list.js?v=20261207-gains" defer></script>
     {% else %}
     <p class="empty-state">Aucune mission n’est enregistrée.</p>
     {% endif %}

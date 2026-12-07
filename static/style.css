@@ -416,6 +416,40 @@ button:active {
     color: var(--color-muted);
 }
 
+.mission-totals {
+    display: grid;
+    gap: 0.3rem;
+    margin-bottom: 1rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid var(--color-border);
+    border-left: 5px solid var(--color-gold);
+    border-radius: 7px;
+    background: var(--color-paper-raised);
+    box-shadow: var(--shadow-panel);
+}
+
+.mission-totals p {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.mission-totals__amount {
+    font-size: 1.15em;
+    font-weight: 700;
+}
+
+.mission-totals__estimated-value {
+    color: var(--color-wood-deep);
+}
+
+.mission-totals__collected-value--positive {
+    color: var(--color-green);
+}
+
+.mission-totals__collected-value--negative {
+    color: var(--color-danger);
+}
+
 .mission-list-toolbar {
     display: flex;
     align-items: flex-end;

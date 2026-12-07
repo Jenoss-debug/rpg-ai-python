@@ -48,7 +48,8 @@ def _obtenir_mission(db: Session, mission_id: int) -> Mission:
             selectinload(Mission.secteur),
             selectinload(Mission.carte),
             selectinload(Mission.grades_autorises),
-            selectinload(Mission.client).selectinload(Client.personnage)
+            selectinload(Mission.client).selectinload(Client.personnage),
+            selectinload(Mission.createur)
         )
         .where(Mission.id == mission_id)
     )
@@ -176,6 +177,8 @@ def _rendre_formulaire_mission(
     depart_y: str | int | None = None,
     arrivee_x: str | int | None = None,
     arrivee_y: str | int | None = None,
+    estimation_gain: str = "",
+    gains: str = "",
     recompense_po: str = "",
     statut: str = "brouillon",
     grade_ids: list[int] | None = None,
@@ -228,6 +231,8 @@ def _rendre_formulaire_mission(
             "depart_y": depart_y,
             "arrivee_x": arrivee_x,
             "arrivee_y": arrivee_y,
+            "estimation_gain": estimation_gain,
+            "gains": gains,
             "recompense_po": recompense_po,
             "statut": statut,
             "grade_ids": grade_ids or [],
@@ -262,31 +267,52 @@ def _rendre_formulaire_mission(
 def _valider_champs(
     titre: str,
     description: str,
+    estimation_gain: str,
+    gains: str,
     recompense_po: str,
     statut: str
-) -> tuple[str, str, int | None, str | None]:
+) -> tuple[str, str, int | None, int | None, int | None, str | None]:
     titre = titre.strip()
     description = description.strip()
     if not titre:
-        return titre, description, None, "Le titre est obligatoire."
+        return titre, description, None, None, None, "Le titre est obligatoire."
     if len(titre) > 150:
-        return titre, description, None, "Le titre ne peut pas dépasser 150 caractères."
+        return titre, description, None, None, None, "Le titre ne peut pas dépasser 150 caractères."
     if not description:
-        return titre, description, None, "La description est obligatoire."
+        return titre, description, None, None, None, "La description est obligatoire."
     if statut not in STATUTS_MISSION:
-        return titre, description, None, "Le statut sélectionné est invalide."
+        return titre, description, None, None, None, "Le statut sélectionné est invalide."
 
     valeur_recompense = recompense_po.strip()
     if not valeur_recompense:
-        return titre, description, None, None
-    try:
-        recompense = int(valeur_recompense)
-    except ValueError:
-        return titre, description, None, "La récompense doit être un nombre entier."
-    if recompense < 0:
-        return titre, description, None, "La récompense ne peut pas être négative."
+        recompense = None
+    else:
+        try:
+            recompense = int(valeur_recompense)
+        except ValueError:
+            return titre, description, None, None, None, "La récompense doit être un nombre entier."
+        if recompense < 0:
+            return titre, description, None, None, None, "La récompense ne peut pas être négative."
 
-    return titre, description, recompense, None
+    valeur_estimation = estimation_gain.strip()
+    if not valeur_estimation:
+        estimation = None
+    else:
+        try:
+            estimation = int(valeur_estimation)
+        except ValueError:
+            return titre, description, recompense, None, None, "L’estimation du gain doit être un nombre entier."
+
+    valeur_gains = gains.strip()
+    if not valeur_gains:
+        gain = None
+    else:
+        try:
+            gain = int(valeur_gains)
+        except ValueError:
+            return titre, description, recompense, estimation, None, "Le gain doit être un nombre entier."
+
+    return titre, description, recompense, estimation, gain, None
 
 
 def _charger_liste_missions(db: Session) -> list[Mission]:
@@ -307,6 +333,7 @@ def liste_missions(
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
+    missions = _charger_liste_missions(db)
     return templates.TemplateResponse(
         request=request,
         name="admin_missions.html",
@@ -314,7 +341,11 @@ def liste_missions(
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "missions": _charger_liste_missions(db),
+            "missions": missions,
+            "total_estimations": sum(
+                mission.estimation_gain or 0 for mission in missions
+            ),
+            "total_gains": sum(mission.gains or 0 for mission in missions),
             "types_missions": db.scalars(
                 select(TypeMission).order_by(TypeMission.nom)
             ).all(),
@@ -352,6 +383,8 @@ def creer_mission(
     depart_y: str | None = Form(None),
     arrivee_x: str | None = Form(None),
     arrivee_y: str | None = Form(None),
+    estimation_gain: str = Form(""),
+    gains: str = Form(""),
     recompense_po: str = Form(""),
     grade_ids: list[int] = Form([]),
     client_lookup: str = Form(""),
@@ -362,8 +395,8 @@ def creer_mission(
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
-    titre, description, recompense, erreur = _valider_champs(
-        titre, description, recompense_po, statut
+    titre, description, recompense, estimation, gain, erreur = _valider_champs(
+        titre, description, estimation_gain, gains, recompense_po, statut
     )
     type_mission, secteur, grades, erreur_refs = _charger_references(
         db, type_mission_id, secteur_id, grade_ids
@@ -413,6 +446,8 @@ def creer_mission(
             depart_y=depart_y,
             arrivee_x=arrivee_x,
             arrivee_y=arrivee_y,
+            estimation_gain=estimation_gain,
+            gains=gains,
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
@@ -437,6 +472,8 @@ def creer_mission(
         depart_y=coordonnees[1],
         arrivee_x=coordonnees[2],
         arrivee_y=coordonnees[3],
+        estimation_gain=estimation,
+        gains=gain,
         recompense_po=recompense,
         statut=statut,
         client=client,
@@ -464,6 +501,8 @@ def creer_mission(
             depart_y=depart_y,
             arrivee_x=arrivee_x,
             arrivee_y=arrivee_y,
+            estimation_gain=estimation_gain,
+            gains=gains,
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
@@ -553,6 +592,16 @@ def formulaire_modifier_mission(
         depart_y=mission.depart_y,
         arrivee_x=mission.arrivee_x,
         arrivee_y=mission.arrivee_y,
+        estimation_gain=(
+            str(mission.estimation_gain)
+            if mission.estimation_gain is not None
+            else ""
+        ),
+        gains=(
+            str(mission.gains)
+            if mission.gains is not None
+            else ""
+        ),
         client_lookup=(
             mission.client.personnage.matricule
             if mission.client is not None
@@ -585,6 +634,8 @@ def modifier_mission(
     depart_y: str | None = Form(None),
     arrivee_x: str | None = Form(None),
     arrivee_y: str | None = Form(None),
+    estimation_gain: str = Form(""),
+    gains: str = Form(""),
     recompense_po: str = Form(""),
     grade_ids: list[int] = Form([]),
     client_lookup: str = Form(""),
@@ -596,8 +647,8 @@ def modifier_mission(
     db: Session = Depends(get_db)
 ):
     mission = _obtenir_mission(db, mission_id)
-    titre, description, recompense, erreur = _valider_champs(
-        titre, description, recompense_po, statut
+    titre, description, recompense, estimation, gain, erreur = _valider_champs(
+        titre, description, estimation_gain, gains, recompense_po, statut
     )
     type_mission, secteur, grades, erreur_refs = _charger_references(
         db, type_mission_id, secteur_id, grade_ids
@@ -653,6 +704,8 @@ def modifier_mission(
             depart_y=depart_y,
             arrivee_x=arrivee_x,
             arrivee_y=arrivee_y,
+            estimation_gain=estimation_gain,
+            gains=gains,
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,
@@ -678,6 +731,8 @@ def modifier_mission(
     mission.depart_y = coordonnees[1]
     mission.arrivee_x = coordonnees[2]
     mission.arrivee_y = coordonnees[3]
+    mission.estimation_gain = estimation
+    mission.gains = gain
     mission.recompense_po = recompense
     mission.statut = statut
     mission.client = client
@@ -702,6 +757,8 @@ def modifier_mission(
             depart_y=depart_y,
             arrivee_x=arrivee_x,
             arrivee_y=arrivee_y,
+            estimation_gain=estimation_gain,
+            gains=gains,
             recompense_po=recompense_po,
             statut=statut,
             grade_ids=grade_ids,

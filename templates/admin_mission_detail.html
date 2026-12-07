@@ -65,6 +65,14 @@
         </div>
         {% endif %}
         <div class="mission-detail">
+            <dt>Estimation Gain (PO)</dt>
+            <dd>{{ mission.estimation_gain if mission.estimation_gain is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Gain (PO)</dt>
+            <dd>{{ mission.gains if mission.gains is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
             <dt>Récompense (PO)</dt>
             <dd>{{ mission.recompense_po if mission.recompense_po is not none else "—" }}</dd>
         </div>
@@ -73,10 +81,10 @@
             <dd>{{ mission.created_at.strftime("%d/%m/%Y %H:%M") }}</dd>
         </div>
         <div class="mission-detail">
-            <dt>Créée par (ID)</dt>
+            <dt>Créée par</dt>
             <dd>
-                {% if mission.cree_par_utilisateur_id is not none %}
-                {{ mission.cree_par_utilisateur_id }}
+                {% if mission.createur %}
+                {{ mission.createur.username }}
                 {% else %}
                 Compte supprimé
                 {% endif %}

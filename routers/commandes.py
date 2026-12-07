@@ -39,6 +39,7 @@ SERVICES_COMMANDE = {
 }
 STATUTS_COMMANDE = {
     "en_attente": "En attente",
+    "devis_envoye": "Devis envoyé",
     "confiee": "Confié",
     "refusee": "Refusée",
     "terminee": "Terminée",
@@ -57,6 +58,8 @@ class DonneesCommande:
     mission: Mission | None
     nom_article: str | None
     montant_article: int | None
+    frais_course_base: int | None
+    frais_distance: int | None
     frais_livraison: int | None
     carte: Carte | None
     coord_x: int | None
@@ -137,6 +140,8 @@ def _rendre_formulaire_commande(
     mission_id: str = "",
     nom_article: str = "",
     montant_article: str = "",
+    frais_course_base: str = "",
+    frais_distance: str = "",
     frais_livraison: str = "",
     carte_id: str = "",
     coord_x: str = "",
@@ -172,6 +177,8 @@ def _rendre_formulaire_commande(
             "mission_id": mission_id,
             "nom_article": nom_article,
             "montant_article": montant_article,
+            "frais_course_base": frais_course_base,
+            "frais_distance": frais_distance,
             "frais_livraison": frais_livraison,
             "carte_id": carte_id,
             "coord_x": coord_x,
@@ -260,6 +267,8 @@ def _valider_formulaire_commande(
     mission_id: str,
     nom_article: str,
     montant_article: str,
+    frais_course_base: str,
+    frais_distance: str,
     frais_livraison: str,
     carte_id: str,
     coord_x: str,
@@ -345,6 +354,26 @@ def _valider_formulaire_commande(
             if montant < 0:
                 erreurs.append("Le montant de l’article ne peut pas être négatif.")
 
+    frais_course_base_value = None
+    if frais_course_base.strip():
+        try:
+            frais_course_base_value = int(frais_course_base.strip())
+        except ValueError:
+            erreurs.append("Les frais de course de base doivent être un nombre entier.")
+        else:
+            if frais_course_base_value < 0:
+                erreurs.append("Les frais de course de base ne peuvent pas être négatifs.")
+
+    frais_distance_value = None
+    if frais_distance.strip():
+        try:
+            frais_distance_value = int(frais_distance.strip())
+        except ValueError:
+            erreurs.append("Les frais de distance doivent être un nombre entier.")
+        else:
+            if frais_distance_value < 0:
+                erreurs.append("Les frais de distance ne peuvent pas être négatifs.")
+
     frais = None
     if frais_livraison.strip():
         try:
@@ -416,6 +445,8 @@ def _valider_formulaire_commande(
         mission=mission,
         nom_article=nom_article,
         montant_article=montant,
+        frais_course_base=frais_course_base_value,
+        frais_distance=frais_distance_value,
         frais_livraison=frais,
         carte=carte,
         coord_x=x,
@@ -447,6 +478,8 @@ def _formulaire_apres_erreur(
     mission_id: str,
     nom_article: str,
     montant_article: str,
+    frais_course_base: str,
+    frais_distance: str,
     frais_livraison: str,
     carte_id: str,
     coord_x: str,
@@ -476,6 +509,8 @@ def _formulaire_apres_erreur(
         mission_id=mission_id,
         nom_article=nom_article,
         montant_article=montant_article,
+        frais_course_base=frais_course_base,
+        frais_distance=frais_distance,
         frais_livraison=frais_livraison,
         carte_id=carte_id,
         coord_x=coord_x,
@@ -605,6 +640,8 @@ def creer_commande(
     mission_id: str = Form(""),
     nom_article: str = Form(""),
     montant_article: str = Form(""),
+    frais_course_base: str = Form(""),
+    frais_distance: str = Form(""),
     frais_livraison: str = Form(""),
     carte_id: str = Form(""),
     coord_x: str = Form(""),
@@ -632,6 +669,8 @@ def creer_commande(
         mission_id,
         nom_article,
         montant_article,
+        frais_course_base,
+        frais_distance,
         frais_livraison,
         carte_id,
         coord_x,
@@ -647,7 +686,8 @@ def creer_commande(
             numero_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
-            date_demande, mission_id, nom_article, montant_article, frais_livraison, carte_id,
+            date_demande, mission_id, nom_article, montant_article, frais_course_base,
+            frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture, donnees.erreur, 400
         )
@@ -662,6 +702,8 @@ def creer_commande(
         mission=donnees.mission,
         nom_article=donnees.nom_article,
         montant_article=donnees.montant_article,
+        frais_course_base=donnees.frais_course_base,
+        frais_distance=donnees.frais_distance,
         frais_livraison=donnees.frais_livraison,
         carte=donnees.carte,
         coord_x=donnees.coord_x,
@@ -681,7 +723,8 @@ def creer_commande(
             numero_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
-            date_demande, mission_id, nom_article, montant_article, frais_livraison, carte_id,
+            date_demande, mission_id, nom_article, montant_article, frais_course_base,
+            frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture,
             "Le numéro de commande existe déjà ou une référence n’est plus valide.",
@@ -715,6 +758,16 @@ def formulaire_modifier_commande(
         montant_article=(
             str(commande.montant_article)
             if commande.montant_article is not None
+            else ""
+        ),
+        frais_course_base=(
+            str(commande.frais_course_base)
+            if commande.frais_course_base is not None
+            else ""
+        ),
+        frais_distance=(
+            str(commande.frais_distance)
+            if commande.frais_distance is not None
             else ""
         ),
         frais_livraison=(
@@ -762,6 +815,8 @@ def modifier_commande(
     mission_id: str = Form(""),
     nom_article: str = Form(""),
     montant_article: str = Form(""),
+    frais_course_base: str = Form(""),
+    frais_distance: str = Form(""),
     frais_livraison: str = Form(""),
     carte_id: str = Form(""),
     coord_x: str = Form(""),
@@ -790,6 +845,8 @@ def modifier_commande(
         mission_id,
         nom_article,
         montant_article,
+        frais_course_base,
+        frais_distance,
         frais_livraison,
         carte_id,
         coord_x,
@@ -805,7 +862,8 @@ def modifier_commande(
             numero_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
-            date_demande, mission_id, nom_article, montant_article, frais_livraison, carte_id,
+            date_demande, mission_id, nom_article, montant_article, frais_course_base,
+            frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture, donnees.erreur, 400
         )
@@ -819,6 +877,8 @@ def modifier_commande(
     commande.mission = donnees.mission
     commande.nom_article = donnees.nom_article
     commande.montant_article = donnees.montant_article
+    commande.frais_course_base = donnees.frais_course_base
+    commande.frais_distance = donnees.frais_distance
     commande.frais_livraison = donnees.frais_livraison
     commande.carte = donnees.carte
     commande.coord_x = donnees.coord_x
@@ -836,7 +896,8 @@ def modifier_commande(
             numero_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
-            date_demande, mission_id, nom_article, montant_article, frais_livraison, carte_id,
+            date_demande, mission_id, nom_article, montant_article, frais_course_base,
+            frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture,
             "Le numéro de commande existe déjà ou une référence n’est plus valide.",

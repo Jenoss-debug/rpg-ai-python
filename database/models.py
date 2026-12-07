@@ -385,7 +385,9 @@ class Mission(Base):
     depart_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
     arrivee_x: Mapped[int | None] = mapped_column(Integer, nullable=True)
     arrivee_y: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    estimation_gain: Mapped[int | None] = mapped_column(Integer, nullable=True)
     recompense_po: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gains: Mapped[int | None] = mapped_column(Integer, nullable=True)
     statut: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
@@ -395,6 +397,9 @@ class Mission(Base):
     cree_par_utilisateur_id: Mapped[int | None] = mapped_column(
         ForeignKey("utilisateurs.id", ondelete="RESTRICT"),
         nullable=True
+    )
+    createur: Mapped[Utilisateur | None] = relationship(
+        foreign_keys=[cree_par_utilisateur_id]
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -535,7 +540,7 @@ class Commande(Base):
             name="ck_commandes_service"
         ),
         CheckConstraint(
-            "statut IN ('en_attente', 'confiee', 'refusee', 'terminee', 'perdue')",
+            "statut IN ('en_attente', 'devis_envoye', 'confiee', 'refusee', 'terminee', 'perdue')",
             name="ck_commandes_statut"
         ),
         CheckConstraint(
@@ -545,6 +550,14 @@ class Commande(Base):
         CheckConstraint(
             "frais_livraison IS NULL OR frais_livraison >= 0",
             name="ck_commandes_frais_livraison"
+        ),
+        CheckConstraint(
+            "frais_course_base IS NULL OR frais_course_base >= 0",
+            name="ck_commandes_frais_course_base"
+        ),
+        CheckConstraint(
+            "frais_distance IS NULL OR frais_distance >= 0",
+            name="ck_commandes_frais_distance"
         ),
         CheckConstraint(
             "(coord_x IS NULL AND coord_y IS NULL AND carte_id IS NULL) OR "
@@ -592,6 +605,8 @@ class Commande(Base):
     )
     nom_article: Mapped[str | None] = mapped_column(String(200), nullable=True)
     montant_article: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    frais_course_base: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    frais_distance: Mapped[int | None] = mapped_column(Integer, nullable=True)
     frais_livraison: Mapped[int | None] = mapped_column(Integer, nullable=True)
     carte_id: Mapped[int | None] = mapped_column(
         ForeignKey("cartes.id", ondelete="RESTRICT"),

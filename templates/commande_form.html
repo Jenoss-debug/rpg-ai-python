@@ -94,6 +94,16 @@
             <label for="montant_article">Montant de l’article</label>
             <input id="montant_article" name="montant_article" type="number" min="0" step="1"
                 value="{{ montant_article }}">
+        </fieldset>
+
+        <fieldset class="order-fieldset">
+            <legend>Frais (facultatif)</legend>
+            <label for="frais_course_base">Frais course de base</label>
+            <input id="frais_course_base" name="frais_course_base" type="number" min="0" step="1"
+                value="{{ frais_course_base }}">
+            <label for="frais_distance">Frais distance</label>
+            <input id="frais_distance" name="frais_distance" type="number" min="0" step="1"
+                value="{{ frais_distance }}">
             <label for="frais_livraison">Frais de livraison</label>
             <input id="frais_livraison" name="frais_livraison" type="number" min="0" step="1"
                 value="{{ frais_livraison }}">

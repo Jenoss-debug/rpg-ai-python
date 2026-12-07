@@ -88,6 +88,14 @@
             <dd>{{ commande.montant_article if commande.montant_article is not none else "—" }}</dd>
         </div>
         <div class="mission-detail">
+            <dt>Frais course de base</dt>
+            <dd>{{ commande.frais_course_base if commande.frais_course_base is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Frais distance</dt>
+            <dd>{{ commande.frais_distance if commande.frais_distance is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
             <dt>Frais de livraison</dt>
             <dd>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</dd>
         </div>
