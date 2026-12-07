@@ -2609,6 +2609,13 @@ body.map-canvas-page .route-grid-frame {
     margin-bottom: 1.25rem;
 }
 
+.order-tracking-header-logo {
+    width: 4.5rem;
+    height: auto;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
 .order-tracking-header h1,
 .order-tracking-card h2,
 .order-tracking-payment h2 {
@@ -2702,6 +2709,35 @@ body.map-canvas-page .route-grid-frame {
     color: var(--color-paper);
 }
 
+.order-tracking-payment-heading,
+.order-tracking-section-heading {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.order-tracking-payment-heading img {
+    width: 4.5rem;
+    height: auto;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
+.order-tracking-section-heading {
+    margin-bottom: 0.9rem;
+}
+
+.order-tracking-section-heading img {
+    width: 4rem;
+    height: auto;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
+.order-tracking-section-heading h2 {
+    margin-bottom: 0;
+}
+
 .order-tracking-payment .eyebrow {
     margin: 0 0 0.4rem;
     color: #e7c98f;
@@ -2745,6 +2781,18 @@ body.map-canvas-page .route-grid-frame {
     margin-top: 1.25rem;
 }
 
+.order-tracking-sign-form {
+    display: flex;
+    justify-content: center;
+}
+
+.order-tracking-sign-button {
+    width: min(100%, 28rem);
+    min-height: 3.5rem;
+    padding-inline: 1.5rem;
+    font-size: 1.05rem;
+}
+
 .order-tracking-notice,
 .order-tracking-error {
     margin: 0 0 1rem;
@@ -2768,13 +2816,26 @@ body.map-canvas-page .route-grid-frame {
     margin-top: 0.5rem;
 }
 
+.button-link.order-tracking-back-link {
+    border-color: var(--color-border);
+    background: var(--color-paper);
+    box-shadow: none;
+    color: var(--color-wood);
+}
+
+.button-link.order-tracking-back-link:hover {
+    border-color: var(--color-leather);
+    background: var(--color-parchment);
+    color: var(--color-wood-deep);
+}
+
 .order-tracking-muted {
     color: var(--color-muted);
 }
 
 .order-tracking-footer {
     margin-top: 1rem;
-    text-align: center;
+    text-align: left;
 }
 
 @media (max-width: 767px) {
@@ -2803,5 +2864,19 @@ body.map-canvas-page .route-grid-frame {
     .order-tracking-details {
         grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
         gap: 0.5rem 0.65rem;
+    }
+
+    .order-tracking-header-logo {
+        width: 3.75rem;
+    }
+
+    .order-tracking-payment-heading,
+    .order-tracking-section-heading {
+        gap: 0.7rem;
+    }
+
+    .order-tracking-payment-heading img,
+    .order-tracking-section-heading img {
+        width: 3.25rem;
     }
 }

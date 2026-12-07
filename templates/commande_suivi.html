@@ -12,7 +12,8 @@
 {% block content %}
 <div class="order-tracking-page">
     <header class="order-tracking-header">
-        <span class="board-seal" aria-hidden="true">MR</span>
+        <img class="order-tracking-header-logo" src="/static/images/LogoMR01.png" alt="" aria-hidden="true"
+            width="72" height="72">
         <div>
             <p class="eyebrow">Médiéval Relais</p>
             <h1>Suivi de commande</h1>
@@ -23,7 +24,7 @@
     <section class="order-tracking-card order-tracking-not-found" role="status">
         <h2>Commande introuvable</h2>
         <p>Cette référence ne correspond à aucune commande. Vérifiez-la et réessayez.</p>
-        <a class="button-link" href="/">Retour devant la guilde Médiéval Relais</a>
+        <a class="button-link order-tracking-back-link" href="/">Retour devant la guilde Médiéval Relais</a>
     </section>
     {% else %}
     {% if confirmation %}
@@ -104,14 +105,20 @@
         </section>
 
         <section class="order-tracking-payment" aria-labelledby="tracking-payment-title">
-            <p class="eyebrow">Règlement à la livraison</p>
-            <h2 id="tracking-payment-title">À RÉGLER DIRECTEMENT AU COURSIER À LA LIVRAISON</h2>
+            <div class="order-tracking-payment-heading">
+                <img src="/static/images/LogoMR03.png" alt="" aria-hidden="true" width="72" height="72">
+                <div>
+                    <p class="eyebrow">Règlement à la livraison</p>
+                    <h2 id="tracking-payment-title">À RÉGLER DIRECTEMENT AU COURSIER À LA LIVRAISON</h2>
+                </div>
+            </div>
             <p>Montant de l’article + total des frais de livraison</p>
             <strong class="order-tracking-payment-total">
                 {{ total_a_regler ~ " PO" if total_a_regler is not none else "Montant à confirmer" }}
             </strong>
             <p class="order-tracking-payment-note">
-                Le règlement se fait directement auprès du coursier. Il est distinct des opérations internes de la guilde.
+                Le règlement se fait directement auprès du coursier. Il est distinct des opérations internes de la
+                guilde.
             </p>
         </section>
 
@@ -153,21 +160,30 @@
 
     {% if commande.statut == "devis_envoye" %}
     <section class="order-tracking-card order-tracking-terms" aria-labelledby="tracking-terms-title">
-        <h2 id="tracking-terms-title">Conditions de livraison à accepter</h2>
+        <div class="order-tracking-section-heading">
+            <img src="/static/images/LogoMR02.png" alt="" aria-hidden="true" width="64" height="64">
+            <h2 id="tracking-terms-title">Conditions de livraison à accepter</h2>
+        </div>
         <h3>Remise de la commande</h3>
         <ol>
-            <li>Le coursier peut remettre la commande directement au personnage client qui l’a commandée. Il ne peut pas remettre le colis à un autre personnage.</li>
-            <li>Le coursier peut déposer la commande en sécurité sur la case exacte indiquée au rendez-vous. Seul le personnage client ayant passé la commande pourra ensuite la récupérer.</li>
+            <li>Le coursier peut remettre le colis directement au personnage client qui l’a commandée. Il ne peut pas
+                remettre le colis à un autre personnage.</li>
+            <li>Le coursier peut déposer le colis sur la case exacte indiquée au rendez-vous. Le colis est alors
+                sécurisé et seul le personnage client ayant passé la commande pourra ensuite la récupérer.</li>
         </ol>
         <h3>Présence à proximité</h3>
-        <p>Dans les deux cas, le client ou l’une de ses connaissances devra être présent à proximité de la zone de livraison.</p>
+        <p>Dans les deux cas, le client ou l’une de ses connaissances devra être présent à proximité de la zone de
+            livraison pour effectuer le paiement.</p>
         <h3>Paiement</h3>
-        <p>Le client règle directement au coursier le montant de l’article et les frais de livraison. Le paiement peut être organisé avec le coursier; aucun paiement automatisé n’est effectué par la guilde.</p>
+        <p>Le client règle directement au coursier le montant de l’article + les frais de livraison.</p>
+        <p>Le paiement doit être effectué avant la remise du colis.</p>
         <p>La récupération d’un objet coûte 0 PA selon les règles du jeu.</p>
-        <form action="/suivi-commande/signature" method="post">
+        <form class="order-tracking-sign-form" action="/suivi-commande/signature" method="post">
             <input type="hidden" name="reference_commande" value="{{ commande.reference_commande }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <button class="button-link" type="submit">Accepter et Signer ce devis</button>
+            <button class="button-link order-tracking-sign-button" type="submit">
+                Accepter et Signer ce devis
+            </button>
         </form>
     </section>
     {% endif %}
@@ -180,7 +196,7 @@
     {% endif %}
 
     <div class="order-tracking-footer">
-        <a class="button-link" href="/">Retour devant la guilde Médiéval Relais</a>
+        <a class="button-link order-tracking-back-link" href="/">Retour devant la guilde Médiéval Relais</a>
     </div>
 </div>
 {% endblock %}
