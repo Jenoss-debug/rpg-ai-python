@@ -439,15 +439,15 @@ button:active {
 }
 
 .mission-totals__estimated-value {
-    color: var(--color-wood-deep);
+    color: #8a7f7a;
 }
 
 .mission-totals__collected-value--positive {
-    color: var(--color-green);
+    color: #67af45;
 }
 
 .mission-totals__collected-value--negative {
-    color: var(--color-danger);
+    color: #da4034;
 }
 
 .mission-list-toolbar {
