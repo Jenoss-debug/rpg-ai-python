@@ -158,11 +158,16 @@
         </section>
     </div>
 
-    {% if commande.statut == "devis_envoye" %}
     <section class="order-tracking-card order-tracking-terms" aria-labelledby="tracking-terms-title">
         <div class="order-tracking-section-heading">
             <img src="/static/images/LogoMR02.png" alt="" aria-hidden="true" width="64" height="64">
-            <h2 id="tracking-terms-title">Conditions de livraison à accepter</h2>
+            <h2 id="tracking-terms-title">
+                {% if commande.statut == "devis_envoye" %}
+                Conditions de livraison à accepter
+                {% else %}
+                Conditions de livraison
+                {% endif %}
+            </h2>
         </div>
         <h3>Remise de la commande</h3>
         <ol>
@@ -178,6 +183,7 @@
         <p>Le client règle directement au coursier le montant de l’article + les frais de livraison.</p>
         <p>Le paiement doit être effectué avant la remise du colis.</p>
         <p>La récupération d’un objet coûte 0 PA selon les règles du jeu.</p>
+        {% if commande.statut == "devis_envoye" %}
         <form class="order-tracking-sign-form" action="/suivi-commande/signature" method="post">
             <input type="hidden" name="reference_commande" value="{{ commande.reference_commande }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -185,8 +191,8 @@
                 Accepter et Signer ce devis
             </button>
         </form>
+        {% endif %}
     </section>
-    {% endif %}
 
     {% if commande.statut == "devis_signe" and commande.date_signature_devis %}
     <p class="order-tracking-notice" role="status">
