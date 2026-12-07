@@ -14,6 +14,12 @@
             <p class="eyebrow">Médiéval Relais</p>
             <h1>Les routes sont longues, mais nos coursiers sont déjà en selle.</h1>
             <p>La faction veille sur les plis, les colis et les missions qui font vivre le royaume.</p>
+            <form class="public-tracking-lookup" action="/suivi-commande" method="get">
+                <label for="public-order-reference">Suivez votre livraison</label>
+                <input id="public-order-reference" name="ref" type="text" maxlength="11"
+                    placeholder="MR-A7K9P2QX" autocomplete="off" autocapitalize="characters" required>
+                <button class="button-link" type="submit">Suivre la commande</button>
+            </form>
         </div>
 
         <section class="public-mission-board" aria-labelledby="public-board-title">

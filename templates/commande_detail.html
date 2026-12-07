@@ -12,6 +12,10 @@
             <dd>{{ commande.numero_commande }}</dd>
         </div>
         <div class="mission-detail">
+            <dt>Référence Commande</dt>
+            <dd>{{ commande.reference_commande }}</dd>
+        </div>
+        <div class="mission-detail">
             <dt>Service</dt>
             <dd>{{ services_commande.get(commande.service, commande.service) }}</dd>
         </div>
@@ -80,6 +84,13 @@
             </dd>
         </div>
         <div class="mission-detail">
+            <dt>Date de signature du devis</dt>
+            <dd>
+                {{ commande.date_signature_devis.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_signature_devis else "—" }}
+            </dd>
+        </div>
+        <div class="mission-detail">
             <dt>Nom de l’article</dt>
             <dd>{{ commande.nom_article or "—" }}</dd>
         </div>
@@ -100,6 +111,14 @@
             <dd>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</dd>
         </div>
         <div class="mission-detail">
+            <dt>Nombre de cases à parcourir</dt>
+            <dd>{{ commande.nombre_cases if commande.nombre_cases is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
+            <dt>Nombre de PM estimés</dt>
+            <dd>{{ commande.pm_estimes if commande.pm_estimes is not none else "—" }}</dd>
+        </div>
+        <div class="mission-detail">
             <dt>Point de rendez-vous</dt>
             <dd>
                 {% if commande.carte %}
@@ -117,6 +136,7 @@
 
     <div class="admin-actions">
         {% if peut_gerer_commandes %}
+        <a class="button-link" href="/suivi-commande?ref={{ commande.reference_commande }}">Voir le suivi client</a>
         <a class="button-link" href="/commandes/{{ commande.id }}/modifier">Modifier</a>
         <button class="button-danger" type="button" data-delete-command
             data-action="/commandes/{{ commande.id }}/supprimer"

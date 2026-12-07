@@ -59,6 +59,7 @@
             <thead>
                 <tr>
                     <th scope="col">Intitulé</th>
+                    <th scope="col">Référence</th>
                     <th scope="col">Statut</th>
                     <th scope="col">Client</th>
                     <th scope="col">Coût article</th>
@@ -79,6 +80,7 @@
                         <a class="order-table-truncate" href="/commandes/{{ commande.id }}"
                             title="{{ commande.intitule }}">{{ commande.intitule }}</a>
                     </td>
+                    <td>{{ commande.reference_commande }}</td>
                     <td>{{ statuts_commande.get(commande.statut, commande.statut) }}</td>
                     <td>
                         {% if peut_gerer_clients %}
@@ -122,7 +124,7 @@
                 </tr>
                 {% endfor %}
                 <tr id="order-filter-empty" hidden>
-                    <td colspan="8">Aucune commande ne correspond à ces filtres.</td>
+                    <td colspan="9">Aucune commande ne correspond à ces filtres.</td>
                 </tr>
             </tbody>
         </table>

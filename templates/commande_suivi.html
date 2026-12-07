@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% if commande %}
+{% set titre_page = "Suivi de " ~ commande.intitule %}
+{% else %}
+{% set titre_page = "Suivi de commande" %}
+{% endif %}
+
+{% block title %}{{ titre_page }} - Médiéval Relais{% endblock %}
+{% block body_class %}public-listing-page{% endblock %}
+
+{% block content %}
+<div class="order-tracking-page">
+    <header class="order-tracking-header">
+        <span class="board-seal" aria-hidden="true">MR</span>
+        <div>
+            <p class="eyebrow">Médiéval Relais</p>
+            <h1>Suivi de commande</h1>
+        </div>
+    </header>
+
+    {% if not commande %}
+    <section class="order-tracking-card order-tracking-not-found" role="status">
+        <h2>Commande introuvable</h2>
+        <p>Cette référence ne correspond à aucune commande. Vérifiez-la et réessayez.</p>
+        <a class="button-link" href="/">Retour devant la guilde Médiéval Relais</a>
+    </section>
+    {% else %}
+    {% if confirmation %}
+    <p class="order-tracking-notice" role="status">{{ confirmation }}</p>
+    {% endif %}
+    {% if message_erreur %}
+    <p class="order-tracking-error" role="alert">{{ message_erreur }}</p>
+    {% endif %}
+
+    <section class="order-tracking-card" aria-labelledby="tracking-order-title">
+        <div class="order-tracking-card-heading">
+            <div>
+                <p class="eyebrow">Votre commande</p>
+                <h2 id="tracking-order-title">{{ commande.intitule }}</h2>
+            </div>
+            <span class="order-tracking-status">
+                {{ statuts_commande.get(commande.statut, commande.statut) }}
+            </span>
+        </div>
+        <dl class="order-tracking-details">
+            <dt>Référence Commande</dt>
+            <dd>{{ commande.reference_commande }}</dd>
+            <dt>Client</dt>
+            <dd>{{ commande.client.personnage.nom }}</dd>
+            <dt>Date de commande</dt>
+            <dd>{{ commande.date_demande.astimezone().strftime("%d/%m/%Y %H:%M") }}</dd>
+            <dt>Date de signature du devis</dt>
+            <dd>
+                {{ commande.date_signature_devis.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_signature_devis else "—" }}
+            </dd>
+            <dt>Date de prise en charge</dt>
+            <dd>
+                {{ commande.date_prise_en_charge.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_prise_en_charge else "—" }}
+            </dd>
+            <dt>Date de clôture</dt>
+            <dd>
+                {{ commande.date_cloture.astimezone().strftime("%d/%m/%Y %H:%M")
+                if commande.date_cloture else "—" }}
+            </dd>
+        </dl>
+    </section>
+
+    <div class="order-tracking-grid">
+        <section class="order-tracking-card" aria-labelledby="tracking-item-title">
+            <h2 id="tracking-item-title">Détail de la commande</h2>
+            <dl class="order-tracking-details">
+                <dt>Article</dt>
+                <dd>{{ commande.nom_article or "—" }}</dd>
+                <dt>Montant de l’article</dt>
+                <dd>
+                    {{ commande.montant_article ~ " PO"
+                    if commande.montant_article is not none else "À confirmer" }}
+                </dd>
+            </dl>
+        </section>
+
+        <section class="order-tracking-card" aria-labelledby="tracking-fees-title">
+            <h2 id="tracking-fees-title">Frais de livraison</h2>
+            <dl class="order-tracking-details">
+                <dt>Course de base</dt>
+                <dd>
+                    {{ commande.frais_course_base ~ " PO"
+                    if commande.frais_course_base is not none else "À confirmer" }}
+                </dd>
+                <dt>Frais liés à la distance</dt>
+                <dd>
+                    {{ commande.frais_distance ~ " PO"
+                    if commande.frais_distance is not none else "À confirmer" }}
+                </dd>
+                <dt>Total des frais de livraison</dt>
+                <dd>
+                    {{ commande.frais_livraison ~ " PO"
+                    if commande.frais_livraison is not none else "À confirmer" }}
+                </dd>
+            </dl>
+        </section>
+
+        <section class="order-tracking-payment" aria-labelledby="tracking-payment-title">
+            <p class="eyebrow">Règlement à la livraison</p>
+            <h2 id="tracking-payment-title">À RÉGLER DIRECTEMENT AU COURSIER À LA LIVRAISON</h2>
+            <p>Montant de l’article + total des frais de livraison</p>
+            <strong class="order-tracking-payment-total">
+                {{ total_a_regler ~ " PO" if total_a_regler is not none else "Montant à confirmer" }}
+            </strong>
+            <p class="order-tracking-payment-note">
+                Le règlement se fait directement auprès du coursier. Il est distinct des opérations internes de la guilde.
+            </p>
+        </section>
+
+        <section class="order-tracking-card" aria-labelledby="tracking-meeting-title">
+            <h2 id="tracking-meeting-title">Rendez-vous de livraison</h2>
+            {% if commande.carte and commande.coord_x is not none and commande.coord_y is not none %}
+            <p><strong>Carte :</strong> {{ commande.carte.nom }}</p>
+            <p><strong>Case :</strong> X : {{ commande.coord_x }}, Y : {{ commande.coord_y }}</p>
+            {% else %}
+            <p class="order-tracking-muted">Aucun point de rendez-vous n’est renseigné.</p>
+            {% endif %}
+            <h3>Message ou instructions</h3>
+            <p>{{ commande.mot_client or "Aucune instruction communiquée." }}</p>
+        </section>
+
+        <section class="order-tracking-card" aria-labelledby="tracking-courier-title">
+            <h2 id="tracking-courier-title">Votre coursier</h2>
+            {% if commande.coursier %}
+            <p>{{ commande.coursier.personnage.nom }}</p>
+            <p>Matricule Angémoniaque : {{ commande.coursier.personnage.matricule }}</p>
+            <a href="{{ lien_coursier }}" target="_blank" rel="noopener noreferrer">
+                Voir la fiche du coursier sur Angémoniaque
+            </a>
+            {% else %}
+            <p class="order-tracking-muted">Aucun coursier n’est encore associé à cette commande.</p>
+            {% endif %}
+        </section>
+
+        <section class="order-tracking-card" aria-labelledby="tracking-distance-title">
+            <h2 id="tracking-distance-title">Informations de trajet</h2>
+            <dl class="order-tracking-details">
+                <dt>Nombre de cases à parcourir</dt>
+                <dd>{{ commande.nombre_cases if commande.nombre_cases is not none else "Non renseigné" }}</dd>
+                <dt>Nombre de PM estimés</dt>
+                <dd>{{ commande.pm_estimes if commande.pm_estimes is not none else "Non renseigné" }}</dd>
+            </dl>
+        </section>
+    </div>
+
+    {% if commande.statut == "devis_envoye" %}
+    <section class="order-tracking-card order-tracking-terms" aria-labelledby="tracking-terms-title">
+        <h2 id="tracking-terms-title">Conditions de livraison à accepter</h2>
+        <h3>Remise de la commande</h3>
+        <ol>
+            <li>Le coursier peut remettre la commande directement au personnage client qui l’a commandée. Il ne peut pas remettre le colis à un autre personnage.</li>
+            <li>Le coursier peut déposer la commande en sécurité sur la case exacte indiquée au rendez-vous. Seul le personnage client ayant passé la commande pourra ensuite la récupérer.</li>
+        </ol>
+        <h3>Présence à proximité</h3>
+        <p>Dans les deux cas, le client ou l’une de ses connaissances devra être présent à proximité de la zone de livraison.</p>
+        <h3>Paiement</h3>
+        <p>Le client règle directement au coursier le montant de l’article et les frais de livraison. Le paiement peut être organisé avec le coursier; aucun paiement automatisé n’est effectué par la guilde.</p>
+        <p>La récupération d’un objet coûte 0 PA selon les règles du jeu.</p>
+        <form action="/suivi-commande/signature" method="post">
+            <input type="hidden" name="reference_commande" value="{{ commande.reference_commande }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button class="button-link" type="submit">Accepter et Signer ce devis</button>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if commande.statut == "devis_signe" and commande.date_signature_devis %}
+    <p class="order-tracking-notice" role="status">
+        Ce devis a été accepté le {{ commande.date_signature_devis.astimezone().strftime("%d/%m/%Y %H:%M") }}.
+    </p>
+    {% endif %}
+    {% endif %}
+
+    <div class="order-tracking-footer">
+        <a class="button-link" href="/">Retour devant la guilde Médiéval Relais</a>
+    </div>
+</div>
+{% endblock %}

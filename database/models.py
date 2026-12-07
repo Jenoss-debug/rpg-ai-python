@@ -1,7 +1,10 @@
 
 from __future__ import annotations
 
+import secrets
+import string
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -13,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Table,
     Text,
@@ -22,6 +26,11 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database.base import Base
+
+
+def generer_reference_commande() -> str:
+    alphabet = string.ascii_uppercase + string.digits
+    return "MR-" + "".join(secrets.choice(alphabet) for _ in range(8))
 
 
 class Carte(Base):
@@ -540,7 +549,8 @@ class Commande(Base):
             name="ck_commandes_service"
         ),
         CheckConstraint(
-            "statut IN ('en_attente', 'devis_envoye', 'confiee', 'refusee', 'terminee', 'perdue')",
+            "statut IN ('en_attente', 'devis_envoye', 'devis_signe', "
+            "'confiee', 'refusee', 'terminee', 'perdue')",
             name="ck_commandes_statut"
         ),
         CheckConstraint(
@@ -560,6 +570,14 @@ class Commande(Base):
             name="ck_commandes_frais_distance"
         ),
         CheckConstraint(
+            "nombre_cases IS NULL OR nombre_cases >= 0",
+            name="ck_commandes_nombre_cases"
+        ),
+        CheckConstraint(
+            "pm_estimes IS NULL OR pm_estimes >= 0",
+            name="ck_commandes_pm_estimes"
+        ),
+        CheckConstraint(
             "(coord_x IS NULL AND coord_y IS NULL AND carte_id IS NULL) OR "
             "(coord_x IS NOT NULL AND coord_y IS NOT NULL "
             "AND carte_id IS NOT NULL)",
@@ -574,6 +592,10 @@ class Commande(Base):
             "numero_commande",
             name="uq_commandes_numero_commande"
         ),
+        UniqueConstraint(
+            "reference_commande",
+            name="uq_commandes_reference_commande"
+        ),
         Index("ix_commandes_client_id", "client_id"),
         Index("ix_commandes_mission_id", "mission_id"),
         Index("ix_commandes_coursier_id", "coursier_id"),
@@ -581,6 +603,11 @@ class Commande(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reference_commande: Mapped[str] = mapped_column(
+        String(11),
+        nullable=False,
+        default=generer_reference_commande
+    )
     numero_commande: Mapped[int] = mapped_column(BigInteger, nullable=False)
     intitule: Mapped[str] = mapped_column(String(150), nullable=False)
     service: Mapped[str] = mapped_column(String(30), nullable=False)
@@ -625,6 +652,15 @@ class Commande(Base):
     )
     date_cloture: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
+        nullable=True
+    )
+    date_signature_devis: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
+    nombre_cases: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pm_estimes: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
         nullable=True
     )
 

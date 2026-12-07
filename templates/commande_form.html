@@ -23,6 +23,16 @@
         <input id="numero_commande" name="numero_commande" type="number" step="1"
             value="{{ numero_commande }}" required>
 
+        <label for="reference_commande">Référence Commande</label>
+        <input id="reference_commande" name="reference_commande" type="text" maxlength="11"
+            pattern="[Mm][Rr]-[A-Za-z0-9]{8}" autocapitalize="characters"
+            value="{{ reference_commande }}" {% if mode == "modification" %}required{% endif %}>
+        {% if mode == "creation" %}
+        <p>Facultatif : laissez vide pour générer une référence automatiquement.</p>
+        {% else %}
+        <p>Format attendu : MR-XXXXXXXX (8 lettres ou chiffres, normalisés en majuscules).</p>
+        {% endif %}
+
         <label for="intitule">Intitulé</label>
         <input id="intitule" name="intitule" maxlength="150" value="{{ intitule }}" required>
 
@@ -107,6 +117,16 @@
             <label for="frais_livraison">Frais de livraison</label>
             <input id="frais_livraison" name="frais_livraison" type="number" min="0" step="1"
                 value="{{ frais_livraison }}">
+        </fieldset>
+
+        <fieldset class="order-fieldset">
+            <legend>Informations de trajet (facultatives)</legend>
+            <label for="nombre_cases">Nombre de cases à parcourir</label>
+            <input id="nombre_cases" name="nombre_cases" type="number" min="0" step="1"
+                value="{{ nombre_cases }}">
+            <label for="pm_estimes">Nombre de PM estimés</label>
+            <input id="pm_estimes" name="pm_estimes" type="number" min="0" step="0.01"
+                value="{{ pm_estimes }}">
         </fieldset>
 
         <fieldset id="point-rendezvous-fields" class="order-fieldset"

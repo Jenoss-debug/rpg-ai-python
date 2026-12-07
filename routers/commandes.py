@@ -1,9 +1,13 @@
+import re
+import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -16,7 +20,8 @@ from database.models import (
     Mission,
     Personnage,
     TypeMission,
-    Utilisateur
+    Utilisateur,
+    generer_reference_commande
 )
 from dependencies.auth import (
     exiger_acces_commandes,
@@ -40,16 +45,20 @@ SERVICES_COMMANDE = {
 STATUTS_COMMANDE = {
     "en_attente": "En attente",
     "devis_envoye": "Devis envoyé",
+    "devis_signe": "Devis Signé",
     "confiee": "Confié",
     "refusee": "Refusée",
     "terminee": "Terminée",
     "perdue": "Perdue"
 }
+REFERENCE_COMMANDE_PATTERN = re.compile(r"MR-[A-Z0-9]{8}")
+CSRF_SESSION_KEY = "commande_signature_csrf"
 
 
 @dataclass
 class DonneesCommande:
     numero_commande: int | None
+    reference_commande: str | None
     intitule: str
     service: str
     statut: str
@@ -68,7 +77,41 @@ class DonneesCommande:
     coursier: Coursier | None
     date_prise_en_charge: datetime | None
     date_cloture: datetime | None
+    nombre_cases: int | None
+    pm_estimes: Decimal | None
     erreur: str | None
+
+
+def _normaliser_reference_commande(reference: str) -> str:
+    return reference.strip().upper()
+
+
+def _reference_commande_valide(reference: str) -> bool:
+    return REFERENCE_COMMANDE_PATTERN.fullmatch(reference) is not None
+
+
+def _generer_reference_unique(db: Session) -> str:
+    for _ in range(10):
+        reference = generer_reference_commande()
+        existe = db.scalar(
+            select(Commande.id)
+            .where(Commande.reference_commande == reference)
+            .limit(1)
+        )
+        if existe is None:
+            return reference
+    raise RuntimeError("Impossible de générer une référence de commande unique.")
+
+
+def _est_collision_reference_commande(erreur: IntegrityError) -> bool:
+    original = erreur.orig
+    diagnostic = getattr(original, "diag", None)
+    if getattr(diagnostic, "constraint_name", None) == "uq_commandes_reference_commande":
+        return True
+    return (
+        "uq_commandes_reference_commande" in str(original)
+        or "commandes.reference_commande" in str(original)
+    )
 
 
 def _contexte_navigation(utilisateur: Utilisateur, db: Session) -> dict:
@@ -128,6 +171,7 @@ def _rendre_formulaire_commande(
     db: Session,
     mode: str,
     numero_commande: str = "",
+    reference_commande: str = "",
     intitule: str = "",
     service: str = "achat",
     statut: str = "en_attente",
@@ -150,6 +194,8 @@ def _rendre_formulaire_commande(
     coursier_lookup: str = "",
     date_prise_en_charge: str = "",
     date_cloture: str = "",
+    nombre_cases: str = "",
+    pm_estimes: str = "",
     commande_id: int | None = None,
     erreur: str | None = None,
     status_code: int = 200
@@ -165,6 +211,7 @@ def _rendre_formulaire_commande(
             **_contexte_navigation(utilisateur, db),
             "mode": mode,
             "numero_commande": numero_commande,
+            "reference_commande": reference_commande,
             "intitule": intitule,
             "service": service,
             "statut": statut,
@@ -187,6 +234,8 @@ def _rendre_formulaire_commande(
             "coursier_lookup": coursier_lookup,
             "date_prise_en_charge": date_prise_en_charge,
             "date_cloture": date_cloture,
+            "nombre_cases": nombre_cases,
+            "pm_estimes": pm_estimes,
             "commande_id": commande_id,
             "erreur": erreur,
             "services_commande": SERVICES_COMMANDE,
@@ -254,6 +303,8 @@ def _parser_date_heure(
 def _valider_formulaire_commande(
     db: Session,
     numero_commande: str,
+    reference_commande: str,
+    commande_id: int | None,
     intitule: str,
     service: str,
     statut: str,
@@ -276,7 +327,9 @@ def _valider_formulaire_commande(
     mot_client: str,
     coursier_lookup: str,
     date_prise_en_charge: str,
-    date_cloture: str
+    date_cloture: str,
+    nombre_cases: str,
+    pm_estimes: str
 ) -> DonneesCommande:
     erreurs: list[str] = []
 
@@ -285,6 +338,23 @@ def _valider_formulaire_commande(
     except ValueError:
         numero = None
         erreurs.append("Le numéro de commande doit être un nombre entier.")
+
+    reference = _normaliser_reference_commande(reference_commande)
+    if not reference:
+        if commande_id is not None:
+            erreurs.append("La référence de commande est obligatoire.")
+        reference = None
+    elif not _reference_commande_valide(reference):
+        erreurs.append("La référence doit respecter le format MR-XXXXXXXX.")
+        reference = None
+    else:
+        reference_query = select(Commande.id).where(
+            Commande.reference_commande == reference
+        )
+        if commande_id is not None:
+            reference_query = reference_query.where(Commande.id != commande_id)
+        if db.scalar(reference_query.limit(1)) is not None:
+            erreurs.append("Cette référence est déjà utilisée par une autre commande.")
 
     intitule = intitule.strip()
     if not intitule:
@@ -435,8 +505,42 @@ def _valider_formulaire_commande(
     if erreur_date_cloture:
         erreurs.append(erreur_date_cloture)
 
+    nombre_cases_value = None
+    if nombre_cases.strip():
+        try:
+            nombre_cases_value = int(nombre_cases.strip())
+        except ValueError:
+            erreurs.append("Le nombre de cases doit être un nombre entier.")
+        else:
+            if nombre_cases_value < 0:
+                erreurs.append("Le nombre de cases ne peut pas être négatif.")
+
+    pm_estimes_value = None
+    if pm_estimes.strip():
+        try:
+            pm_estimes_value = Decimal(pm_estimes.strip())
+        except InvalidOperation:
+            erreurs.append("Le nombre de PM estimés doit être numérique.")
+        else:
+            representation_pm = pm_estimes_value.as_tuple()
+            if not pm_estimes_value.is_finite() or pm_estimes_value < 0:
+                erreurs.append("Le nombre de PM estimés doit être positif ou nul.")
+            elif pm_estimes_value >= Decimal("100000000"):
+                erreurs.append("Le nombre de PM estimés dépasse la valeur maximale autorisée.")
+            elif (
+                representation_pm.exponent < -2
+                and any(
+                    chiffre != 0
+                    for chiffre in representation_pm.digits[
+                        representation_pm.exponent + 2:
+                    ]
+                )
+            ):
+                erreurs.append("Le nombre de PM estimés ne peut pas dépasser deux décimales.")
+
     return DonneesCommande(
         numero_commande=numero,
+        reference_commande=reference,
         intitule=intitule,
         service=service,
         statut=statut,
@@ -455,6 +559,8 @@ def _valider_formulaire_commande(
         coursier=coursier,
         date_prise_en_charge=date_charge,
         date_cloture=date_cloture_value,
+        nombre_cases=nombre_cases_value,
+        pm_estimes=pm_estimes_value,
         erreur=erreurs[0] if erreurs else None
     )
 
@@ -466,6 +572,7 @@ def _formulaire_apres_erreur(
     mode: str,
     commande_id: int | None,
     numero_commande: str,
+    reference_commande: str,
     intitule: str,
     service: str,
     statut: str,
@@ -488,6 +595,8 @@ def _formulaire_apres_erreur(
     coursier_lookup: str,
     date_prise_en_charge: str,
     date_cloture: str,
+    nombre_cases: str,
+    pm_estimes: str,
     erreur: str,
     status_code: int
 ):
@@ -497,6 +606,7 @@ def _formulaire_apres_erreur(
         db,
         mode=mode,
         numero_commande=numero_commande,
+        reference_commande=reference_commande,
         intitule=intitule,
         service=service,
         statut=statut,
@@ -519,6 +629,8 @@ def _formulaire_apres_erreur(
         coursier_lookup=coursier_lookup,
         date_prise_en_charge=date_prise_en_charge,
         date_cloture=date_cloture,
+        nombre_cases=nombre_cases,
+        pm_estimes=pm_estimes,
         commande_id=commande_id,
         erreur=erreur,
         status_code=status_code
@@ -628,6 +740,7 @@ def fiche_commande(
 def creer_commande(
     request: Request,
     numero_commande: str = Form(...),
+    reference_commande: str = Form(""),
     intitule: str = Form(...),
     service: str = Form(...),
     statut: str = Form(...),
@@ -650,12 +763,16 @@ def creer_commande(
     coursier_lookup: str = Form(""),
     date_prise_en_charge: str = Form(""),
     date_cloture: str = Form(""),
+    nombre_cases: str = Form(""),
+    pm_estimes: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
     donnees = _valider_formulaire_commande(
         db,
         numero_commande,
+        reference_commande,
+        None,
         intitule,
         service,
         statut,
@@ -678,21 +795,30 @@ def creer_commande(
         mot_client,
         coursier_lookup,
         date_prise_en_charge,
-        date_cloture
+        date_cloture,
+        nombre_cases,
+        pm_estimes
     )
     if donnees.erreur:
         return _formulaire_apres_erreur(
             request, administrateur, db, "creation", None,
-            numero_commande, intitule, service, statut, client_lookup,
+            numero_commande, reference_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture, donnees.erreur, 400
+            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            donnees.erreur, 400
         )
 
+    reference_auto_generee = donnees.reference_commande is None
     commande = Commande(
+        reference_commande=(
+            _generer_reference_unique(db)
+            if reference_auto_generee
+            else donnees.reference_commande
+        ),
         numero_commande=donnees.numero_commande,
         intitule=donnees.intitule,
         service=donnees.service,
@@ -711,25 +837,46 @@ def creer_commande(
         mot_client=donnees.mot_client,
         coursier=donnees.coursier,
         date_prise_en_charge=donnees.date_prise_en_charge,
-        date_cloture=donnees.date_cloture
+        date_cloture=donnees.date_cloture,
+        nombre_cases=donnees.nombre_cases,
+        pm_estimes=donnees.pm_estimes
     )
     db.add(commande)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        return _formulaire_apres_erreur(
-            request, administrateur, db, "creation", None,
-            numero_commande, intitule, service, statut, client_lookup,
-            nouveau_client_matricule, nouveau_client_nom, client_description,
-            creer_client_pour_personnage,
-            date_demande, mission_id, nom_article, montant_article, frais_course_base,
-            frais_distance, frais_livraison, carte_id,
-            coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture,
-            "Le numéro de commande existe déjà ou une référence n’est plus valide.",
-            409
-        )
+    for tentative in range(3):
+        try:
+            db.commit()
+            break
+        except IntegrityError as exc:
+            db.rollback()
+            if (
+                reference_auto_generee
+                and _est_collision_reference_commande(exc)
+                and tentative < 2
+            ):
+                commande.reference_commande = _generer_reference_unique(db)
+                db.add(commande)
+                continue
+            erreur = (
+                "La référence générée est déjà utilisée. Réessayez."
+                if reference_auto_generee and _est_collision_reference_commande(exc)
+                else (
+                    "Cette référence est déjà utilisée."
+                    if _est_collision_reference_commande(exc)
+                    else "Le numéro de commande existe déjà ou une référence n’est plus valide."
+                )
+            )
+            return _formulaire_apres_erreur(
+                request, administrateur, db, "creation", None,
+                numero_commande, reference_commande, intitule, service, statut, client_lookup,
+                nouveau_client_matricule, nouveau_client_nom, client_description,
+                creer_client_pour_personnage,
+                date_demande, mission_id, nom_article, montant_article, frais_course_base,
+                frais_distance, frais_livraison, carte_id,
+                coord_x, coord_y, mot_client, coursier_lookup,
+                date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+                erreur,
+                409
+            )
 
     return RedirectResponse(url="/commandes", status_code=303)
 
@@ -748,6 +895,7 @@ def formulaire_modifier_commande(
         db,
         mode="modification",
         numero_commande=str(commande.numero_commande),
+        reference_commande=commande.reference_commande,
         intitule=commande.intitule,
         service=commande.service,
         statut=commande.statut,
@@ -794,6 +942,16 @@ def formulaire_modifier_commande(
             if commande.date_cloture is not None
             else ""
         ),
+        nombre_cases=(
+            str(commande.nombre_cases)
+            if commande.nombre_cases is not None
+            else ""
+        ),
+        pm_estimes=(
+            str(commande.pm_estimes)
+            if commande.pm_estimes is not None
+            else ""
+        ),
         commande_id=commande.id
     )
 
@@ -803,6 +961,7 @@ def modifier_commande(
     request: Request,
     commande_id: int,
     numero_commande: str = Form(...),
+    reference_commande: str = Form(""),
     intitule: str = Form(...),
     service: str = Form(...),
     statut: str = Form(...),
@@ -825,6 +984,8 @@ def modifier_commande(
     coursier_lookup: str = Form(""),
     date_prise_en_charge: str = Form(""),
     date_cloture: str = Form(""),
+    nombre_cases: str = Form(""),
+    pm_estimes: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -832,6 +993,8 @@ def modifier_commande(
     donnees = _valider_formulaire_commande(
         db,
         numero_commande,
+        reference_commande,
+        commande.id,
         intitule,
         service,
         statut,
@@ -854,21 +1017,25 @@ def modifier_commande(
         mot_client,
         coursier_lookup,
         date_prise_en_charge,
-        date_cloture
+        date_cloture,
+        nombre_cases,
+        pm_estimes
     )
     if donnees.erreur:
         return _formulaire_apres_erreur(
             request, administrateur, db, "modification", commande.id,
-            numero_commande, intitule, service, statut, client_lookup,
+            numero_commande, reference_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture, donnees.erreur, 400
+            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            donnees.erreur, 400
         )
 
     commande.numero_commande = donnees.numero_commande
+    commande.reference_commande = donnees.reference_commande
     commande.intitule = donnees.intitule
     commande.service = donnees.service
     commande.statut = donnees.statut
@@ -887,20 +1054,26 @@ def modifier_commande(
     commande.coursier = donnees.coursier
     commande.date_prise_en_charge = donnees.date_prise_en_charge
     commande.date_cloture = donnees.date_cloture
+    commande.nombre_cases = donnees.nombre_cases
+    commande.pm_estimes = donnees.pm_estimes
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
         return _formulaire_apres_erreur(
             request, administrateur, db, "modification", commande_id,
-            numero_commande, intitule, service, statut, client_lookup,
+            numero_commande, reference_commande, intitule, service, statut, client_lookup,
             nouveau_client_matricule, nouveau_client_nom, client_description,
             creer_client_pour_personnage,
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture,
-            "Le numéro de commande existe déjà ou une référence n’est plus valide.",
+            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            (
+                "Cette référence est déjà utilisée."
+                if _est_collision_reference_commande(exc)
+                else "Le numéro de commande existe déjà ou une référence n’est plus valide."
+            ),
             409
         )
 
@@ -920,3 +1093,149 @@ def supprimer_commande(
     db.delete(commande)
     db.commit()
     return RedirectResponse(url="/commandes", status_code=303)
+
+
+def _charger_commande_par_reference(
+    db: Session,
+    reference: str
+) -> Commande | None:
+    return db.scalar(
+        select(Commande)
+        .options(
+            selectinload(Commande.client).selectinload(Client.personnage),
+            selectinload(Commande.coursier).selectinload(Coursier.personnage),
+            selectinload(Commande.carte)
+        )
+        .where(Commande.reference_commande == reference)
+    )
+
+
+def _rendre_page_suivi(
+    request: Request,
+    db: Session,
+    reference: str,
+    status_code: int = 200,
+    message_erreur: str | None = None
+):
+    reference = _normaliser_reference_commande(reference)
+    commande = (
+        _charger_commande_par_reference(db, reference)
+        if _reference_commande_valide(reference)
+        else None
+    )
+    if commande is None:
+        status_code = 404
+
+    csrf_token = None
+    if commande is not None and commande.statut == "devis_envoye":
+        csrf_token = request.session.get(CSRF_SESSION_KEY)
+        if not isinstance(csrf_token, str):
+            csrf_token = secrets.token_urlsafe(32)
+            request.session[CSRF_SESSION_KEY] = csrf_token
+
+    lien_coursier = None
+    if commande is not None and commande.coursier is not None:
+        matricule = commande.coursier.personnage.matricule
+        lien_coursier = (
+            "https://www.angemoniaque.com/event?personnage="
+            + quote(matricule, safe="")
+        )
+
+    total_a_regler = None
+    if (
+        commande is not None
+        and commande.montant_article is not None
+        and commande.frais_livraison is not None
+    ):
+        total_a_regler = commande.montant_article + commande.frais_livraison
+
+    confirmation = request.session.pop(
+        "commande_signature_confirmation",
+        None
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="commande_suivi.html",
+        context={
+            "utilisateur": None,
+            "afficher_navigation_publique": True,
+            "commande": commande,
+            "statuts_commande": STATUTS_COMMANDE,
+            "csrf_token": csrf_token,
+            "lien_coursier": lien_coursier,
+            "total_a_regler": total_a_regler,
+            "confirmation": confirmation,
+            "message_erreur": message_erreur
+        },
+        status_code=status_code
+    )
+
+
+@router.get("/suivi-commande")
+def suivre_commande(
+    request: Request,
+    ref: str = "",
+    db: Session = Depends(get_db)
+):
+    return _rendre_page_suivi(request, db, ref)
+
+
+@router.post("/suivi-commande/signature")
+def accepter_devis_commande(
+    request: Request,
+    reference_commande: str = Form(...),
+    csrf_token: str = Form(...),
+    db: Session = Depends(get_db)
+):
+    expected_token = request.session.get(CSRF_SESSION_KEY)
+    if (
+        not isinstance(expected_token, str)
+        or not secrets.compare_digest(csrf_token, expected_token)
+    ):
+        return _rendre_page_suivi(
+            request,
+            db,
+            reference_commande,
+            status_code=403,
+            message_erreur=(
+                "Le formulaire a expiré. Vérifiez le suivi de votre commande "
+                "puis réessayez."
+            )
+        )
+
+    reference = _normaliser_reference_commande(reference_commande)
+    if not _reference_commande_valide(reference):
+        return _rendre_page_suivi(request, db, reference, status_code=404)
+
+    resultat = db.execute(
+        update(Commande)
+        .where(
+            Commande.reference_commande == reference,
+            Commande.statut == "devis_envoye"
+        )
+        .values(
+            statut="devis_signe",
+            date_signature_devis=datetime.now(timezone.utc)
+        )
+    )
+    if resultat.rowcount == 1:
+        db.commit()
+        request.session["commande_signature_confirmation"] = (
+            "Votre devis a bien été accepté."
+        )
+        return RedirectResponse(
+            url=f"/suivi-commande?ref={reference}",
+            status_code=303
+        )
+
+    db.rollback()
+    return _rendre_page_suivi(
+        request,
+        db,
+        reference,
+        status_code=409,
+        message_erreur=(
+            "Ce devis ne peut plus être signé : son statut a changé ou il a "
+            "déjà été accepté."
+        )
+    )
