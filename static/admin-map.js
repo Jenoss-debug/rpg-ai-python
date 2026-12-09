@@ -9,6 +9,7 @@ import {
     getMapOrientation
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
+import { createCharacterLayer } from "./character-layer.js";
 import {
     getTerrainByCode,
     getTerrainVariants,
@@ -49,6 +50,7 @@ if (canvas instanceof HTMLCanvasElement) {
         document.querySelector(".map-cell-details")
     );
     const paintedCells = new Map();
+    let charactersByCell = new Map();
     const variantColors = new Map(
         TERRAIN_CATALOG.map((terrain) => [
             terrain.code,
@@ -70,6 +72,8 @@ if (canvas instanceof HTMLCanvasElement) {
     let selectedTerrainCode = null;
     let selectedVariant = null;
     let leftShiftPressed = false;
+    const characterLayer = createCharacterLayer();
+    characterLayer.setRedraw(() => grid?.redraw());
 
     function setSaveStatus(message, state) {
         saveStatus.textContent = message;
@@ -103,15 +107,16 @@ if (canvas instanceof HTMLCanvasElement) {
         }
 
         const paint = paintedCells.get(getCellKey(cell));
-        if (!paint) {
-            return null;
-        }
-
-        const terrain = getTerrainByCode(paint.terrainCode);
+        const terrain = paint
+            ? getTerrainByCode(paint.terrainCode)
+            : null;
         return {
-            terrainName: terrain.name,
-            entryCostLabel: `${terrain.entryCost.toLocaleString("fr-FR")} PM`,
-            variant: paint.variant
+            terrainName: terrain?.name ?? "Non défini",
+            entryCostLabel: terrain
+                ? `${terrain.entryCost.toLocaleString("fr-FR")} PM`
+                : "—",
+            variant: paint?.variant,
+            occupant: charactersByCell.get(getCellKey(cell)) ?? null
         };
     }
 
@@ -161,6 +166,12 @@ if (canvas instanceof HTMLCanvasElement) {
     function setMode(mode) {
         currentMode = mode;
         terrainTools.hidden = mode !== "edition";
+        if (mode === "edition") {
+            characterLayer.clear();
+        } else {
+            characterLayer.setPersonnages(characterLayer.getPersonnages());
+        }
+        grid?.redraw();
         for (const button of modeButtons) {
             button.setAttribute(
                 "aria-pressed",
@@ -334,13 +345,24 @@ if (canvas instanceof HTMLCanvasElement) {
                     drawPlainMarks(context, geometry, paint.variant);
                 }
             },
-            onMapOverlay(context, { hexRadius, orientation }) {
+            onMapOverlay(
+                context,
+                { hexRadius, orientation, zoom, minZoom, maxZoom, recenterStartZoom }
+            ) {
                 drawRoadNetwork(
                     context,
                     paintedCells,
                     hexRadius,
                     orientation
                 );
+                characterLayer.draw(context, {
+                    hexRadius,
+                    orientation,
+                    zoom,
+                    minZoom,
+                    maxZoom,
+                    recenterStartZoom
+                });
             },
             onCellOverlay(context, cell, geometry) {
                 const paint = paintedCells.get(getCellKey(cell));
@@ -438,6 +460,26 @@ if (canvas instanceof HTMLCanvasElement) {
 
             const mapData = await response.json();
             const loadedCells = decodeMapData(mapData, code);
+            const characterResponse = await fetch(
+                `/api/cartes/${encodeURIComponent(code)}/personnages`,
+                {
+                    credentials: "same-origin",
+                    headers: { Accept: "application/json" }
+                }
+            );
+            if (!characterResponse.ok) {
+                throw new Error(`Erreur personnages HTTP ${characterResponse.status}.`);
+            }
+            const characterData = await characterResponse.json();
+            const previousCharactersByCell = charactersByCell;
+            const previousCharacters = characterLayer.getPersonnages();
+            charactersByCell = new Map(
+                characterData.personnages.map((personnage) => [
+                    getCellKey({ x: personnage.x, y: personnage.y }),
+                    personnage
+                ])
+            );
+            characterLayer.setPersonnages(characterData.personnages);
             const previousCells = new Map(paintedCells);
             paintedCells.clear();
             for (const [key, paint] of loadedCells) {
@@ -456,6 +498,8 @@ if (canvas instanceof HTMLCanvasElement) {
                 for (const [key, paint] of previousCells) {
                     paintedCells.set(key, paint);
                 }
+                charactersByCell = previousCharactersByCell;
+                characterLayer.setPersonnages(previousCharacters);
                 throw error;
             }
             grid?.dispose();

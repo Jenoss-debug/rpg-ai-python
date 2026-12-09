@@ -1184,7 +1184,14 @@ export function createHexGrid(canvas, options = {}) {
             }
         }
 
-        options.onMapOverlay?.(context, { hexRadius, zoom, orientation });
+        options.onMapOverlay?.(context, {
+            hexRadius,
+            zoom,
+            orientation,
+            minZoom,
+            maxZoom,
+            recenterStartZoom
+        });
         if (zoom >= coordinateZoomThreshold && coordinatesVisible) {
             for (const { center, cell } of visibleCells) {
                 drawCellCoordinates(center.x, center.y, cell);

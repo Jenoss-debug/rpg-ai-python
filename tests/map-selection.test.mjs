@@ -128,12 +128,16 @@ function createRuntime(page) {
     const markerCalls = [];
     const roadOrientations = [];
     const fetchCalls = [];
+    const selectedCellUpdates = [];
+    const drawEvents = [];
     const globals = {
         gridCalls,
         routeCalls,
         markerCalls,
         roadOrientations,
         fetchCalls,
+        selectedCellUpdates,
+        drawEvents,
         HTMLCanvasElement,
         HTMLButtonElement,
         HTMLInputElement,
@@ -158,6 +162,26 @@ function createRuntime(page) {
         window: { addEventListener() {} },
         fetch: async (url) => {
             fetchCalls.push(url);
+            if (url.includes("/personnages")) {
+                const code = url.split("/")[3];
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        personnages: code === "terres_neutres"
+                            ? [{
+                                id: 7,
+                                nom: "Ba",
+                                matricule: "121",
+                                x: 1,
+                                y: 1,
+                                image_url: "/static/images/LogoMR03.png",
+                                famille: null
+                            }]
+                            : []
+                    })
+                };
+            }
             const code = decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
             const data = mapData[code];
             return {
@@ -210,7 +234,9 @@ function createRuntime(page) {
         routeCalls,
         markerCalls,
         roadOrientations,
-        fetchCalls
+        fetchCalls,
+        selectedCellUpdates,
+        drawEvents
     };
 }
 
@@ -221,10 +247,16 @@ function moduleSource(specifier, runtime) {
             export function getMapOrientation(code) {
                 return code === "terres_neutres" ? "flat" : "pointy";
             }
+            let currentStrokeStyle;
             const drawContext = {
+                set strokeStyle(value) { currentStrokeStyle = value; },
                 save() {}, restore() {}, beginPath() {}, closePath() {},
-                moveTo() {}, lineTo() {}, stroke() {}, fill() {},
-                quadraticCurveTo() {}, fillText() {}, strokeText() {}
+                moveTo() {}, lineTo() {},
+                stroke() { globalThis.drawEvents.push(currentStrokeStyle); },
+                fill() {},
+                quadraticCurveTo() {},
+                fillText(label) { globalThis.drawEvents.push("flag:" + label); },
+                strokeText() {}
             };
             export function createHexGrid(canvas, options) {
                 globalThis.gridCalls.push(options);
@@ -261,7 +293,13 @@ function moduleSource(specifier, runtime) {
         `;
     }
     if (specifier === "./selected-cell-panel.js") {
-        return "export function createSelectedCellPanel() { return () => {}; }";
+        return `
+            export function createSelectedCellPanel() {
+                return (cell, details) => {
+                    globalThis.selectedCellUpdates.push({ cell, details });
+                };
+            }
+        `;
     }
     if (specifier === "./terrain-catalog.js") {
         return `
@@ -277,6 +315,19 @@ function moduleSource(specifier, runtime) {
             }
         `;
     }
+    if (specifier === "./character-layer.js") {
+        return `
+            export function createCharacterLayer() {
+                return {
+                    setRedraw() {},
+                    setPersonnages() {},
+                    clear() {},
+                    getPersonnages() { return []; },
+                    draw() { globalThis.drawEvents.push("characters"); }
+                };
+            }
+        `;
+    }
     if (specifier === "./route-finder.js") {
         return `
             export function findOptimalRoute(start, end, cells, orientation) {
@@ -286,7 +337,10 @@ function moduleSource(specifier, runtime) {
                     cells: Array.from(cells.entries()),
                     orientation
                 });
-                return { cells: [start, end], totalCost: 1 };
+                const pathCells = start.x === 0
+                    ? [start, { x: 1, y: 0 }, { x: 1, y: 1 }, end]
+                    : [start, end];
+                return { cells: pathCells, totalCost: 1 };
             }
         `;
     }
@@ -324,13 +378,24 @@ await test("route planner switches maps, dimensions, orientation, and route data
     const runtime = createRuntime("route");
     await loadPageModule("route-grid.js", runtime);
 
-    assert.deepEqual(runtime.fetchCalls, ["/api/admin/cartes/terres_neutres"]);
+    assert.deepEqual(runtime.fetchCalls, [
+        "/api/admin/cartes/terres_neutres",
+        "/api/cartes/terres_neutres/personnages"
+    ]);
     assert.equal(runtime.gridCalls[0].orientation, "flat");
     assert.equal(runtime.gridCalls[0].columns, 4);
     assert.equal(runtime.gridCalls[0].rows, 3);
 
     const getInput = (id) => runtime.elements.get(id);
     const initialGrid = runtime.gridCalls[0];
+    initialGrid.onSelectionChange({ x: 1, y: 1 });
+    assert.deepEqual(
+        runtime.selectedCellUpdates.at(-1).details.occupant,
+        { id: 7, nom: "Ba", matricule: "121", x: 1, y: 1,
+            image_url: "/static/images/LogoMR03.png", famille: null }
+    );
+    initialGrid.onSelectionChange({ x: 0, y: 0 });
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
     initialGrid.interactionMode.onCellClick(
         { x: 1, y: 1 },
         {},
@@ -343,6 +408,21 @@ await test("route planner switches maps, dimensions, orientation, and route data
         { setSelectedCell() {} }
     );
     await getInput("route-point-confirm").emit("click");
+    assert.equal(
+        getInput("route-result-message").textContent,
+        "1 case traversée."
+    );
+    assert.equal(getInput("route-total-cost").textContent, "1 PM");
+    const drawEvents = runtime.drawEvents;
+    const routeOutlineIndex = drawEvents.lastIndexOf("#11161e");
+    const routeStrokeIndex = drawEvents.lastIndexOf("#41d66f");
+    const characterLayerIndex = drawEvents.lastIndexOf("characters");
+    const destinationFlagIndex = drawEvents.lastIndexOf("flag:A");
+    assert.ok(routeOutlineIndex >= 0);
+    assert.ok(routeStrokeIndex >= 0);
+    assert.ok(routeOutlineIndex < routeStrokeIndex);
+    assert.ok(routeStrokeIndex < characterLayerIndex);
+    assert.ok(characterLayerIndex < destinationFlagIndex);
     assert.equal(runtime.routeCalls[0].orientation, "flat");
     assert.equal(runtime.routeCalls[0].cells.length, 12);
     assert.ok(runtime.routeCalls[0].cells.every(
@@ -358,12 +438,14 @@ await test("route planner switches maps, dimensions, orientation, and route data
     await new Promise((resolve) => setImmediate(resolve));
     const markerCountBeforeSwitchRoute = runtime.markerCalls.length;
     const activeGrid = runtime.gridCalls[1];
-    assert.equal(runtime.fetchCalls[1], "/api/admin/cartes/enfer");
+    assert.equal(runtime.fetchCalls[2], "/api/admin/cartes/enfer");
     assert.equal(activeGrid.orientation, "pointy");
     assert.equal(activeGrid.columns, 3);
     assert.equal(activeGrid.rows, 2);
     assert.equal(getInput("route-coordinate-x").max, "2");
     assert.equal(getInput("route-coordinate-y").max, "1");
+    activeGrid.onSelectionChange({ x: 1, y: 1 });
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
 
     activeGrid.interactionMode.onCellClick(
         { x: 0, y: 0 },
@@ -377,6 +459,10 @@ await test("route planner switches maps, dimensions, orientation, and route data
         { setSelectedCell() {} }
     );
     await getInput("route-point-confirm").emit("click");
+    assert.equal(
+        getInput("route-result-message").textContent,
+        "3 cases traversées."
+    );
     const selectedRoute = runtime.routeCalls[1];
     assert.equal(selectedRoute.orientation, "pointy");
     assert.equal(selectedRoute.cells.length, 6);
@@ -400,18 +486,31 @@ await test("admin map editor switches to the selected map orientation", async ()
     const runtime = createRuntime("admin");
     await loadPageModule("admin-map.js", runtime);
 
-    assert.deepEqual(runtime.fetchCalls, ["/api/admin/cartes/terres_neutres"]);
+    assert.deepEqual(runtime.fetchCalls, [
+        "/api/admin/cartes/terres_neutres",
+        "/api/cartes/terres_neutres/personnages"
+    ]);
     assert.equal(runtime.gridCalls[0].orientation, "flat");
     assert.equal(runtime.gridCalls[0].columns, 4);
     assert.equal(runtime.gridCalls[0].rows, 3);
+    runtime.gridCalls[0].onSelectionChange({ x: 1, y: 1 });
+    assert.deepEqual(
+        runtime.selectedCellUpdates.at(-1).details.occupant,
+        { id: 7, nom: "Ba", matricule: "121", x: 1, y: 1,
+            image_url: "/static/images/LogoMR03.png", famille: null }
+    );
+    runtime.gridCalls[0].onSelectionChange({ x: 0, y: 0 });
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
 
     runtime.mapSelector.value = "enfer";
     await runtime.mapSelector.emit("change");
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(runtime.fetchCalls[1], "/api/admin/cartes/enfer");
+    assert.equal(runtime.fetchCalls[2], "/api/admin/cartes/enfer");
     assert.equal(runtime.gridCalls[1].orientation, "pointy");
     assert.equal(runtime.gridCalls[1].columns, 3);
     assert.equal(runtime.gridCalls[1].rows, 2);
+    runtime.gridCalls[1].onSelectionChange({ x: 1, y: 1 });
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
     assert.equal(runtime.elements.get("admin-map-name").textContent, "Enfer");
     assert.deepEqual(runtime.roadOrientations, ["flat", "pointy"]);
 });

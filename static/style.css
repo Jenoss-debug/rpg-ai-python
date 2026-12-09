@@ -787,6 +787,8 @@ input[type="radio"] {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     gap: 0.65rem 1.5rem;
+    font-size: 0.8rem;
+    line-height: 1.3;
     max-width: 720px;
     margin: 1.5rem 0;
     padding: clamp(1rem, 2.5vw, 1.5rem);
@@ -1346,7 +1348,150 @@ body.map-canvas-page .route-grid-frame {
     }
 }
 
+.character-detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.character-detail-layout > .player-details {
+    margin: 0;
+}
+
+.character-profile-card {
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-paper-raised);
+    font-size: 0.8rem;
+    line-height: 1.3;
+}
+
+.character-profile-portrait,
+.character-portrait-preview {
+    width: 66px;
+    height: 66px;
+    border: 3.3px solid transparent;
+    border-radius: 50%;
+    background: #fff;
+    object-fit: cover;
+}
+
+.character-portrait-preview {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+
+.character-portrait-preview img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.character-profile-portrait[data-has-portrait="true"][data-clan="Humains"] { border-color: #228B22; }
+.character-profile-portrait[data-has-portrait="true"][data-clan="Démons"] { border-color: #C62828; }
+.character-profile-portrait[data-has-portrait="true"][data-clan="Anges"] { border-color: #64B5F6; }
+.character-profile-portrait[data-has-portrait="true"][data-clan="Parias"] { border-color: #7E57C2; }
+
+.character-profile-card dl {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.35rem 0.6rem;
+    width: 100%;
+    margin: 0;
+}
+
+.character-profile-card dt {
+    font-weight: 700;
+}
+
+.character-profile-card dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.character-profile-fields {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: center;
+    padding: 0.8rem;
+}
+
+.character-profile-fields legend {
+    font-weight: 700;
+}
+
+.character-profile-fields .character-portrait-editor {
+    grid-column: 1 / -1;
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+}
+
+.character-portrait-editor [hidden] {
+    display: none;
+}
+
+.character-portrait-dialog {
+    width: min(760px, calc(100vw - 2rem));
+    max-height: 85vh;
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+}
+
+.character-portrait-dialog-content {
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.portrait-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 84px);
+    gap: 0.65rem;
+}
+
+.portrait-choice {
+    width: 84px;
+    height: 84px;
+    padding: 4px;
+    border: 3px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+}
+
+.portrait-choice[aria-pressed="true"] {
+    border-color: var(--color-gold-bright);
+}
+
+.portrait-choice img {
+    width: 100%;
+    height: 100%;
+    border: 3px solid #000;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.character-portrait-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    margin-top: 1rem;
+}
+
 @media (max-width: 767px) {
+    .character-detail-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
     .assignment-picker {
         grid-template-columns: minmax(0, 1fr);
     }

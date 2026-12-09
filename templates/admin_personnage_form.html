@@ -41,6 +41,34 @@
     {% endif %}
 
     <form class="admin-form" action="{{ action }}" method="post">
+        <fieldset class="character-profile-fields">
+            <legend>Clan, niveau et faction</legend>
+            <label for="clan">Clan</label>
+            <select id="clan" name="clan">
+                <option value="">Aucun clan</option>
+                {% for nom_clan in clans %}
+                <option value="{{ nom_clan }}" {% if clan == nom_clan %}selected{% endif %}>{{ nom_clan }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="niveau">Niveau</label>
+            <input id="niveau" name="niveau" type="number" min="1" max="15" step="1" value="{{ niveau }}">
+
+            <label for="faction">Faction</label>
+            <input id="faction" name="faction" type="text" maxlength="100" value="{{ faction }}">
+
+            <input id="image_url" name="image_url" type="hidden" value="{{ image_url if clan else '' }}">
+            <div class="character-portrait-editor">
+                <div id="character-portrait-preview" class="character-portrait-preview">
+                    <img id="character-portrait-image"
+                         src="{{ image_url if clan and image_url != portrait_default else portrait_default }}"
+                         alt="Portrait du personnage">
+                </div>
+                <button id="character-portrait-edit" type="button" {% if not clan %}hidden{% endif %}>Modifier le portrait</button>
+                <p id="character-portrait-message" {% if clan %}hidden{% endif %}>Veuillez sélectionner un clan</p>
+            </div>
+        </fieldset>
+
         {% if mode == "creation" and creation_depuis_joueur %}
         <input type="hidden" name="joueur_id" value="{{ joueur_id }}">
         <label class="checkbox-option" for="personnage-existant">
@@ -186,4 +214,104 @@
     })();
 </script>
 {% endif %}
+<dialog id="character-portrait-dialog" class="character-portrait-dialog"
+        aria-labelledby="character-portrait-dialog-title">
+    <div class="character-portrait-dialog-content">
+        <h2 id="character-portrait-dialog-title">Choisir un portrait</h2>
+        {% for nom_clan, groupes in portraits_par_clan.items() %}
+        <section class="portrait-clan-group" data-clan="{{ nom_clan }}" {% if clan != nom_clan %}hidden{% endif %}>
+            {% for nom_groupe, urls in groupes.items() %}
+            <h3>{{ nom_groupe }}</h3>
+            <div class="portrait-grid">
+                {% for url in urls %}
+                <button type="button" class="portrait-choice" data-image-url="{{ url }}"
+                        aria-pressed="{{ 'true' if image_url == url else 'false' }}">
+                    <img src="{{ url }}" alt="{{ nom_groupe }}">
+                </button>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </section>
+        {% endfor %}
+        <div class="character-portrait-dialog-actions">
+            <button id="character-portrait-confirm" type="button">Valider le choix</button>
+            <button type="button" onclick="document.getElementById('character-portrait-dialog').close()">Annuler</button>
+        </div>
+    </div>
+</dialog>
+<script>
+    (() => {
+        const clanSelect = document.getElementById("clan");
+        const levelInput = document.getElementById("niveau");
+        const imageInput = document.getElementById("image_url");
+        const preview = document.getElementById("character-portrait-image");
+        const previewFrame = document.getElementById("character-portrait-preview");
+        const editButton = document.getElementById("character-portrait-edit");
+        const message = document.getElementById("character-portrait-message");
+        const dialog = document.getElementById("character-portrait-dialog");
+        const confirmButton = document.getElementById("character-portrait-confirm");
+        const borderColors = {
+            Humains: "#228B22",
+            Démons: "#C62828",
+            Anges: "#64B5F6",
+            Parias: "#7E57C2"
+        };
+        const initialPortraits = {
+            Humains: "https://www.angemoniaque.com/files/contenu/camp/terre/soldat/1.png",
+            Démons: "https://www.angemoniaque.com/files/contenu/camp/enfer/diablotin/n/1.png",
+            Anges: "https://www.angemoniaque.com/files/contenu/camp/paradis/cherubin/n/1.png",
+            Parias: "https://www.angemoniaque.com/files/contenu/camp/paria/paria-mineur.png"
+        };
+        let pendingImage = imageInput.value;
+
+        function updateClan(oldClan) {
+            const clan = clanSelect.value;
+            message.hidden = Boolean(clan);
+            editButton.hidden = !clan;
+            if (!clan) {
+                pendingImage = "";
+                imageInput.value = "";
+                preview.src = "/static/images/LogoMR03.png";
+                previewFrame.style.borderColor = "transparent";
+                dialog.querySelectorAll(".portrait-clan-group").forEach((section) => {
+                    section.hidden = true;
+                });
+                return;
+            }
+            if (oldClan !== clan) {
+                pendingImage = initialPortraits[clan];
+                imageInput.value = pendingImage;
+            }
+            preview.src = pendingImage || initialPortraits[clan];
+            previewFrame.style.borderColor = borderColors[clan];
+            dialog.querySelectorAll(".portrait-clan-group").forEach((section) => {
+                section.hidden = section.dataset.clan !== clan;
+            });
+        }
+
+        let previousClan = clanSelect.value;
+        clanSelect.addEventListener("change", () => {
+            updateClan(previousClan);
+            previousClan = clanSelect.value;
+        });
+        editButton.addEventListener("click", () => {
+            if (typeof dialog.showModal === "function") dialog.showModal();
+        });
+        dialog.querySelectorAll(".portrait-choice").forEach((button) => {
+            button.addEventListener("click", () => {
+                dialog.querySelectorAll(".portrait-choice").forEach((choice) => {
+                    choice.setAttribute("aria-pressed", "false");
+                });
+                button.setAttribute("aria-pressed", "true");
+                pendingImage = button.dataset.imageUrl;
+            });
+        });
+        confirmButton.addEventListener("click", () => {
+            imageInput.value = pendingImage;
+            preview.src = pendingImage || initialPortraits[clanSelect.value];
+            dialog.close();
+        });
+        updateClan(previousClan);
+    })();
+</script>
 {% endblock %}

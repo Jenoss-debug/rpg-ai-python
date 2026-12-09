@@ -279,6 +279,14 @@ class Personnage(Base):
     __table_args__ = (
         Index("ix_personnages_utilisateur_id", "utilisateur_id"),
         CheckConstraint(
+            "clan IS NULL OR clan IN ('Humains', 'Démons', 'Anges', 'Parias')",
+            name="ck_personnages_clan"
+        ),
+        CheckConstraint(
+            "niveau IS NULL OR (niveau BETWEEN 1 AND 15)",
+            name="ck_personnages_niveau"
+        ),
+        CheckConstraint(
             "(coord_x IS NULL AND coord_y IS NULL AND carte_id IS NULL) OR "
             "(coord_x IS NOT NULL AND coord_y IS NOT NULL "
             "AND carte_id IS NOT NULL)",
@@ -312,6 +320,10 @@ class Personnage(Base):
         ),
         nullable=True
     )
+    clan: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    niveau: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    faction: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

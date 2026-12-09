@@ -12,6 +12,7 @@ import {
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import { findOptimalRoute } from "./route-finder.js";
+import { createCharacterLayer } from "./character-layer.js";
 import {
     getTerrainByCode,
     getTerrainVariants,
@@ -93,6 +94,9 @@ if (canvas instanceof HTMLCanvasElement) {
         mapCode: null
     };
     let grid;
+    let charactersByCell = new Map();
+    const characterLayer = createCharacterLayer();
+    characterLayer.setRedraw(() => grid?.redraw());
 
     function pointLabel(point) {
         return `(${point.x}, ${point.y})`;
@@ -219,7 +223,7 @@ if (canvas instanceof HTMLCanvasElement) {
         context.restore();
     }
 
-    function drawCalculatedRoute(context, radius, orientation) {
+    function drawCalculatedRoutePath(context, radius, orientation) {
         const route = routeState.result;
         if (route && route.cells.length > 1) {
             context.save();
@@ -242,7 +246,9 @@ if (canvas instanceof HTMLCanvasElement) {
             context.stroke();
             context.restore();
         }
+    }
 
+    function drawRouteMarkers(context, radius, orientation) {
         drawRouteMarker(
             context,
             routeState.start,
@@ -295,8 +301,10 @@ if (canvas instanceof HTMLCanvasElement) {
                 `${routeState.result.totalCost.toLocaleString("fr-FR")} PM`
             );
             resultCost.hidden = false;
+            const traversedCells = routeState.result.cells.length - 1;
             resultMessage.textContent = (
-                `${routeState.result.cells.length} cases traversées.`
+                `${traversedCells} case${traversedCells === 1 ? "" : "s"} `
+                + `traversée${traversedCells === 1 ? "" : "s"}.`
             );
             resultMessage.dataset.state = "success";
         } else {
@@ -439,6 +447,39 @@ if (canvas instanceof HTMLCanvasElement) {
         return paintedCells;
     }
 
+    function decodeCharacterData(data, mapData) {
+        if (!data || !Array.isArray(data.personnages)) {
+            throw new Error("Les informations des personnages sont invalides.");
+        }
+
+        const byCell = new Map();
+        for (const personnage of data.personnages) {
+            if (
+                !personnage
+                || !Number.isInteger(personnage.id)
+                || typeof personnage.nom !== "string"
+                || typeof personnage.matricule !== "string"
+                || !Number.isInteger(personnage.x)
+                || personnage.x < 0
+                || personnage.x >= mapData.largeur
+                || !Number.isInteger(personnage.y)
+                || personnage.y < 0
+                || personnage.y >= mapData.hauteur
+            ) {
+                throw new Error("La carte contient un personnage invalide.");
+            }
+
+            const key = `${personnage.x};${personnage.y}`;
+            if (byCell.has(key)) {
+                throw new Error(
+                    "Plusieurs personnages occupent la même case de cette carte."
+                );
+            }
+            byCell.set(key, personnage);
+        }
+        return byCell;
+    }
+
     function createRouteGrid(mapData, paintedCells, orientation) {
         function getCellDetails(cell) {
             if (!cell) {
@@ -446,15 +487,17 @@ if (canvas instanceof HTMLCanvasElement) {
             }
 
             const paint = paintedCells.get(`${cell.x};${cell.y}`);
-            if (!paint) {
-                return null;
-            }
-
-            const terrain = getTerrainByCode(paint.terrainCode);
+            const terrain = paint
+                ? getTerrainByCode(paint.terrainCode)
+                : null;
+            const occupant = charactersByCell.get(`${cell.x};${cell.y}`);
             return {
-                terrainName: terrain.name,
-                entryCostLabel: `${terrain.entryCost.toLocaleString("fr-FR")} PM`,
-                variant: paint.variant
+                terrainName: terrain?.name ?? "Non défini",
+                entryCostLabel: terrain
+                    ? `${terrain.entryCost.toLocaleString("fr-FR")} PM`
+                    : "—",
+                variant: paint?.variant,
+                occupant: occupant ?? null
             };
         }
 
@@ -511,14 +554,30 @@ if (canvas instanceof HTMLCanvasElement) {
                     drawPlainMarks(context, geometry, paint.variant);
                 }
             },
-            onMapOverlay(context, { hexRadius: radius }) {
+            onMapOverlay(context, {
+                hexRadius: radius,
+                orientation: overlayOrientation,
+                zoom,
+                minZoom,
+                maxZoom,
+                recenterStartZoom
+            }) {
                 drawRoadNetwork(
                     context,
                     paintedCells,
                     radius,
                     orientation
                 );
-                drawCalculatedRoute(context, radius, orientation);
+                drawCalculatedRoutePath(context, radius, orientation);
+                characterLayer.draw(context, {
+                    hexRadius: radius,
+                    orientation: overlayOrientation,
+                    zoom,
+                    minZoom,
+                    maxZoom,
+                    recenterStartZoom
+                });
+                drawRouteMarkers(context, radius, orientation);
             },
             onCellOverlay(context, cell, geometry) {
                 const paint = paintedCells.get(`${cell.x};${cell.y}`);
@@ -585,6 +644,21 @@ if (canvas instanceof HTMLCanvasElement) {
 
             const mapData = await response.json();
             const paintedCells = decodeMapData(mapData, code);
+            const characterResponse = await fetch(
+                `/api/cartes/${encodeURIComponent(code)}/personnages`,
+                {
+                    credentials: "same-origin",
+                    headers: { Accept: "application/json" }
+                }
+            );
+            if (!characterResponse.ok) {
+                throw new Error(`Erreur personnages HTTP ${characterResponse.status}.`);
+            }
+            const characterData = await characterResponse.json();
+            const nextCharactersByCell = decodeCharacterData(
+                characterData,
+                mapData
+            );
             const orientation = getMapOrientation(code);
             const previousState = {
                 start: routeState.start,
@@ -609,11 +683,20 @@ if (canvas instanceof HTMLCanvasElement) {
                 mapCode: code
             });
 
+            const previousCharactersByCell = charactersByCell;
             let nextGrid;
             try {
+                charactersByCell = nextCharactersByCell;
+                characterLayer.setPersonnages(
+                    Array.from(charactersByCell.values())
+                );
                 nextGrid = createRouteGrid(mapData, paintedCells, orientation);
             } catch (error) {
                 Object.assign(routeState, previousState);
+                charactersByCell = previousCharactersByCell;
+                characterLayer.setPersonnages(
+                    Array.from(previousCharactersByCell.values())
+                );
                 throw error;
             }
             grid?.dispose();

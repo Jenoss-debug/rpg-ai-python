@@ -6,6 +6,7 @@
 <section class="admin-page">
     <h1>Fiche du personnage</h1>
 
+    <div class="character-detail-layout">
     <dl class="player-details">
         <dt>Identifiant</dt>
         <dd>{{ personnage.id }}</dd>
@@ -45,6 +46,22 @@
             {% endif %}
         </dd>
     </dl>
+    <aside class="character-profile-card" aria-label="Profil du personnage">
+        <img class="character-profile-portrait"
+             src="{{ personnage.image_url or '/static/images/LogoMR03.png' }}"
+             alt="Portrait de {{ personnage.nom }}"
+             data-clan="{{ personnage.clan or '' }}"
+             data-has-portrait="{{ 'true' if personnage.image_url else 'false' }}">
+        <dl>
+            <dt>Clan</dt>
+            <dd>{{ personnage.clan or "Aucun clan" }}</dd>
+            <dt>Niveau</dt>
+            <dd>{{ personnage.niveau if personnage.niveau is not none else "Non renseigné" }}</dd>
+            <dt>Faction</dt>
+            <dd>{{ personnage.faction or "Non renseignée" }}</dd>
+        </dl>
+    </aside>
+    </div>
 
     <div class="admin-actions">
         <a class="button-link" href="/admin/personnages/{{ personnage.id }}/modifier">Modifier le personnage</a>

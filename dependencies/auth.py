@@ -49,6 +49,18 @@ def peut_gerer_clients(utilisateur: Utilisateur, db: Session) -> bool:
     return peut_gerer_affectations(utilisateur, db)
 
 
+def peut_modifier_informations_personnage(
+    utilisateur: Utilisateur,
+    personnage: Personnage,
+    db: Session
+) -> bool:
+    if utilisateur.role == "admin":
+        return True
+    if utilisateur.role != "coursier" or personnage.utilisateur_id != utilisateur.id:
+        return False
+    return peut_gerer_affectations(utilisateur, db)
+
+
 def peut_acceder_commandes(utilisateur: Utilisateur, db: Session) -> bool:
     if utilisateur.role == "admin":
         return True

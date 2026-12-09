@@ -10,6 +10,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from database.connexion import get_db
 from database.map_config import CARTES_ADMINISTRABLES
+from database.personnage_catalog import (
+    CLANS,
+    PORTRAIT_DEFAULT,
+    PORTRAIT_INITIAL,
+    PORTRAITS_PAR_CLAN,
+    famille_portrait,
+    portrait_est_autorise,
+)
 from database.models import (
     Affectation,
     Carte,
@@ -20,7 +28,12 @@ from database.models import (
     Personnage,
     Utilisateur
 )
-from dependencies.auth import exiger_acces_preparation_itineraires, exiger_admin
+from dependencies.auth import (
+    exiger_acces_preparation_itineraires,
+    exiger_admin,
+    exiger_connexion,
+    peut_modifier_informations_personnage,
+)
 from routers.templates import templates
 
 
@@ -116,6 +129,75 @@ def _resoudre_position_personnage(
             f"({carte.largeur} × {carte.hauteur})."
         )
     return coord_x, coord_y, carte.id, None
+
+
+def _verifier_occupation_personnage(
+    db: Session,
+    personnage_id: int | None,
+    utilisateur_id: int | None,
+    coord_x: int | None,
+    coord_y: int | None,
+    carte_id: int | None,
+) -> str | None:
+    if (
+        utilisateur_id is None
+        or coord_x is None
+        or coord_y is None
+        or carte_id is None
+    ):
+        return None
+    requete = (
+        select(Personnage.id)
+        .where(
+            Personnage.utilisateur_id.is_not(None),
+            Personnage.coord_x == coord_x,
+            Personnage.coord_y == coord_y,
+            Personnage.carte_id == carte_id,
+        )
+        .limit(1)
+    )
+    if personnage_id is not None:
+        requete = requete.where(Personnage.id != personnage_id)
+    if db.scalar(requete) is not None:
+        return (
+            "Cette case est déjà occupée par un autre personnage. "
+            "Les coordonnées existantes n’ont pas été modifiées."
+        )
+    return None
+
+
+def _resoudre_informations_personnage(
+    clan_brut: str,
+    niveau_brut: str,
+    faction_brut: str,
+    image_url_brut: str,
+) -> tuple[str | None, int | None, str | None, str | None, str | None]:
+    clan = clan_brut.strip() or None
+    faction = faction_brut.strip() or None
+    image_url = image_url_brut.strip() or None
+    if len(faction or "") > 100:
+        return None, None, None, None, "La faction ne peut pas dépasser 100 caractères."
+    if clan is not None and clan not in CLANS:
+        return None, None, None, None, "Le clan sélectionné est invalide."
+
+    niveau = None
+    if niveau_brut.strip():
+        try:
+            niveau = int(niveau_brut)
+        except ValueError:
+            return None, None, None, None, "Le niveau doit être un nombre entier."
+        if niveau < 1 or niveau > 15:
+            return None, None, None, None, "Le niveau doit être compris entre 1 et 15."
+
+    if clan is None:
+        image_url = None
+    elif not image_url:
+        image_url = PORTRAIT_INITIAL[clan]
+    elif image_url and not portrait_est_autorise(clan, image_url):
+        return None, None, None, None, (
+            "Le portrait sélectionné n’appartient pas au catalogue autorisé du clan."
+        )
+    return clan, niveau, faction, image_url, None
 
 
 def _obtenir_grade_optionnel(
@@ -233,6 +315,10 @@ def _rendre_formulaire_personnage(
     coord_x: str = "",
     coord_y: str = "",
     carte_id: str = "",
+    clan: str = "",
+    niveau: str = "",
+    faction: str = "",
+    image_url: str = "",
     erreur: str | None = None,
     status_code: int = 200,
     personnage_existant: bool | None = None,
@@ -260,6 +346,13 @@ def _rendre_formulaire_personnage(
             "coord_x": coord_x,
             "coord_y": coord_y,
             "carte_id": carte_id,
+            "clan": clan,
+            "niveau": niveau,
+            "faction": faction,
+            "image_url": image_url or PORTRAIT_DEFAULT,
+            "clans": CLANS,
+            "portraits_par_clan": PORTRAITS_PAR_CLAN,
+            "portrait_default": PORTRAIT_DEFAULT,
             "creation_depuis_joueur": creation_depuis_joueur,
             "personnage_existant": personnage_existant,
             "recherche_personnage": recherche_personnage,
@@ -885,6 +978,10 @@ def creer_personnage(
     coord_x: str = Form(""),
     coord_y: str = Form(""),
     carte_id: str = Form(""),
+    clan: str = Form(""),
+    niveau: str = Form(""),
+    faction: str = Form(""),
+    image_url: str = Form(""),
     personnage_existant: bool = Form(False),
     personnage_existant_id: str = Form(""),
     recherche_personnage: str = Form(""),
@@ -978,6 +1075,25 @@ def creer_personnage(
     )
     if erreur is None and erreur_position is not None:
         erreur = erreur_position
+    if erreur is None:
+        erreur = _verifier_occupation_personnage(
+            db,
+            None,
+            joueur_id_valide,
+            coord_x_valide,
+            coord_y_valide,
+            carte_id_valide,
+        )
+    clan_valide, niveau_valide, faction_valide, image_url_valide, erreur_infos = (
+        _resoudre_informations_personnage(
+            clan,
+            niveau,
+            faction,
+            image_url,
+        )
+    )
+    if erreur is None and erreur_infos is not None:
+        erreur = erreur_infos
 
     if erreur:
         return _rendre_formulaire_personnage(
@@ -992,6 +1108,10 @@ def creer_personnage(
             coord_x=coord_x,
             coord_y=coord_y,
             carte_id=carte_id,
+            clan=clan,
+            niveau=niveau,
+            faction=faction,
+            image_url=image_url,
             erreur=erreur,
             status_code=status_code,
             personnage_existant=False,
@@ -1006,6 +1126,10 @@ def creer_personnage(
         carte_id=carte_id_valide,
         utilisateur_id=joueur_id_valide,
         cree_par_utilisateur_id=administrateur.id,
+        clan=clan_valide,
+        niveau=niveau_valide,
+        faction=faction_valide,
+        image_url=image_url_valide,
         coursier=(
             Coursier(grade_id=grade_id_valide)
             if grade_id_valide is not None
@@ -1029,6 +1153,10 @@ def creer_personnage(
             coord_x=coord_x,
             coord_y=coord_y,
             carte_id=carte_id,
+            clan=clan,
+            niveau=niveau,
+            faction=faction,
+            image_url=image_url,
             erreur="Le matricule est déjà utilisé ou une référence n’est plus valide.",
             status_code=409,
             personnage_existant=False,
@@ -1079,6 +1207,10 @@ def formulaire_modifier_personnage(
             if personnage.carte_id is not None
             else ""
         ),
+        clan=personnage.clan or "",
+        niveau=str(personnage.niveau) if personnage.niveau is not None else "",
+        faction=personnage.faction or "",
+        image_url=personnage.image_url or "",
         personnage_id=personnage.id
     )
 
@@ -1094,6 +1226,10 @@ def modifier_personnage(
     coord_x: str = Form(""),
     coord_y: str = Form(""),
     carte_id: str = Form(""),
+    clan: str = Form(""),
+    niveau: str = Form(""),
+    faction: str = Form(""),
+    image_url: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -1124,6 +1260,25 @@ def modifier_personnage(
     )
     if erreur is None and erreur_position is not None:
         erreur = erreur_position
+    if erreur is None:
+        erreur = _verifier_occupation_personnage(
+            db,
+            personnage.id,
+            joueur_id_valide,
+            coord_x_valide,
+            coord_y_valide,
+            carte_id_valide,
+        )
+    clan_valide, niveau_valide, faction_valide, image_url_valide, erreur_infos = (
+        _resoudre_informations_personnage(
+            clan,
+            niveau,
+            faction,
+            image_url,
+        )
+    )
+    if erreur is None and erreur_infos is not None:
+        erreur = erreur_infos
     if (
         erreur is None
         and grade_id_valide is None
@@ -1152,6 +1307,10 @@ def modifier_personnage(
             coord_x=coord_x,
             coord_y=coord_y,
             carte_id=carte_id,
+            clan=clan,
+            niveau=niveau,
+            faction=faction,
+            image_url=image_url,
             personnage_id=personnage.id,
             erreur=erreur,
             status_code=status_code
@@ -1164,6 +1323,10 @@ def modifier_personnage(
     personnage.coord_y = coord_y_valide
     personnage.carte_id = carte_id_valide
     personnage.utilisateur_id = joueur_id_valide
+    personnage.clan = clan_valide
+    personnage.niveau = niveau_valide
+    personnage.faction = faction_valide
+    personnage.image_url = image_url_valide
     if grade_id_valide is None:
         if personnage.coursier is not None:
             db.delete(personnage.coursier)
@@ -1239,6 +1402,86 @@ def lire_carte_administrable(
     db: Session = Depends(get_db)
 ):
     return _donnees_carte(db, _obtenir_carte_administrable(db, code))
+
+
+@router.post("/api/personnages/{personnage_id}/informations")
+def modifier_informations_personnage(
+    personnage_id: int,
+    clan: str = Form(""),
+    niveau: str = Form(""),
+    faction: str = Form(""),
+    image_url: str = Form(""),
+    utilisateur: Utilisateur = Depends(exiger_connexion),
+    db: Session = Depends(get_db),
+):
+    personnage = _obtenir_personnage(db, personnage_id)
+    if not peut_modifier_informations_personnage(utilisateur, personnage, db):
+        raise HTTPException(
+            status_code=403,
+            detail="Vous ne pouvez modifier que les informations de vos personnages.",
+        )
+    clan_valide, niveau_valide, faction_valide, image_url_valide, erreur = (
+        _resoudre_informations_personnage(
+            clan,
+            niveau,
+            faction,
+            image_url,
+        )
+    )
+    if erreur:
+        raise HTTPException(status_code=400, detail=erreur)
+    personnage.clan = clan_valide
+    personnage.niveau = niveau_valide
+    personnage.faction = faction_valide
+    personnage.image_url = image_url_valide
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Les informations n’ont pas pu être enregistrées.")
+    return {"id": personnage.id}
+
+
+@router.get(
+    "/api/cartes/{code}/personnages",
+    dependencies=[Depends(exiger_acces_preparation_itineraires)]
+)
+def lire_personnages_carte(code: str, db: Session = Depends(get_db)):
+    carte = _obtenir_carte_administrable(db, code)
+    personnages = db.scalars(
+        select(Personnage)
+        .options(selectinload(Personnage.compte))
+        .where(
+            Personnage.utilisateur_id.is_not(None),
+            Personnage.carte_id == carte.id,
+            Personnage.coord_x.is_not(None),
+            Personnage.coord_y.is_not(None),
+        )
+    ).all()
+    resultat = []
+    for personnage in personnages:
+        image_url = personnage.image_url
+        groupe = famille_portrait(image_url)
+        if (
+            not personnage.clan
+            or not image_url
+            or not portrait_est_autorise(personnage.clan, image_url)
+        ):
+            image_url = PORTRAIT_DEFAULT
+            groupe = None
+        resultat.append({
+            "id": personnage.id,
+            "nom": personnage.nom,
+            "matricule": personnage.matricule,
+            "x": personnage.coord_x,
+            "y": personnage.coord_y,
+            "clan": personnage.clan,
+            "niveau": personnage.niveau,
+            "faction": personnage.faction,
+            "image_url": image_url,
+            "famille": groupe,
+        })
+    return {"personnages": resultat}
 
 
 @router.put(

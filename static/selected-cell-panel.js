@@ -8,6 +8,7 @@ export function createSelectedCellPanel(panel) {
     const selectedTerrain = panel.querySelector("#selected-cell-terrain");
     const selectedCost = panel.querySelector("#selected-cell-cost");
     const selectedVariant = panel.querySelector("#selected-cell-variant");
+    const selectedOccupant = panel.querySelector("#selected-cell-occupant");
     if (!(selectedX instanceof HTMLOutputElement)
         || !(selectedY instanceof HTMLOutputElement)
         || !(selectedTerrain instanceof HTMLOutputElement)
@@ -24,5 +25,27 @@ export function createSelectedCellPanel(panel) {
         selectedVariant.textContent = details?.variant == null
             ? "—"
             : String(details.variant);
+        if (selectedOccupant) {
+            const occupant = details?.occupant;
+            selectedOccupant.replaceChildren();
+            if (!occupant) {
+                selectedOccupant.textContent = "Aucune";
+                return;
+            }
+
+            if (panel.dataset.canViewCharacter === "true") {
+                const link = document.createElement("a");
+                link.href = `/admin/personnages/${encodeURIComponent(occupant.id)}`;
+                link.textContent = occupant.nom;
+                selectedOccupant.append(link);
+            } else {
+                selectedOccupant.append(
+                    document.createTextNode(occupant.nom)
+                );
+            }
+            selectedOccupant.append(
+                document.createTextNode(` [${occupant.matricule}]`)
+            );
+        }
     };
 }

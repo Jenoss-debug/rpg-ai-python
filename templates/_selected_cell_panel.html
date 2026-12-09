@@ -1,5 +1,6 @@
 <section
     class="canvas-overlay-panel canvas-overlay-panel--bottom-right map-cell-details"
+    data-can-view-character="{{ 'true' if utilisateur.role == 'admin' else 'false' }}"
     aria-live="polite"
     aria-atomic="true"
 >
@@ -14,5 +15,9 @@
         <dd><output id="selected-cell-cost">—</output></dd>
         <dt>Variante</dt>
         <dd><output id="selected-cell-variant">—</output></dd>
+        {% if show_character_occupant %}
+        <dt>Occupée par :</dt>
+        <dd><span id="selected-cell-occupant">Aucune</span></dd>
+        {% endif %}
     </dl>
 </section>
