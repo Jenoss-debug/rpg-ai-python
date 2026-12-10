@@ -18,9 +18,11 @@ import {
     getTerrainVariants,
     TERRAIN_CATALOG
 } from "./terrain-catalog.js";
+import { createCharacterMovement } from "./character-movement.js";
 
 const canvas = document.getElementById("route-grid");
 const coordinatesToggle = document.getElementById("show-coordinates");
+const movementPanel = document.getElementById("character-movement-panel");
 const mapSelector = document.getElementById("route-map-selector");
 const overlays = document.querySelector(".canvas-overlays");
 const loadStatus = document.getElementById("route-map-load-status");
@@ -45,6 +47,7 @@ const resetRouteButton = document.getElementById("route-reset");
 if (canvas instanceof HTMLCanvasElement) {
     if (
         !(mapSelector instanceof HTMLSelectElement)
+        || !(movementPanel instanceof HTMLElement)
         || !(loadStatus instanceof HTMLElement)
         || !(routeControls instanceof HTMLElement)
         || !(pointPicker instanceof HTMLElement)
@@ -514,6 +517,9 @@ if (canvas instanceof HTMLCanvasElement) {
             showCoordinates: coordinatesToggle?.checked ?? false,
             interactionMode: {
                 onCellClick(cell, event, api) {
+                    if (characterMovement.handleDestinationClick(cell)) {
+                        return;
+                    }
                     api.setSelectedCell(cell, event);
                     if (!cell || !routeState.activePoint) {
                         return;
@@ -617,10 +623,34 @@ if (canvas instanceof HTMLCanvasElement) {
                 }
             },
             onSelectionChange(cell) {
-                updateSelectedCellPanel(cell, getCellDetails(cell));
+                const details = getCellDetails(cell);
+                characterMovement.setSelectedCharacter(details?.occupant);
+                updateSelectedCellPanel(cell, details);
             }
         });
     }
+
+    function updateCharacterAfterMovement(character, previousCharacter) {
+        charactersByCell.delete(`${previousCharacter.x};${previousCharacter.y}`);
+        if (character.plan === routeState.mapCode) {
+            charactersByCell.set(`${character.x};${character.y}`, character);
+        }
+        characterLayer.setPersonnages(Array.from(charactersByCell.values()));
+
+        if (character.plan === routeState.mapCode) {
+            grid?.setSelectedCell({ x: character.x, y: character.y });
+        } else {
+            grid?.setSelectedCell(null);
+            characterMovement.setSelectedCharacter(null);
+            grid?.redraw();
+        }
+    }
+
+    const characterMovement = createCharacterMovement(movementPanel, {
+        getCurrentMapCode: () => routeState.mapCode,
+        getCharactersByCell: () => charactersByCell,
+        onCharacterMoved: updateCharacterAfterMovement
+    });
 
     async function loadMap(code) {
         const previousMapCode = routeState.mapCode;
@@ -704,6 +734,7 @@ if (canvas instanceof HTMLCanvasElement) {
             coordinateX.max = String(mapData.largeur - 1);
             coordinateY.max = String(mapData.hauteur - 1);
             mapSelector.value = code;
+            characterMovement.setSelectedCharacter(null);
             updateSelectedCellPanel(null, null);
             confirmPointButton.disabled = false;
             showPointPicker("start");

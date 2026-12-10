@@ -1064,6 +1064,25 @@ input[type="radio"] {
     bottom: 12px;
 }
 
+.map-character-panels {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    max-width: calc(100% - 24px);
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.45rem;
+    pointer-events: none;
+}
+
+.map-character-panels > * {
+    position: relative;
+    inset: auto;
+    max-width: 100%;
+    pointer-events: auto;
+}
+
 .canvas-overlay-panel--bottom-left {
     bottom: 12px;
     left: 12px;
@@ -1101,6 +1120,13 @@ input[type="radio"] {
 .map-save-panel button:disabled {
     cursor: not-allowed;
     opacity: 0.6;
+}
+
+.map-save-panel #admin-map-save {
+    align-self: center;
+    min-height: 34px;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.78rem;
 }
 
 .map-editor-panel {
@@ -1331,6 +1357,200 @@ input[type="radio"] {
 
 .canvas-overlay-panel.map-cell-details {
     padding: 0.45rem 0.6rem;
+    max-height: min(34vh, 240px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.character-movement-shell {
+    display: flex;
+    width: min(280px, calc(100vw - 24px));
+    max-width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    pointer-events: none;
+}
+
+.character-movement-shell[hidden] {
+    display: none;
+}
+
+.character-movement-shell > .canvas-overlay-panel {
+    position: relative;
+    inset: auto;
+    max-width: 100%;
+    pointer-events: auto;
+}
+
+.character-movement-trigger {
+    align-self: flex-end;
+    width: min(185px, 100%);
+    min-height: 32px;
+    padding: 0.3rem 0.55rem;
+    border-color: var(--color-leather);
+    background: var(--color-gold);
+    color: #fffaf0;
+    font-size: 0.74rem;
+}
+
+.character-movement-trigger,
+.character-movement-map-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.character-movement-pointer {
+    width: 0.9rem;
+    height: 0.9rem;
+    flex: 0 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.character-movement-panel {
+    display: grid;
+    width: 100%;
+    max-height: min(42vh, 360px);
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.character-movement-panel[hidden] {
+    display: none;
+}
+
+.character-movement-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+}
+
+.character-movement-heading h2 {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 0.76rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.character-movement-close {
+    width: 1.5rem;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-ink);
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.character-movement-close:hover {
+    border-color: var(--color-border);
+    background: rgba(112, 70, 56, 0.1);
+    color: var(--color-wood);
+}
+
+.character-movement-form[hidden],
+.character-movement-trigger[hidden] {
+    display: none;
+}
+
+.character-movement-form {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    font-size: 0.72rem;
+}
+
+.character-movement-coordinate-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 0.3rem;
+}
+
+.character-movement-coordinate-fields label,
+.character-movement-plan {
+    display: grid;
+    min-width: 0;
+    gap: 0.1rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.character-movement-panel .character-movement-coordinate-fields input {
+    width: 100%;
+    min-width: 0;
+    min-height: 1.55rem;
+    padding: 0.1rem 0.3rem;
+    font-size: 0.75rem;
+}
+
+.character-movement-plan select {
+    width: 100%;
+    min-width: 0;
+    min-height: 1.8rem;
+    padding: 0.2rem 0.3rem;
+    font-size: 0.75rem;
+}
+
+.character-movement-coordinate-fields button,
+.character-movement-placement button {
+    min-height: 1.8rem;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.7rem;
+}
+
+.character-movement-plan {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.character-movement-map-hint {
+    justify-content: flex-start;
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.3;
+}
+
+.character-movement-readonly {
+    margin: 0;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.72rem;
+    line-height: 1.3;
+}
+
+.character-movement-panel #character-movement-status {
+    margin: 0;
+    font-size: 0.7rem;
+    line-height: 1.3;
+}
+
+.character-movement-panel #character-movement-status:empty,
+.character-movement-readonly:empty {
+    display: none;
+}
+
+.character-movement-panel [data-state="error"] {
+    color: var(--color-danger);
+}
+
+.character-movement-panel [data-state="success"] {
+    color: var(--color-green);
 }
 
 .map-cell-details h2 {
@@ -1778,16 +1998,30 @@ body.map-canvas-page .route-grid-frame {
         bottom: 6px;
     }
 
+    .map-character-panels {
+        right: 6px;
+        bottom: 6px;
+        max-width: calc(100% - 12px);
+    }
+
     .canvas-overlay-panel--bottom-left {
         bottom: 6px;
         left: 6px;
     }
 
-    body.map-canvas-page .admin-map .canvas-overlay-panel.map-cell-details {
+    body.map-canvas-page .admin-map .map-character-panels {
         top: 148px;
         right: 6px;
         bottom: auto;
-        width: min(185px, calc(100% - 12px));
+        width: auto;
+    }
+
+    body.map-canvas-page .admin-map .character-movement-shell {
+        width: min(280px, calc(100vw - 12px));
+    }
+
+    body.map-canvas-page .admin-map .map-cell-details {
+        width: min(185px, calc(100vw - 12px));
     }
 
     .map-editor-panel {

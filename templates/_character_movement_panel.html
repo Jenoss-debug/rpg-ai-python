@@ -1,0 +1,75 @@
+<div
+    id="character-movement-panel"
+    class="character-movement-shell"
+    data-can-move="{{ 'true' if utilisateur.role == 'admin' else 'false' }}"
+    aria-live="polite"
+    aria-atomic="true"
+    hidden
+>
+    {% if utilisateur.role == "admin" %}
+    <button
+        id="character-movement-open"
+        class="canvas-overlay-panel character-movement-trigger"
+        type="button"
+        aria-controls="character-movement-menu"
+        aria-expanded="false"
+    >
+        <svg class="character-movement-pointer" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+            <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+            <circle cx="12" cy="10" r="2.5"></circle>
+        </svg>
+        <span>Déplacer le personnage</span>
+    </button>
+    <section
+        id="character-movement-menu"
+        class="canvas-overlay-panel character-movement-panel"
+        hidden
+    >
+        <header class="character-movement-heading">
+            <h2 id="character-movement-title"></h2>
+            <button
+                id="character-movement-close"
+                class="character-movement-close"
+                type="button"
+                aria-label="Fermer le menu de déplacement"
+                title="Fermer"
+            >×</button>
+        </header>
+        <form id="character-movement-form" class="character-movement-form">
+            <div class="character-movement-coordinate-fields">
+                <label for="character-movement-x">
+                    X
+                    <input id="character-movement-x" type="number" min="0" step="1" required>
+                </label>
+                <label for="character-movement-y">
+                    Y
+                    <input id="character-movement-y" type="number" min="0" step="1" required>
+                </label>
+                <button type="submit">Valider</button>
+            </div>
+            <label class="character-movement-plan" for="character-movement-plan">
+                Plan
+                <select id="character-movement-plan">
+                    {% for carte in cartes %}
+                    <option
+                        value="{{ carte.code }}"
+                        data-width="{{ carte.largeur }}"
+                        data-height="{{ carte.hauteur }}"
+                    >{{ carte.nom }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+        </form>
+        <p id="character-movement-status" role="status" aria-live="polite"></p>
+        <p class="character-movement-map-hint">
+            <svg class="character-movement-pointer" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+                <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+                <circle cx="12" cy="10" r="2.5"></circle>
+            </svg>
+            <span>Ou cliquez sur une case libre pour placer sur la carte.</span>
+        </p>
+    </section>
+    {% else %}
+    <p id="character-movement-status" class="character-movement-readonly" role="status"></p>
+    {% endif %}
+</div>

@@ -36,16 +36,15 @@ export function createSelectedCellPanel(panel) {
             if (panel.dataset.canViewCharacter === "true") {
                 const link = document.createElement("a");
                 link.href = `/admin/personnages/${encodeURIComponent(occupant.id)}`;
-                link.textContent = occupant.nom;
+                link.textContent = `${occupant.nom} [${occupant.matricule}]`;
                 selectedOccupant.append(link);
             } else {
                 selectedOccupant.append(
-                    document.createTextNode(occupant.nom)
+                    document.createTextNode(
+                        `${occupant.nom} [${occupant.matricule}]`
+                    )
                 );
             }
-            selectedOccupant.append(
-                document.createTextNode(` [${occupant.matricule}]`)
-            );
         }
     };
 }

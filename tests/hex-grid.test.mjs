@@ -106,6 +106,145 @@ function createRecordingContext() {
     };
 }
 
+await test("new grids center their geometry after canvas sizing", () => {
+    let activeResizeObserver;
+    class TestCanvas {
+        constructor() {
+            this.listeners = new Map();
+            this.bounds = {
+                left: 20,
+                top: 30,
+                right: 20,
+                bottom: 30,
+                width: 0,
+                height: 0
+            };
+            this.transforms = [];
+            this.context = createRecordingContext();
+            this.context.setTransform = (...transform) => {
+                this.transforms.push(transform);
+            };
+        }
+
+        getContext() {
+            return this.context;
+        }
+
+        getBoundingClientRect() {
+            return this.bounds;
+        }
+
+        addEventListener(type, listener) {
+            const listeners = this.listeners.get(type) ?? [];
+            listeners.push(listener);
+            this.listeners.set(type, listeners);
+        }
+
+        setPointerCapture() {}
+
+        setSize(width, height) {
+            this.bounds = {
+                ...this.bounds,
+                width,
+                height,
+                right: this.bounds.left + width,
+                bottom: this.bounds.top + height
+            };
+        }
+
+        emit(type, event) {
+            for (const listener of this.listeners.get(type) ?? []) {
+                listener(event);
+            }
+        }
+    }
+
+    moduleContext.HTMLCanvasElement = TestCanvas;
+    moduleContext.AbortController = AbortController;
+    moduleContext.window = { devicePixelRatio: 1 };
+    moduleContext.ResizeObserver = class {
+        constructor(callback) {
+            this.callback = callback;
+            activeResizeObserver = this;
+        }
+
+        observe() {}
+        disconnect() {}
+    };
+
+    const cases = [
+        { columns: 4, rows: 3, orientation: "flat" },
+        { columns: 22, rows: 14, orientation: "flat" },
+        { columns: 3, rows: 2, orientation: "pointy" },
+        { columns: 20, rows: 17, orientation: "pointy" }
+    ];
+
+    for (const gridOptions of cases) {
+        const canvas = new TestCanvas();
+        const grid = hex.createHexGrid(canvas, {
+            ...gridOptions,
+            hexRadius: 42
+        });
+        canvas.setSize(640, 420);
+        activeResizeObserver.callback();
+
+        const [, , , scaleY, offsetX, offsetY] = canvas.transforms.at(-1);
+        const bounds = hex.getHexGridBounds(
+            gridOptions.columns,
+            gridOptions.rows,
+            42,
+            gridOptions.orientation
+        );
+        const centerX = (bounds.left + bounds.right) / 2;
+        const centerY = (bounds.top + bounds.bottom) / 2;
+        assert.equal(scaleY, 0.45);
+        assert.equal(offsetX + centerX * scaleY, 320);
+        assert.equal(offsetY + centerY * scaleY, 210);
+        grid.dispose();
+    }
+
+    const canvas = new TestCanvas();
+    const grid = hex.createHexGrid(canvas, {
+        columns: 30,
+        rows: 25,
+        orientation: "flat",
+        hexRadius: 42
+    });
+    canvas.setSize(640, 420);
+    activeResizeObserver.callback();
+
+    const pointerEvent = (clientX, clientY) => ({
+        button: 0,
+        pointerId: 1,
+        clientX,
+        clientY,
+        offsetX: clientX - canvas.bounds.left,
+        offsetY: clientY - canvas.bounds.top,
+        preventDefault() {}
+    });
+    canvas.emit("pointerdown", pointerEvent(120, 130));
+    canvas.emit("pointermove", pointerEvent(140, 140));
+    canvas.emit("pointerup", pointerEvent(140, 140));
+
+    const [, , , scaleY, offsetX, offsetY] = canvas.transforms.at(-1);
+    const bounds = hex.getHexGridBounds(30, 25, 42, "flat");
+    assert.equal(scaleY, 0.45);
+    assert.equal(offsetX + ((bounds.left + bounds.right) / 2) * scaleY, 340);
+    assert.equal(offsetY + ((bounds.top + bounds.bottom) / 2) * scaleY, 220);
+
+    canvas.emit("wheel", {
+        deltaY: -1,
+        offsetX: 200,
+        offsetY: 150,
+        clientX: 220,
+        clientY: 180,
+        preventDefault() {}
+    });
+    const [, , , zoomedScaleY] = canvas.transforms.at(-1);
+    assert.equal(zoomedScaleY, 0.45 * 1.15);
+    grid.dispose();
+});
+
 function getCost(availableCells, cell) {
     const terrain = availableCells.get(`${cell.x};${cell.y}`);
     if (!terrain) {

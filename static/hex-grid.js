@@ -951,6 +951,7 @@ export function createHexGrid(canvas, options = {}) {
     let width = 0;
     let height = 0;
     let pixelRatio = 1;
+    let initiallyCentered = false;
     let zoom = Math.max(
         minZoom,
         Math.min(maxZoom, options.initialZoom ?? INITIAL_ZOOM)
@@ -1096,6 +1097,11 @@ export function createHexGrid(canvas, options = {}) {
             return;
         }
 
+        if (!initiallyCentered) {
+            offsetX = width / 2 - ((mapLeft + mapRight) / 2) * zoom;
+            offsetY = height / 2 - ((mapTop + mapBottom) / 2) * zoom;
+            initiallyCentered = true;
+        }
         constrainOffsets();
         pixelRatio = window.devicePixelRatio || 1;
         canvas.width = Math.round(width * pixelRatio);

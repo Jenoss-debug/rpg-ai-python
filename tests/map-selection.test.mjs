@@ -113,6 +113,7 @@ function createRuntime(page) {
         page === "admin" ? "admin-map-grid" : "route-grid",
         HTMLCanvasElement
     );
+    addElement("character-movement-panel");
     const mapSelector = addElement(
         page === "admin" ? "admin-map-selector" : "route-map-selector",
         class extends HTMLSelectElement {
@@ -130,6 +131,9 @@ function createRuntime(page) {
     const fetchCalls = [];
     const selectedCellUpdates = [];
     const drawEvents = [];
+    const movementControllers = [];
+    const destinationClicks = [];
+    const characterSets = [];
     const globals = {
         gridCalls,
         routeCalls,
@@ -138,6 +142,9 @@ function createRuntime(page) {
         fetchCalls,
         selectedCellUpdates,
         drawEvents,
+        movementControllers,
+        destinationClicks,
+        characterSets,
         HTMLCanvasElement,
         HTMLButtonElement,
         HTMLInputElement,
@@ -236,7 +243,11 @@ function createRuntime(page) {
         roadOrientations,
         fetchCalls,
         selectedCellUpdates,
-        drawEvents
+        drawEvents,
+        movementControllers,
+        destinationClicks,
+        characterSets,
+        modeButtons
     };
 }
 
@@ -260,6 +271,7 @@ function moduleSource(specifier, runtime) {
             };
             export function createHexGrid(canvas, options) {
                 globalThis.gridCalls.push(options);
+                let selectedCell = null;
                 options.onMapOverlay?.(drawContext, {
                     hexRadius: options.hexRadius ?? 42,
                     orientation: options.orientation
@@ -273,8 +285,11 @@ function moduleSource(specifier, runtime) {
                         });
                     },
                     setCoordinatesVisible() {},
-                    setSelectedCell() {},
-                    getSelectedCell() { return null; }
+                    setSelectedCell(cell) {
+                        selectedCell = cell;
+                        options.onSelectionChange?.(cell);
+                    },
+                    getSelectedCell() { return selectedCell; }
                 };
             }
             export function drawDesertTexture() {}
@@ -290,6 +305,34 @@ function moduleSource(specifier, runtime) {
             export function drawPlainMarks() {}
             export function drawSnowTexture() {}
             export function traceHexagonPath() {}
+        `;
+    }
+    if (specifier === "./character-movement.js") {
+        return `
+            export function createCharacterMovement(panel, options) {
+                const controller = {
+                    enabled: true,
+                    selecting: false,
+                    selectedCharacter: null,
+                    setSelectedCharacter(character) {
+                        this.selectedCharacter = character ?? null;
+                    },
+                    isSaving() {
+                        return this.saving ?? false;
+                    },
+                    setEnabled(enabled) {
+                        this.enabled = enabled;
+                        if (!enabled) this.selecting = false;
+                    },
+                    handleDestinationClick(cell) {
+                        globalThis.destinationClicks.push(cell);
+                        return this.enabled && this.selecting;
+                    },
+                    onCharacterMoved: options.onCharacterMoved
+                };
+                globalThis.movementControllers.push(controller);
+                return controller;
+            }
         `;
     }
     if (specifier === "./selected-cell-panel.js") {
@@ -318,11 +361,15 @@ function moduleSource(specifier, runtime) {
     if (specifier === "./character-layer.js") {
         return `
             export function createCharacterLayer() {
+                let personnages = [];
                 return {
                     setRedraw() {},
-                    setPersonnages() {},
+                    setPersonnages(next) {
+                        personnages = next;
+                        globalThis.characterSets.push(next);
+                    },
                     clear() {},
-                    getPersonnages() { return []; },
+                    getPersonnages() { return personnages; },
                     draw() { globalThis.drawEvents.push("characters"); }
                 };
             }
@@ -388,12 +435,61 @@ await test("route planner switches maps, dimensions, orientation, and route data
 
     const getInput = (id) => runtime.elements.get(id);
     const initialGrid = runtime.gridCalls[0];
+    const movementController = runtime.movementControllers[0];
+    let normalSelectionCalls = 0;
+    movementController.selecting = true;
+    initialGrid.interactionMode.onCellClick(
+        { x: 2, y: 1 },
+        {},
+        { setSelectedCell() { normalSelectionCalls += 1; } }
+    );
+    assert.equal(normalSelectionCalls, 0);
+    assert.deepEqual(runtime.destinationClicks.at(-1), { x: 2, y: 1 });
+    movementController.selecting = false;
+    initialGrid.interactionMode.onCellClick(
+        { x: 0, y: 0 },
+        {},
+        { setSelectedCell() { normalSelectionCalls += 1; } }
+    );
+    assert.equal(normalSelectionCalls, 1);
     initialGrid.onSelectionChange({ x: 1, y: 1 });
     assert.deepEqual(
         runtime.selectedCellUpdates.at(-1).details.occupant,
         { id: 7, nom: "Ba", matricule: "121", x: 1, y: 1,
             image_url: "/static/images/LogoMR03.png", famille: null }
     );
+    const previousCharacter = {
+        id: 7,
+        nom: "Ba",
+        matricule: "121",
+        x: 1,
+        y: 1
+    };
+    const movedCharacter = {
+        ...previousCharacter,
+        x: 2,
+        y: 1,
+        plan: "terres_neutres"
+    };
+    movementController.onCharacterMoved(movedCharacter, previousCharacter);
+    const updatedTokens = runtime.characterSets.at(-1);
+    assert.equal(updatedTokens.length, 1);
+    assert.equal(updatedTokens[0].id, 7);
+    assert.equal(updatedTokens[0].x, 2);
+    assert.equal(updatedTokens[0].y, 1);
+    assert.equal(runtime.selectedCellUpdates.at(-1).cell.x, 2);
+    assert.equal(runtime.selectedCellUpdates.at(-1).cell.y, 1);
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant.x, 2);
+    const characterOnAnotherPlan = {
+        ...movedCharacter,
+        x: 1,
+        y: 1,
+        plan: "enfer"
+    };
+    movementController.onCharacterMoved(characterOnAnotherPlan, movedCharacter);
+    assert.equal(runtime.characterSets.at(-1).length, 0);
+    assert.equal(movementController.selectedCharacter, null);
+    assert.equal(runtime.selectedCellUpdates.at(-1).details, null);
     initialGrid.onSelectionChange({ x: 0, y: 0 });
     assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
     initialGrid.interactionMode.onCellClick(
@@ -480,6 +576,17 @@ await test("route planner switches maps, dimensions, orientation, and route data
     assert.ok(activeMapMarkers.some(
         (marker) => marker.point.x === 2 && marker.point.y === 1
     ));
+
+    for (const code of ["paradis", "limbes", "terres_neutres"]) {
+        runtime.mapSelector.value = code;
+        await runtime.mapSelector.emit("change");
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.ok(runtime.fetchCalls.includes(`/api/admin/cartes/${code}`));
+        assert.equal(
+            runtime.gridCalls.at(-1).orientation,
+            code === "terres_neutres" ? "flat" : "pointy"
+        );
+    }
 });
 
 await test("admin map editor switches to the selected map orientation", async () => {
@@ -493,12 +600,62 @@ await test("admin map editor switches to the selected map orientation", async ()
     assert.equal(runtime.gridCalls[0].orientation, "flat");
     assert.equal(runtime.gridCalls[0].columns, 4);
     assert.equal(runtime.gridCalls[0].rows, 3);
+    const movementController = runtime.movementControllers[0];
+    movementController.saving = true;
+    await runtime.modeButtons[1].emit("click");
+    assert.equal(movementController.enabled, true);
+    movementController.saving = false;
+    movementController.selecting = true;
+    await runtime.modeButtons[1].emit("click");
+    assert.equal(movementController.enabled, false);
+    assert.equal(movementController.selecting, false);
+    let ordinaryEditClick = 0;
+    runtime.gridCalls[0].interactionMode.onCellClick(
+        { x: 1, y: 1 },
+        {},
+        { setSelectedCell() { ordinaryEditClick += 1; } }
+    );
+    assert.equal(ordinaryEditClick, 1);
+    await runtime.modeButtons[0].emit("click");
+    assert.equal(movementController.enabled, true);
     runtime.gridCalls[0].onSelectionChange({ x: 1, y: 1 });
     assert.deepEqual(
         runtime.selectedCellUpdates.at(-1).details.occupant,
         { id: 7, nom: "Ba", matricule: "121", x: 1, y: 1,
             image_url: "/static/images/LogoMR03.png", famille: null }
     );
+    const previousCharacter = {
+        id: 7,
+        nom: "Ba",
+        matricule: "121",
+        x: 1,
+        y: 1
+    };
+    const movedCharacter = {
+        ...previousCharacter,
+        x: 2,
+        y: 1,
+        plan: "terres_neutres"
+    };
+    movementController.onCharacterMoved(movedCharacter, previousCharacter);
+    const updatedTokens = runtime.characterSets.at(-1);
+    assert.equal(updatedTokens.length, 1);
+    assert.equal(updatedTokens[0].id, 7);
+    assert.equal(updatedTokens[0].x, 2);
+    assert.equal(updatedTokens[0].y, 1);
+    assert.equal(runtime.selectedCellUpdates.at(-1).cell.x, 2);
+    assert.equal(runtime.selectedCellUpdates.at(-1).cell.y, 1);
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant.x, 2);
+    const characterOnAnotherPlan = {
+        ...movedCharacter,
+        x: 1,
+        y: 1,
+        plan: "enfer"
+    };
+    movementController.onCharacterMoved(characterOnAnotherPlan, movedCharacter);
+    assert.equal(runtime.characterSets.at(-1).length, 0);
+    assert.equal(movementController.selectedCharacter, null);
+    assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
     runtime.gridCalls[0].onSelectionChange({ x: 0, y: 0 });
     assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
 
@@ -512,7 +669,19 @@ await test("admin map editor switches to the selected map orientation", async ()
     runtime.gridCalls[1].onSelectionChange({ x: 1, y: 1 });
     assert.equal(runtime.selectedCellUpdates.at(-1).details.occupant, null);
     assert.equal(runtime.elements.get("admin-map-name").textContent, "Enfer");
-    assert.deepEqual(runtime.roadOrientations, ["flat", "pointy"]);
+    assert.ok(runtime.roadOrientations.includes("flat"));
+    assert.equal(runtime.roadOrientations.at(-1), "pointy");
+
+    for (const code of ["paradis", "limbes", "terres_neutres"]) {
+        runtime.mapSelector.value = code;
+        await runtime.mapSelector.emit("change");
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.ok(runtime.fetchCalls.includes(`/api/admin/cartes/${code}`));
+        assert.equal(
+            runtime.gridCalls.at(-1).orientation,
+            code === "terres_neutres" ? "flat" : "pointy"
+        );
+    }
 });
 
 console.log("Map selection integration checks completed.");

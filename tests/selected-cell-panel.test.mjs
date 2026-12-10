@@ -77,8 +77,8 @@ updateAdminPanel(
 const adminOccupant = adminPanel.outputs.get("#selected-cell-occupant");
 assert.equal(adminOccupant.children[0].tagName, "a");
 assert.equal(adminOccupant.children[0].href, "/admin/personnages/8");
-assert.equal(adminOccupant.children[0].textContent, "Ba");
-assert.equal(adminOccupant.children[1].textContent, " [121]");
+assert.equal(adminOccupant.children.length, 1);
+assert.equal(adminOccupant.children[0].textContent, "Ba [121]");
 
 updateAdminPanel({ x: 0, y: 0 }, { occupant: null });
 assert.equal(adminOccupant.textContent, "Aucune");
@@ -96,7 +96,7 @@ assert.equal(
     playerOccupant.children.some((child) => child.tagName === "a"),
     false
 );
-assert.equal(playerOccupant.children[0].textContent, "Ba");
-assert.equal(playerOccupant.children[1].textContent, " [121]");
+assert.equal(playerOccupant.children.length, 1);
+assert.equal(playerOccupant.children[0].textContent, "Ba [121]");
 
 console.log("Selected-cell occupant display and permission-aware link checks passed.");

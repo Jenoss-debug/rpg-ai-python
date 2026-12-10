@@ -146,6 +146,13 @@ def _verifier_occupation_personnage(
         or carte_id is None
     ):
         return None
+    carte_verrouillee = db.scalar(
+        select(Carte.id)
+        .where(Carte.id == carte_id)
+        .with_for_update()
+    )
+    if carte_verrouillee is None:
+        return "Le plan sélectionné n’est plus disponible."
     requete = (
         select(Personnage.id)
         .where(
@@ -415,6 +422,21 @@ class CarteAvecCases(BaseModel):
     largeur: int
     hauteur: int
     cases: list[CasePeinte]
+
+
+class PositionPersonnage(BaseModel):
+    x: int = Field(strict=True, ge=0)
+    y: int = Field(strict=True, ge=0)
+    plan: str = Field(strict=True, min_length=1, max_length=40)
+
+
+class PositionPersonnageEnregistree(BaseModel):
+    id: int
+    nom: str
+    matricule: str
+    x: int
+    y: int
+    plan: str
 
 
 def _est_meme_origine(request: Request) -> bool:
@@ -1482,6 +1504,86 @@ def lire_personnages_carte(code: str, db: Session = Depends(get_db)):
             "famille": groupe,
         })
     return {"personnages": resultat}
+
+
+@router.patch(
+    "/api/personnages/{personnage_id}/position",
+    response_model=PositionPersonnageEnregistree,
+    dependencies=[Depends(exiger_admin)]
+)
+def deplacer_personnage(
+    personnage_id: int,
+    position: PositionPersonnage,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    if not _est_meme_origine(request):
+        raise HTTPException(
+            status_code=403,
+            detail="Origine de la requête non autorisée."
+        )
+    if position.plan not in CARTES_ADMINISTRABLES:
+        raise HTTPException(status_code=404, detail="Plan introuvable.")
+
+    personnage = db.scalar(
+        select(Personnage)
+        .where(Personnage.id == personnage_id)
+        .with_for_update()
+    )
+    if personnage is None:
+        raise HTTPException(status_code=404, detail="Personnage introuvable.")
+
+    carte = db.scalar(
+        select(Carte)
+        .where(Carte.code == position.plan)
+        .with_for_update()
+    )
+    if carte is None:
+        db.rollback()
+        raise HTTPException(status_code=404, detail="Plan introuvable.")
+
+    coord_x, coord_y, carte_id, erreur = _resoudre_position_personnage(
+        db,
+        str(position.x),
+        str(position.y),
+        str(carte.id)
+    )
+    if erreur:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=erreur)
+
+    erreur_occupation = _verifier_occupation_personnage(
+        db,
+        personnage.id,
+        personnage.utilisateur_id,
+        coord_x,
+        coord_y,
+        carte_id
+    )
+    if erreur_occupation:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=erreur_occupation)
+
+    personnage.coord_x = coord_x
+    personnage.coord_y = coord_y
+    personnage.carte_id = carte_id
+    resultat = {
+        "id": personnage.id,
+        "nom": personnage.nom,
+        "matricule": personnage.matricule,
+        "x": coord_x,
+        "y": coord_y,
+        "plan": carte.code
+    }
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Le déplacement n’a pas pu être enregistré."
+        )
+    return resultat
 
 
 @router.put(

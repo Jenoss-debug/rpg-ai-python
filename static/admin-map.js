@@ -15,9 +15,11 @@ import {
     getTerrainVariants,
     TERRAIN_CATALOG
 } from "./terrain-catalog.js";
+import { createCharacterMovement } from "./character-movement.js";
 
 const canvas = document.getElementById("admin-map-grid");
 const coordinatesToggle = document.getElementById("admin-map-show-coordinates");
+const movementPanel = document.getElementById("character-movement-panel");
 const overlays = document.querySelector(".canvas-overlays");
 const mapSelector = document.getElementById("admin-map-selector");
 const mapName = document.getElementById("admin-map-name");
@@ -33,6 +35,7 @@ const saveStatus = document.getElementById("admin-map-save-status");
 if (canvas instanceof HTMLCanvasElement) {
     if (
         !(mapSelector instanceof HTMLSelectElement)
+        || !(movementPanel instanceof HTMLElement)
         || !(mapName instanceof HTMLElement)
         || !(terrainTools instanceof HTMLElement)
         || !(terrainPicker instanceof HTMLElement)
@@ -72,6 +75,7 @@ if (canvas instanceof HTMLCanvasElement) {
     let selectedTerrainCode = null;
     let selectedVariant = null;
     let leftShiftPressed = false;
+    let characterMovement;
     const characterLayer = createCharacterLayer();
     characterLayer.setRedraw(() => grid?.redraw());
 
@@ -164,7 +168,11 @@ if (canvas instanceof HTMLCanvasElement) {
     }
 
     function setMode(mode) {
+        if (mode === "edition" && characterMovement?.isSaving()) {
+            return;
+        }
         currentMode = mode;
+        characterMovement?.setEnabled(mode !== "edition");
         terrainTools.hidden = mode !== "edition";
         if (mode === "edition") {
             characterLayer.clear();
@@ -298,6 +306,9 @@ if (canvas instanceof HTMLCanvasElement) {
                         : "pan";
                 },
                 onCellClick(cell, event, api) {
+                    if (characterMovement.handleDestinationClick(cell)) {
+                        return;
+                    }
                     if (currentMode === "edition" && selectedTerrainCode) {
                         paintCell(cell, event, api);
                     } else {
@@ -386,10 +397,39 @@ if (canvas instanceof HTMLCanvasElement) {
                 }
             },
             onSelectionChange(cell) {
-                updateSelectedCellPanel(cell, getCellDetails(cell));
+                const details = getCellDetails(cell);
+                characterMovement.setSelectedCharacter(details?.occupant);
+                updateSelectedCellPanel(cell, details);
             }
         });
     }
+
+    function updateCharacterAfterMovement(character, previousCharacter) {
+        charactersByCell.delete(getCellKey(previousCharacter));
+        if (character.plan === currentMapCode) {
+            charactersByCell.set(getCellKey(character), character);
+        }
+        characterLayer.setPersonnages(Array.from(charactersByCell.values()));
+        if (currentMode === "edition") {
+            characterLayer.clear();
+        }
+
+        if (character.plan === currentMapCode) {
+            grid?.setSelectedCell({ x: character.x, y: character.y });
+        } else {
+            const selectedCell = grid?.getSelectedCell() ?? null;
+            const details = getCellDetails(selectedCell);
+            updateSelectedCellPanel(selectedCell, details);
+            characterMovement.setSelectedCharacter(details?.occupant);
+            grid?.redraw();
+        }
+    }
+
+    characterMovement = createCharacterMovement(movementPanel, {
+        getCurrentMapCode: () => currentMapCode,
+        getCharactersByCell: () => charactersByCell,
+        onCharacterMoved: updateCharacterAfterMovement
+    });
 
     coordinatesToggle?.addEventListener("change", () => {
         grid?.setCoordinatesVisible(coordinatesToggle.checked);
@@ -505,6 +545,7 @@ if (canvas instanceof HTMLCanvasElement) {
             grid?.dispose();
             grid = nextGrid;
             currentMapCode = mapData.code;
+            characterMovement.setSelectedCharacter(null);
             mapName.textContent = mapData.nom;
             updateSelectedCellPanel(null, null);
             canvas.setAttribute(
