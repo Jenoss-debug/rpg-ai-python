@@ -721,18 +721,37 @@ def _contexte_pagination_commandes(
     }
 
 
+def _parser_identifiant_filtre(
+    valeur: str | None,
+    nom_filtre: str
+) -> int | None:
+    if valeur is None or not valeur.strip():
+        return None
+    try:
+        return int(valeur)
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Le filtre {nom_filtre} doit être un identifiant valide."
+        ) from None
+
+
 @router.get("/commandes")
 def liste_commandes(
     request: Request,
     statut: str = "",
-    client_id: int | None = None,
-    coursier_id: int | None = None,
-    mission_id: int | None = None,
+    client_id: str | None = None,
+    coursier_id: str | None = None,
+    mission_id: str | None = None,
     page_a_traiter: int = 1,
     page_terminees: int = 1,
     utilisateur: Utilisateur = Depends(exiger_acces_commandes),
     db: Session = Depends(get_db)
 ):
+    client_id = _parser_identifiant_filtre(client_id, "client")
+    coursier_id = _parser_identifiant_filtre(coursier_id, "coursier")
+    mission_id = _parser_identifiant_filtre(mission_id, "mission")
+
     conditions = []
     if statut:
         conditions.append(Commande.statut == statut)

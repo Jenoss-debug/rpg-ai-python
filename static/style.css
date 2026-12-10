@@ -333,10 +333,6 @@ button:active {
     min-width: 0;
 }
 
-.orders-filters button {
-    justify-self: start;
-}
-
 .orders-table,
 .orders-related-table {
     min-width: 62rem;
@@ -2625,8 +2621,7 @@ body.map-canvas-page .route-grid-frame {
         max-width: none;
     }
 
-    .mission-filters button,
-    .orders-filters button {
+    .mission-filters button {
         justify-self: stretch;
     }
 
