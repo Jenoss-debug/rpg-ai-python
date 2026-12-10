@@ -1,5 +1,63 @@
 {% extends "base.html" %}
 
+{% macro mission_table(missions, libelles_statuts) %}
+<div class="admin-table-container">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th scope="col">ID</th>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Type</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Secteur</th>
+                <th scope="col">Carte</th>
+                <th scope="col">Estimation</th>
+                <th scope="col">Gain</th>
+                <th scope="col">Visibilité</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for mission in missions %}
+            <tr>
+                <td>{{ mission.id }}</td>
+                <td><a href="/admin/missions/{{ mission.id }}">{{ mission.titre }}</a></td>
+                <td>{{ mission.type_mission.nom }}</td>
+                <td>{{ libelles_statuts.get(mission.statut, mission.statut) }}</td>
+                <td>{{ mission.secteur.nom if mission.secteur else "—" }}</td>
+                <td>{{ mission.carte.nom }}</td>
+                <td>{{ mission.estimation_gain if mission.estimation_gain is not none else "—" }}</td>
+                <td>{{ mission.gains if mission.gains is not none else "—" }}</td>
+                <td>{{ "Publique" if mission.publique else "Privée" }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro liste_pagination(pagination, nom) %}
+<div class="list-pagination">
+    <p class="list-pagination__count">
+        {{ pagination.total }} résultat{% if pagination.total != 1 %}s{% endif %}
+    </p>
+    {% if pagination.nombre_pages > 1 %}
+    <nav class="list-pagination__controls" aria-label="Pagination {{ nom }}">
+        {% if pagination.precedent %}
+        <a class="button-link" href="{{ pagination.precedent }}" rel="prev">
+            Précédent
+        </a>
+        {% endif %}
+        <span aria-current="page">Page {{ pagination.page }} sur {{ pagination.nombre_pages }}</span>
+        {% if pagination.suivant %}
+        <a class="button-link" href="{{ pagination.suivant }}" rel="next">
+            Suivant
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endmacro %}
+
 {% block title %}Missions - Administration - Médiéval Relais{% endblock %}
 
 {% block content %}
@@ -22,82 +80,73 @@
         </p>
     </section>
     <div class="mission-list-toolbar">
-        {% if missions %}
-        <div class="mission-filters" aria-label="Filtres des missions">
+        <form id="mission-filter-form" class="mission-filters" method="get" aria-label="Filtres des missions">
             <label for="mission-filter-type">
                 Type
-                <select id="mission-filter-type" data-mission-filter="missionType">
+                <select id="mission-filter-type" name="type_mission" data-mission-filter>
                     <option value="">Tous les types</option>
                     {% for type_mission in types_missions %}
-                    <option value="{{ type_mission.code }}">{{ type_mission.nom }}</option>
+                    <option value="{{ type_mission.code }}"
+                        {% if filtres.type_mission == type_mission.code %}selected{% endif %}>
+                        {{ type_mission.nom }}
+                    </option>
                     {% endfor %}
                 </select>
             </label>
             <label for="mission-filter-status">
                 Statut
-                <select id="mission-filter-status" data-mission-filter="missionStatus">
+                <select id="mission-filter-status" name="statut" data-mission-filter>
                     <option value="">Tous les statuts</option>
                     {% for code, libelle in libelles_statuts.items() %}
-                    <option value="{{ code }}">{{ libelle }}</option>
+                    <option value="{{ code }}" {% if filtres.statut == code %}selected{% endif %}>
+                        {{ libelle }}
+                    </option>
                     {% endfor %}
                 </select>
             </label>
             <label for="mission-filter-visibility">
                 Visibilité
-                <select id="mission-filter-visibility" data-mission-filter="missionVisibility">
-                    <option value="">Toutes</option>
-                    <option value="publique">Publique</option>
-                    <option value="privee">Privée</option>
+                <select id="mission-filter-visibility" name="visibilite" data-mission-filter>
+                    <option value="" {% if not filtres.visibilite %}selected{% endif %}>Toutes</option>
+                    <option value="publique" {% if filtres.visibilite == "publique" %}selected{% endif %}>
+                        Publique
+                    </option>
+                    <option value="privee" {% if filtres.visibilite == "privee" %}selected{% endif %}>
+                        Privée
+                    </option>
                 </select>
             </label>
-        </div>
-        {% endif %}
+            <input type="hidden" name="page_traitement" value="1">
+            <input type="hidden" name="page_terminees" value="1">
+            <button class="button-link" type="submit">Appliquer les filtres</button>
+        </form>
         <a class="button-link" href="/admin/missions/nouveau">Créer une mission</a>
     </div>
 
-    {% if missions %}
-    <div class="admin-table-container">
-        <table class="admin-table">
-            <thead>
-                <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Intitulé</th>
-                    <th scope="col">Type</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Secteur</th>
-                    <th scope="col">Carte</th>
-                    <th scope="col">Estimation</th>
-                    <th scope="col">Gain</th>
-                    <th scope="col">Visibilité</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for mission in missions %}
-                <tr data-mission-row data-mission-type="{{ mission.type_mission.code }}"
-                    data-mission-status="{{ mission.statut }}"
-                    data-mission-visibility="{{ 'publique' if mission.publique else 'privee' }}"
-                    data-mission-estimation="{{ mission.estimation_gain if mission.estimation_gain is not none else 0 }}"
-                    data-mission-gain="{{ mission.gains if mission.gains is not none else 0 }}">
-                    <td>{{ mission.id }}</td>
-                    <td><a href="/admin/missions/{{ mission.id }}">{{ mission.titre }}</a></td>
-                    <td>{{ mission.type_mission.nom }}</td>
-                    <td>{{ libelles_statuts.get(mission.statut, mission.statut) }}</td>
-                    <td>{{ mission.secteur.nom if mission.secteur else "—" }}</td>
-                    <td>{{ mission.carte.nom }}</td>
-                    <td>{{ mission.estimation_gain if mission.estimation_gain is not none else "—" }}</td>
-                    <td>{{ mission.gains if mission.gains is not none else "—" }}</td>
-                    <td>{{ "Publique" if mission.publique else "Privée" }}</td>
-                </tr>
-                {% endfor %}
-                <tr id="mission-filter-empty" hidden>
-                    <td colspan="9">Aucune mission ne correspond à ces filtres.</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-    <script src="/static/admin-missions-list.js?v=20261207-gains" defer></script>
-    {% else %}
-    <p class="empty-state">Aucune mission n’est enregistrée.</p>
-    {% endif %}
+    <section class="record-list-section record-list-section--priority" aria-labelledby="missions-a-traiter-title">
+        <div class="record-list-section__heading">
+            <h2 id="missions-a-traiter-title">Missions à traiter</h2>
+        </div>
+        {% if missions_a_traiter %}
+        {{ mission_table(missions_a_traiter, libelles_statuts) }}
+        {% else %}
+        <p class="empty-state">Aucune mission à traiter ne correspond aux filtres.</p>
+        {% endif %}
+        {{ liste_pagination(pagination_a_traiter, "des missions à traiter") }}
+    </section>
+
+    <section class="record-list-section record-list-section--history" aria-labelledby="missions-terminees-title">
+        <div class="record-list-section__heading">
+            <h2 id="missions-terminees-title">Missions terminées</h2>
+            <span class="record-list-section__history-label">Historique</span>
+        </div>
+        {% if missions_terminees %}
+        {{ mission_table(missions_terminees, libelles_statuts) }}
+        {% else %}
+        <p class="empty-state">Aucune mission terminée ou annulée ne correspond aux filtres.</p>
+        {% endif %}
+        {{ liste_pagination(pagination_terminees, "des missions terminées") }}
+    </section>
 </section>
+<script src="/static/admin-missions-list.js?v=20261210-pagination" defer></script>
 {% endblock %}

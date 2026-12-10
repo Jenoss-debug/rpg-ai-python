@@ -319,6 +319,7 @@ button:active {
 .orders-filters {
     display: grid;
     grid-template-columns: repeat(4, minmax(9rem, 1fr));
+    align-items: end;
     gap: 0.75rem;
     margin-bottom: 1rem;
 }
@@ -330,6 +331,10 @@ button:active {
 
 .orders-filters select {
     min-width: 0;
+}
+
+.orders-filters button {
+    justify-self: start;
 }
 
 .orders-table,
@@ -461,6 +466,7 @@ button:active {
 .mission-filters {
     display: grid;
     grid-template-columns: repeat(3, minmax(9rem, 1fr));
+    align-items: end;
     gap: 0.75rem;
     flex: 1 1 auto;
     max-width: 46rem;
@@ -475,9 +481,77 @@ button:active {
     min-width: 0;
 }
 
+.mission-filters button {
+    justify-self: start;
+}
+
 .mission-list-toolbar>.button-link {
     flex: 0 0 auto;
     margin-left: auto;
+}
+
+.record-list-section {
+    margin-top: 1.75rem;
+}
+
+.record-list-section--history {
+    padding-top: 1.25rem;
+    border-top: 2px solid var(--color-border);
+}
+
+.record-list-section__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.record-list-section__heading h2 {
+    margin: 0;
+}
+
+.record-list-section--priority .record-list-section__heading h2 {
+    color: var(--color-wood);
+}
+
+.record-list-section--history .record-list-section__heading h2,
+.record-list-section__history-label {
+    color: #71635b;
+}
+
+.record-list-section__history-label {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.list-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.list-pagination__count {
+    margin: 0;
+    color: #71635b;
+    font-size: 0.9rem;
+}
+
+.list-pagination__controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.list-pagination__controls [aria-current="page"] {
+    font-weight: 700;
 }
 
 .admin-table-container {
@@ -2551,12 +2625,31 @@ body.map-canvas-page .route-grid-frame {
         max-width: none;
     }
 
+    .mission-filters button,
+    .orders-filters button {
+        justify-self: stretch;
+    }
+
     .orders-filters {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .mission-list-toolbar>.button-link {
         align-self: flex-end;
+    }
+
+    .record-list-section__heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .list-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .list-pagination__controls {
+        justify-content: flex-start;
     }
 
     .request-dialog {

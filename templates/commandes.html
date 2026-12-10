@@ -1,5 +1,99 @@
 {% extends "base.html" %}
 
+{% macro commandes_table(commandes, statuts_commande, peut_gerer_clients, role) %}
+<div class="admin-table-container">
+    <table class="admin-table orders-table">
+        <thead>
+            <tr>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Référence</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Client</th>
+                <th scope="col">Coût article</th>
+                <th scope="col">Frais</th>
+                <th scope="col">Coursier</th>
+                <th scope="col">Mission</th>
+                <th scope="col">Date commande</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for commande in commandes %}
+            <tr>
+                <td>
+                    <a class="order-table-truncate" href="/commandes/{{ commande.id }}"
+                        title="{{ commande.intitule }}">{{ commande.intitule }}</a>
+                </td>
+                <td>{{ commande.reference_commande }}</td>
+                <td>{{ statuts_commande.get(commande.statut, commande.statut) }}</td>
+                <td>
+                    {% if peut_gerer_clients %}
+                    <a href="/clients/{{ commande.client.id }}">
+                        {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                    </a>
+                    {% else %}
+                    {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
+                    {% endif %}
+                </td>
+                <td>{{ commande.montant_article if commande.montant_article is not none else "—" }}</td>
+                <td>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</td>
+                <td>
+                    {% if commande.coursier %}
+                    {% if role == "admin" %}
+                    <a href="/admin/personnages/{{ commande.coursier.personnage.id }}">
+                        {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                    </a>
+                    {% else %}
+                    {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
+                    {% endif %}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>
+                    {% if commande.mission %}
+                    {% if role == "admin" %}
+                    <a class="order-table-truncate" href="/admin/missions/{{ commande.mission.id }}"
+                        title="{{ commande.mission.titre }}">{{ commande.mission.titre }}</a>
+                    {% else %}
+                    <span class="order-table-truncate" title="{{ commande.mission.titre }}">
+                        {{ commande.mission.titre }}
+                    </span>
+                    {% endif %}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>{{ commande.date_demande.astimezone().strftime("%d/%m/%Y %H:%M") }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro liste_pagination(pagination, nom) %}
+<div class="list-pagination">
+    <p class="list-pagination__count">
+        {{ pagination.total }} résultat{% if pagination.total != 1 %}s{% endif %}
+    </p>
+    {% if pagination.nombre_pages > 1 %}
+    <nav class="list-pagination__controls" aria-label="Pagination {{ nom }}">
+        {% if pagination.precedent %}
+        <a class="button-link" href="{{ pagination.precedent }}" rel="prev">
+            Précédent
+        </a>
+        {% endif %}
+        <span aria-current="page">Page {{ pagination.page }} sur {{ pagination.nombre_pages }}</span>
+        {% if pagination.suivant %}
+        <a class="button-link" href="{{ pagination.suivant }}" rel="next">
+            Suivant
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endmacro %}
+
 {% block title %}Commandes - Médiéval Relais{% endblock %}
 
 {% block content %}
@@ -11,23 +105,24 @@
         {% endif %}
     </div>
 
-    {% if commandes %}
-    <div class="orders-filters" aria-label="Filtres des commandes">
+    <form id="order-filter-form" class="orders-filters" method="get" aria-label="Filtres des commandes">
         <label for="order-filter-status">
             Statut
-            <select id="order-filter-status" data-order-filter="orderStatus">
+            <select id="order-filter-status" name="statut" data-order-filter>
                 <option value="">Tous les statuts</option>
                 {% for code, libelle in statuts_commande.items() %}
-                <option value="{{ code }}">{{ libelle }}</option>
+                <option value="{{ code }}" {% if filtres.statut == code %}selected{% endif %}>
+                    {{ libelle }}
+                </option>
                 {% endfor %}
             </select>
         </label>
         <label for="order-filter-client">
             Client
-            <select id="order-filter-client" data-order-filter="orderClient">
+            <select id="order-filter-client" name="client_id" data-order-filter>
                 <option value="">Tous les clients</option>
                 {% for client in clients_filtres %}
-                <option value="{{ client.id }}">
+                <option value="{{ client.id }}" {% if filtres.client_id == client.id %}selected{% endif %}>
                     {{ client.personnage.nom }} — {{ client.personnage.matricule }}
                 </option>
                 {% endfor %}
@@ -35,10 +130,11 @@
         </label>
         <label for="order-filter-courier">
             Coursier
-            <select id="order-filter-courier" data-order-filter="orderCourier">
+            <select id="order-filter-courier" name="coursier_id" data-order-filter>
                 <option value="">Tous les coursiers</option>
                 {% for coursier in coursiers_filtres %}
-                <option value="{{ coursier.id }}">
+                <option value="{{ coursier.id }}"
+                    {% if filtres.coursier_id == coursier.id %}selected{% endif %}>
                     {{ coursier.personnage.nom }} — {{ coursier.personnage.matricule }}
                 </option>
                 {% endfor %}
@@ -46,97 +142,49 @@
         </label>
         <label for="order-filter-mission">
             Mission
-            <select id="order-filter-mission" data-order-filter="orderMission">
+            <select id="order-filter-mission" name="mission_id" data-order-filter>
                 <option value="">Toutes les missions</option>
                 {% for mission in missions_filtres %}
-                <option value="{{ mission.id }}">{{ mission.titre }} — #{{ mission.id }}</option>
+                <option value="{{ mission.id }}" {% if filtres.mission_id == mission.id %}selected{% endif %}>
+                    {{ mission.titre }} — #{{ mission.id }}
+                </option>
                 {% endfor %}
             </select>
         </label>
-    </div>
-    <div class="admin-table-container">
-        <table class="admin-table orders-table">
-            <thead>
-                <tr>
-                    <th scope="col">Intitulé</th>
-                    <th scope="col">Référence</th>
-                    <th scope="col">Statut</th>
-                    <th scope="col">Client</th>
-                    <th scope="col">Coût article</th>
-                    <th scope="col">Frais</th>
-                    <th scope="col">Coursier</th>
-                    <th scope="col">Mission</th>
-                    <th scope="col">Date commande</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for commande in commandes %}
-                <tr data-order-row
-                    data-order-status="{{ commande.statut }}"
-                    data-order-client="{{ commande.client.id }}"
-                    data-order-courier="{{ commande.coursier.id if commande.coursier else '' }}"
-                    data-order-mission="{{ commande.mission.id if commande.mission else '' }}">
-                    <td>
-                        <a class="order-table-truncate" href="/commandes/{{ commande.id }}"
-                            title="{{ commande.intitule }}">{{ commande.intitule }}</a>
-                    </td>
-                    <td>{{ commande.reference_commande }}</td>
-                    <td>{{ statuts_commande.get(commande.statut, commande.statut) }}</td>
-                    <td>
-                        {% if peut_gerer_clients %}
-                        <a href="/clients/{{ commande.client.id }}">
-                            {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
-                        </a>
-                        {% else %}
-                        {{ commande.client.personnage.nom }} — {{ commande.client.personnage.matricule }}
-                        {% endif %}
-                    </td>
-                    <td>{{ commande.montant_article if commande.montant_article is not none else "—" }}</td>
-                    <td>{{ commande.frais_livraison if commande.frais_livraison is not none else "—" }}</td>
-                    <td>
-                        {% if commande.coursier %}
-                        {% if utilisateur.role == "admin" %}
-                        <a href="/admin/personnages/{{ commande.coursier.personnage.id }}">
-                            {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
-                        </a>
-                        {% else %}
-                        {{ commande.coursier.personnage.nom }} — {{ commande.coursier.personnage.matricule }}
-                        {% endif %}
-                        {% else %}
-                        —
-                        {% endif %}
-                    </td>
-                    <td>
-                        {% if commande.mission %}
-                        {% if utilisateur.role == "admin" %}
-                        <a class="order-table-truncate" href="/admin/missions/{{ commande.mission.id }}"
-                            title="{{ commande.mission.titre }}">{{ commande.mission.titre }}</a>
-                        {% else %}
-                        <span class="order-table-truncate" title="{{ commande.mission.titre }}">
-                            {{ commande.mission.titre }}
-                        </span>
-                        {% endif %}
-                        {% else %}
-                        —
-                        {% endif %}
-                    </td>
-                    <td>{{ commande.date_demande.astimezone().strftime("%d/%m/%Y %H:%M") }}</td>
-                </tr>
-                {% endfor %}
-                <tr id="order-filter-empty" hidden>
-                    <td colspan="9">Aucune commande ne correspond à ces filtres.</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-    <script src="/static/commandes-filtres.js?v=20261205" defer></script>
-    {% else %}
-    <p class="empty-state">Aucune commande n’est enregistrée.</p>
-    {% endif %}
+        <input type="hidden" name="page_a_traiter" value="1">
+        <input type="hidden" name="page_terminees" value="1">
+        <button class="button-link" type="submit">Appliquer les filtres</button>
+    </form>
+
+    <section class="record-list-section record-list-section--priority" aria-labelledby="commandes-a-traiter-title">
+        <div class="record-list-section__heading">
+            <h2 id="commandes-a-traiter-title">Commandes à traiter</h2>
+        </div>
+        {% if commandes_a_traiter %}
+        {{ commandes_table(commandes_a_traiter, statuts_commande, peut_gerer_clients, utilisateur.role) }}
+        {% else %}
+        <p class="empty-state">Aucune commande à traiter ne correspond aux filtres.</p>
+        {% endif %}
+        {{ liste_pagination(pagination_a_traiter, "des commandes à traiter") }}
+    </section>
+
+    <section class="record-list-section record-list-section--history" aria-labelledby="commandes-terminees-title">
+        <div class="record-list-section__heading">
+            <h2 id="commandes-terminees-title">Commandes terminées</h2>
+            <span class="record-list-section__history-label">Historique</span>
+        </div>
+        {% if commandes_terminees %}
+        {{ commandes_table(commandes_terminees, statuts_commande, peut_gerer_clients, utilisateur.role) }}
+        {% else %}
+        <p class="empty-state">Aucune commande refusée, terminée ou perdue ne correspond aux filtres.</p>
+        {% endif %}
+        {{ liste_pagination(pagination_terminees, "des commandes terminées") }}
+    </section>
 </section>
 
 {% if peut_gerer_commandes %}
 {% include "_commande_suppression_dialog.html" %}
 <script src="/static/admin-commandes.js?v=20261205" defer></script>
 {% endif %}
+<script src="/static/commandes-filtres.js?v=20261210-pagination" defer></script>
 {% endblock %}

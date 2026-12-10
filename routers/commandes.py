@@ -3,7 +3,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -637,8 +637,26 @@ def _formulaire_apres_erreur(
     )
 
 
-def _charger_liste_commandes(db: Session) -> list[Commande]:
-    return db.scalars(
+STATUTS_COMMANDE_TERMINEES = ("refusee", "terminee", "perdue")
+NOMBRE_COMMANDES_PAR_PAGE = 8
+
+
+def _charger_page_commandes(
+    db: Session,
+    conditions: list,
+    statuts: tuple[str, ...],
+    page: int
+) -> tuple[list[Commande], int, int]:
+    conditions_liste = [*conditions, Commande.statut.in_(statuts)]
+    total = db.scalar(
+        select(func.count(Commande.id)).where(*conditions_liste)
+    ) or 0
+    nombre_pages = max(
+        1,
+        (total + NOMBRE_COMMANDES_PAR_PAGE - 1) // NOMBRE_COMMANDES_PAR_PAGE
+    )
+    page = min(page, nombre_pages)
+    commandes = db.scalars(
         select(Commande)
         .options(
             selectinload(Commande.client).selectinload(Client.personnage),
@@ -646,19 +664,127 @@ def _charger_liste_commandes(db: Session) -> list[Commande]:
             selectinload(Commande.carte),
             selectinload(Commande.coursier).selectinload(Coursier.personnage)
         )
+        .where(*conditions_liste)
         .order_by(Commande.date_demande.desc(), Commande.id.desc())
+        .offset((page - 1) * NOMBRE_COMMANDES_PAR_PAGE)
+        .limit(NOMBRE_COMMANDES_PAR_PAGE)
     ).all()
+    return commandes, total, page
+
+
+def _url_page_commandes(
+    page_a_traiter: int,
+    page_terminees: int,
+    filtres: dict[str, str | int]
+) -> str:
+    return "/commandes?" + urlencode({
+        **filtres,
+        "page_a_traiter": page_a_traiter,
+        "page_terminees": page_terminees
+    })
+
+
+def _contexte_pagination_commandes(
+    total: int,
+    page: int,
+    page_a_traiter: int,
+    page_terminees: int,
+    filtres: dict[str, str | int],
+    nom_page: str
+) -> dict:
+    nombre_pages = max(
+        1,
+        (total + NOMBRE_COMMANDES_PAR_PAGE - 1) // NOMBRE_COMMANDES_PAR_PAGE
+    )
+    page_precedente = page - 1
+    page_suivante = page + 1
+    return {
+        "page": page,
+        "nombre_pages": nombre_pages,
+        "total": total,
+        "precedent": (
+            _url_page_commandes(
+                page_precedente if nom_page == "page_a_traiter" else page_a_traiter,
+                page_terminees if nom_page == "page_a_traiter" else page_precedente,
+                filtres
+            )
+            if page > 1 else None
+        ),
+        "suivant": (
+            _url_page_commandes(
+                page_suivante if nom_page == "page_a_traiter" else page_a_traiter,
+                page_terminees if nom_page == "page_a_traiter" else page_suivante,
+                filtres
+            )
+            if page < nombre_pages else None
+        )
+    }
 
 
 @router.get("/commandes")
 def liste_commandes(
     request: Request,
+    statut: str = "",
+    client_id: int | None = None,
+    coursier_id: int | None = None,
+    mission_id: int | None = None,
+    page_a_traiter: int = 1,
+    page_terminees: int = 1,
     utilisateur: Utilisateur = Depends(exiger_acces_commandes),
     db: Session = Depends(get_db)
 ):
-    commandes = _charger_liste_commandes(db)
+    conditions = []
+    if statut:
+        conditions.append(Commande.statut == statut)
+    if client_id is not None:
+        conditions.append(Commande.client_id == client_id)
+    if coursier_id is not None:
+        conditions.append(Commande.coursier_id == coursier_id)
+    if mission_id is not None:
+        conditions.append(Commande.mission_id == mission_id)
+
+    page_a_traiter = max(1, page_a_traiter)
+    page_terminees = max(1, page_terminees)
+    filtres = {
+        nom: valeur
+        for nom, valeur in (
+            ("statut", statut),
+            ("client_id", client_id),
+            ("coursier_id", coursier_id),
+            ("mission_id", mission_id)
+        )
+        if valeur is not None and valeur != ""
+    }
+    commandes_a_traiter, total_a_traiter, page_a_traiter = (
+        _charger_page_commandes(
+            db,
+            conditions,
+            tuple(
+                statut_code
+                for statut_code in STATUTS_COMMANDE
+                if statut_code not in STATUTS_COMMANDE_TERMINEES
+            ),
+            page_a_traiter
+        )
+    )
+    commandes_terminees, total_terminees, page_terminees = (
+        _charger_page_commandes(
+            db,
+            conditions,
+            STATUTS_COMMANDE_TERMINEES,
+            page_terminees
+        )
+    )
     clients_filtres = sorted(
-        {commande.client.id: commande.client for commande in commandes}.values(),
+        {
+            client.id: client
+            for client in db.scalars(
+                select(Client)
+                .join(Commande, Commande.client_id == Client.id)
+                .options(selectinload(Client.personnage))
+                .distinct()
+            ).all()
+        }.values(),
         key=lambda client: (
             client.personnage.nom.casefold(),
             client.personnage.matricule
@@ -666,9 +792,13 @@ def liste_commandes(
     )
     coursiers_filtres = sorted(
         {
-            commande.coursier.id: commande.coursier
-            for commande in commandes
-            if commande.coursier is not None
+            coursier.id: coursier
+            for coursier in db.scalars(
+                select(Coursier)
+                .join(Commande, Commande.coursier_id == Coursier.id)
+                .options(selectinload(Coursier.personnage))
+                .distinct()
+            ).all()
         }.values(),
         key=lambda coursier: (
             coursier.personnage.nom.casefold(),
@@ -677,9 +807,12 @@ def liste_commandes(
     )
     missions_filtres = sorted(
         {
-            commande.mission.id: commande.mission
-            for commande in commandes
-            if commande.mission is not None
+            mission.id: mission
+            for mission in db.scalars(
+                select(Mission)
+                .join(Commande, Commande.mission_id == Mission.id)
+                .distinct()
+            ).all()
         }.values(),
         key=lambda mission: (mission.titre.casefold(), mission.id)
     )
@@ -689,7 +822,30 @@ def liste_commandes(
         context={
             "utilisateur": utilisateur,
             **_contexte_navigation(utilisateur, db),
-            "commandes": commandes,
+            "commandes_a_traiter": commandes_a_traiter,
+            "commandes_terminees": commandes_terminees,
+            "pagination_a_traiter": _contexte_pagination_commandes(
+                total_a_traiter,
+                page_a_traiter,
+                page_a_traiter,
+                page_terminees,
+                filtres,
+                "page_a_traiter"
+            ),
+            "pagination_terminees": _contexte_pagination_commandes(
+                total_terminees,
+                page_terminees,
+                page_a_traiter,
+                page_terminees,
+                filtres,
+                "page_terminees"
+            ),
+            "filtres": {
+                "statut": statut,
+                "client_id": client_id,
+                "coursier_id": coursier_id,
+                "mission_id": mission_id
+            },
             "services_commande": SERVICES_COMMANDE,
             "statuts_commande": STATUTS_COMMANDE,
             "clients_filtres": clients_filtres,

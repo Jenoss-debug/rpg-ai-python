@@ -1,6 +1,8 @@
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -33,6 +35,8 @@ STATUTS_MISSION = {
     "terminee": "Terminée",
     "annulee": "Annulée"
 }
+STATUTS_MISSION_TERMINEES = ("terminee", "annulee")
+NOMBRE_MISSIONS_PAR_PAGE = 8
 TYPES_MISSION_SANS_CLIENT_COORDONNEES = frozenset({
     "livraison",
     "gestion_secteur",
@@ -315,25 +319,141 @@ def _valider_champs(
     return titre, description, recompense, estimation, gain, None
 
 
-def _charger_liste_missions(db: Session) -> list[Mission]:
-    return db.scalars(
+def _charger_page_missions(
+    db: Session,
+    conditions: list,
+    statuts: tuple[str, ...],
+    page: int
+) -> tuple[list[Mission], int, int]:
+    conditions_liste = [*conditions, Mission.statut.in_(statuts)]
+    total = db.scalar(
+        select(func.count(Mission.id)).where(*conditions_liste)
+    ) or 0
+    nombre_pages = max(
+        1,
+        (total + NOMBRE_MISSIONS_PAR_PAGE - 1) // NOMBRE_MISSIONS_PAR_PAGE
+    )
+    page = min(page, nombre_pages)
+    missions = db.scalars(
         select(Mission)
         .options(
             selectinload(Mission.type_mission),
             selectinload(Mission.secteur),
             selectinload(Mission.carte)
         )
+        .where(*conditions_liste)
         .order_by(Mission.created_at.desc(), Mission.id.desc())
+        .offset((page - 1) * NOMBRE_MISSIONS_PAR_PAGE)
+        .limit(NOMBRE_MISSIONS_PAR_PAGE)
     ).all()
+    return missions, total, page
+
+
+def _url_page_missions(
+    page_traitement: int,
+    page_terminees: int,
+    filtres: dict[str, str]
+) -> str:
+    return "/admin/missions?" + urlencode({
+        **filtres,
+        "page_traitement": page_traitement,
+        "page_terminees": page_terminees
+    })
+
+
+def _contexte_pagination_missions(
+    total: int,
+    page: int,
+    page_traitement: int,
+    page_terminees: int,
+    filtres: dict[str, str],
+    nom_page: str
+) -> dict:
+    nombre_pages = max(
+        1,
+        (total + NOMBRE_MISSIONS_PAR_PAGE - 1) // NOMBRE_MISSIONS_PAR_PAGE
+    )
+    return {
+        "page": page,
+        "nombre_pages": nombre_pages,
+        "total": total,
+        "precedent": (
+            _url_page_missions(
+                page - 1 if nom_page == "page_traitement" else page_traitement,
+                page_terminees if nom_page == "page_traitement" else page - 1,
+                filtres
+            )
+            if page > 1 else None
+        ),
+        "suivant": (
+            _url_page_missions(
+                page + 1 if nom_page == "page_traitement" else page_traitement,
+                page_terminees if nom_page == "page_traitement" else page + 1,
+                filtres
+            )
+            if page < nombre_pages else None
+        )
+    }
 
 
 @router.get("/admin/missions")
 def liste_missions(
     request: Request,
+    type_mission: str = "",
+    statut: str = "",
+    visibilite: str = "",
+    page_traitement: int = 1,
+    page_terminees: int = 1,
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
-    missions = _charger_liste_missions(db)
+    conditions = []
+    if type_mission:
+        conditions.append(Mission.type_mission.has(TypeMission.code == type_mission))
+    if statut:
+        conditions.append(Mission.statut == statut)
+    if visibilite == "publique":
+        conditions.append(Mission.publique.is_(True))
+    elif visibilite == "privee":
+        conditions.append(Mission.publique.is_(False))
+
+    page_traitement = max(1, page_traitement)
+    page_terminees = max(1, page_terminees)
+    filtres = {
+        nom: valeur
+        for nom, valeur in (
+            ("type_mission", type_mission),
+            ("statut", statut),
+            ("visibilite", visibilite)
+        )
+        if valeur
+    }
+    missions_a_traiter, total_a_traiter, page_traitement = (
+        _charger_page_missions(
+            db,
+            conditions,
+            tuple(
+                statut_code
+                for statut_code in STATUTS_MISSION
+                if statut_code not in STATUTS_MISSION_TERMINEES
+            ),
+            page_traitement
+        )
+    )
+    missions_terminees, total_terminees, page_terminees = (
+        _charger_page_missions(
+            db,
+            conditions,
+            STATUTS_MISSION_TERMINEES,
+            page_terminees
+        )
+    )
+    totaux = db.execute(
+        select(
+            func.coalesce(func.sum(Mission.estimation_gain), 0),
+            func.coalesce(func.sum(Mission.gains), 0)
+        ).where(*conditions)
+    ).one()
     return templates.TemplateResponse(
         request=request,
         name="admin_missions.html",
@@ -341,11 +461,31 @@ def liste_missions(
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "missions": missions,
-            "total_estimations": sum(
-                mission.estimation_gain or 0 for mission in missions
+            "missions_a_traiter": missions_a_traiter,
+            "missions_terminees": missions_terminees,
+            "total_estimations": totaux[0],
+            "total_gains": totaux[1],
+            "pagination_a_traiter": _contexte_pagination_missions(
+                total_a_traiter,
+                page_traitement,
+                page_traitement,
+                page_terminees,
+                filtres,
+                "page_traitement"
             ),
-            "total_gains": sum(mission.gains or 0 for mission in missions),
+            "pagination_terminees": _contexte_pagination_missions(
+                total_terminees,
+                page_terminees,
+                page_traitement,
+                page_terminees,
+                filtres,
+                "page_terminees"
+            ),
+            "filtres": {
+                "type_mission": type_mission,
+                "statut": statut,
+                "visibilite": visibilite
+            },
             "types_missions": db.scalars(
                 select(TypeMission).order_by(TypeMission.nom)
             ).all(),
