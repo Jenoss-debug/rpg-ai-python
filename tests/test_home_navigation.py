@@ -1,0 +1,177 @@
+import os
+import re
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("APP_ENV", "local")
+os.environ.setdefault("DB_PASSWORD", "test-password")
+
+from routers.pages import accueil, annonces_publiques
+from routers.templates import templates
+from starlette.requests import Request
+
+
+class HomeNavigationTests(unittest.TestCase):
+    def request(self, path="/"):
+        return Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "headers": [],
+            "server": ("testserver", 80),
+            "client": ("127.0.0.1", 12345),
+            "root_path": "",
+        })
+
+    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages.peut_gerer_affectations", return_value=True)
+    @patch("routers.pages.peut_preparer_itineraires", return_value=True)
+    def test_connected_courier_sees_its_full_menu_on_home(
+        self,
+        _peut_preparer,
+        _peut_gerer,
+        _charger_missions,
+    ):
+        utilisateur = SimpleNamespace(
+            id=1,
+            role="coursier",
+            peut_acceder_commandes=True,
+        )
+        db = Mock()
+        db.scalar.return_value = SimpleNamespace(
+            image_url="https://example.test/ba.png",
+            nom="Ba",
+            clan="Humains",
+        )
+
+        body = accueil(self.request(), utilisateur, db).body.decode()
+        header = body.split("</header>", 1)[0]
+
+        for path in (
+            "/",
+            "/coursier",
+            "/affectations",
+            "/clients",
+            "/commandes",
+            "/preparation-itineraires",
+        ):
+            self.assertIn(f'href="{path}"', header)
+        self.assertIn('action="/logout"', header)
+        self.assertNotIn('href="/annonces"', header)
+        self.assertIn("Médiéval Relais", header)
+        self.assertIn("assets/images/k/logo-3q6qe5we7gh4rkm.png", header)
+        self.assertNotIn("La faction marchande d’Angémoniaque", header)
+        self.assertNotIn("Entrer dans la Guilde", body)
+        discover_action = body.split(
+            '<a class="scene-door-link scene-door-link--discover"', 1
+        )[1].split("</a>", 1)[0]
+        self.assertIn("/static/images/LogoMR04.png", discover_action)
+        portraits = re.findall(
+            r'<img class="character-profile-portrait".*?>',
+            body,
+            flags=re.DOTALL,
+        )
+        self.assertEqual(len(portraits), 2)
+        self.assertTrue(
+            all("https://example.test/ba.png" in image for image in portraits)
+        )
+        self.assertEqual(
+            body.count(
+                'href="https://www.angemoniaque.com/messagerie?destinataire=121"'
+            ),
+            2,
+        )
+
+    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    def test_missing_ba_uses_default_portrait_in_both_popups(
+        self,
+        _charger_missions,
+    ):
+        db = Mock()
+        db.scalar.return_value = None
+
+        body = accueil(self.request(), None, db).body.decode()
+        portraits = re.findall(
+            r'<img class="character-profile-portrait".*?>',
+            body,
+            flags=re.DOTALL,
+        )
+
+        self.assertEqual(len(portraits), 2)
+        self.assertTrue(
+            all('/static/images/LogoMR03.png' in image for image in portraits)
+        )
+
+    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages.peut_gerer_affectations", return_value=True)
+    @patch("routers.pages.peut_preparer_itineraires", return_value=True)
+    def test_connected_courier_sees_its_menu_on_announcements(
+        self,
+        _peut_preparer,
+        _peut_gerer,
+        _charger_missions,
+    ):
+        utilisateur = SimpleNamespace(
+            id=1,
+            role="coursier",
+            peut_acceder_commandes=True,
+        )
+
+        body = annonces_publiques(
+            self.request("/annonces"),
+            utilisateur,
+            Mock(),
+        ).body.decode()
+        header = body.split("</header>", 1)[0]
+
+        for path in (
+            "/",
+            "/coursier",
+            "/affectations",
+            "/clients",
+            "/commandes",
+            "/preparation-itineraires",
+        ):
+            self.assertIn(f'href="{path}"', header)
+        self.assertIn('action="/logout"', header)
+        self.assertNotIn('href="/login"', header)
+
+    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    def test_disconnected_announcements_keeps_login_action(self, _charger_missions):
+        body = annonces_publiques(
+            self.request("/annonces"),
+            None,
+            Mock(),
+        ).body.decode()
+        header = body.split("</header>", 1)[0]
+
+        self.assertIn('href="/login"', header)
+        self.assertNotIn('id="primary-navigation"', header)
+
+    def test_disconnected_pages_have_only_right_aligned_login_action(self):
+        pages = (
+            ("login.html", {"erreur": None}),
+            ("public_announcements.html", {"missions": []}),
+        )
+
+        for template_name, context in pages:
+            with self.subTest(page=template_name):
+                body = templates.env.get_template(template_name).render(
+                    utilisateur=None,
+                    **context,
+                )
+                header = body.split("</header>", 1)[0]
+
+                self.assertIn('href="/login"', header)
+                self.assertNotIn('href="/annonces"', header)
+                self.assertIn("Médiéval Relais", header)
+                self.assertNotIn("MÉDIÉVAL RELAIS", header)
+
+
+if __name__ == "__main__":
+    unittest.main()

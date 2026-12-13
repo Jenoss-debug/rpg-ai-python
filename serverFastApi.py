@@ -1,8 +1,12 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.responses import Response
 
 from routers.admin import router as admin_router
 from routers.admin_missions import router as admin_missions_router
@@ -16,6 +20,20 @@ from routers.private import router as private_router
 
 # Application
 serveur_rpg = FastAPI()
+
+
+@serveur_rpg.exception_handler(StarletteHTTPException)
+async def gerer_erreur_http(
+    request: Request,
+    exc: StarletteHTTPException
+) -> Response:
+    if (
+        exc.status_code == 401
+        and "text/html" in request.headers.get("accept", "").lower()
+    ):
+        return RedirectResponse(url="/", status_code=303)
+
+    return await http_exception_handler(request, exc)
 
 
 @serveur_rpg.middleware("http")

@@ -63,20 +63,28 @@ def accueil(
     utilisateur: Utilisateur = Depends(obtenir_utilisateur_connecte),
     db: Session = Depends(get_db)
 ):
-    if utilisateur is None:
-        lien_entree_guilde = "/login"
-    elif utilisateur.role == "admin":
-        lien_entree_guilde = "/admin"
-    else:
-        lien_entree_guilde = "/coursier"
+    peut_preparer = (
+        utilisateur is not None
+        and peut_preparer_itineraires(utilisateur, db)
+    )
+    peut_gerer = (
+        utilisateur is not None
+        and peut_gerer_affectations(utilisateur, db)
+    )
+    personnage_ba = db.scalar(
+        select(Personnage).where(Personnage.matricule == "121")
+    )
 
     return templates.TemplateResponse(
         request=request,
         name="public_home.html",
         context={
             "utilisateur": utilisateur,
-            "afficher_navigation_publique": True,
-            "lien_entree_guilde": lien_entree_guilde,
+            "afficher_logo_jeu": True,
+            "peut_preparer_itineraires": peut_preparer,
+            "peut_gerer_affectations": peut_gerer,
+            "peut_gerer_clients": peut_gerer,
+            "personnage_ba": personnage_ba,
             "missions": _charger_missions_publiques_ouvertes(db, limite=3)
         }
     )
@@ -85,13 +93,26 @@ def accueil(
 @router.get("/annonces")
 def annonces_publiques(
     request: Request,
+    utilisateur: Utilisateur = Depends(obtenir_utilisateur_connecte),
     db: Session = Depends(get_db)
 ):
+    peut_preparer = (
+        utilisateur is not None
+        and peut_preparer_itineraires(utilisateur, db)
+    )
+    peut_gerer = (
+        utilisateur is not None
+        and peut_gerer_affectations(utilisateur, db)
+    )
+
     return templates.TemplateResponse(
         request=request,
         name="public_announcements.html",
         context={
-            "utilisateur": None,
+            "utilisateur": utilisateur,
+            "peut_preparer_itineraires": peut_preparer,
+            "peut_gerer_affectations": peut_gerer,
+            "peut_gerer_clients": peut_gerer,
             "missions": _charger_missions_publiques_ouvertes(db)
         }
     )

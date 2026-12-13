@@ -60,16 +60,15 @@
         </section>
 
         <nav class="public-scene-actions" aria-label="Découvrir la guilde">
-            <a class="scene-door-link scene-door-link--discover" href="#guilde">Découvrir la Guilde</a>
+            <a class="scene-door-link scene-door-link--discover" href="#guilde">
+                <img src="/static/images/LogoMR04.png" alt="" aria-hidden="true" width="32" height="36">
+                Découvrir la Guilde
+            </a>
             <button class="scene-door-link scene-door-link--courier" type="button" data-dialog-target="courier-dialog"
                 aria-haspopup="dialog" aria-controls="courier-dialog">
                 <img src="/static/images/LogoMR01.png" alt="" aria-hidden="true" width="36" height="36">
                 Trouver un coursier
             </button>
-            <a class="scene-door-link scene-door-link--join" href="{{ lien_entree_guilde }}">
-                <img src="/static/images/LogoMR04.png" alt="" aria-hidden="true" width="32" height="36">
-                Entrer dans la Guilde
-            </a>
         </nav>
     </section>
 
@@ -134,14 +133,19 @@
             </p>
             <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
                 <div class="request-contact__identity">
-                    <span class="request-contact__seal" aria-hidden="true">Ba</span>
+                    <img class="character-profile-portrait"
+                        src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
+                        alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
+                        data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
+                        data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
                     <div>
                         <h3>Ba</h3>
                         <p>Prince des lettres de Médiéval Relais</p>
                         <p>Matricule : 121</p>
                     </div>
                 </div>
-                <a class="button-link request-contact__button" href="https://www.angemoniaque.com/event?personnage=121"
+                <a class="button-link request-contact__button"
+                    href="https://www.angemoniaque.com/messagerie?destinataire=121"
                     target="_blank" rel="noopener noreferrer">Contacter Ba en jeu</a>
             </aside>
         </div>
@@ -185,14 +189,19 @@
             </p>
             <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
                 <div class="request-contact__identity">
-                    <span class="request-contact__seal" aria-hidden="true">Ba</span>
+                    <img class="character-profile-portrait"
+                        src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
+                        alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
+                        data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
+                        data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
                     <div>
                         <h3>Ba</h3>
                         <p>Prince des lettres de Médiéval Relais</p>
                         <p>Matricule : 121</p>
                     </div>
                 </div>
-                <a class="button-link request-contact__button" href="https://www.angemoniaque.com/event?personnage=121"
+                <a class="button-link request-contact__button"
+                    href="https://www.angemoniaque.com/messagerie?destinataire=121"
                     target="_blank" rel="noopener noreferrer">Contacter Ba en jeu</a>
             </aside>
         </div>

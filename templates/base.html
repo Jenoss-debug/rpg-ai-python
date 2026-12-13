@@ -5,12 +5,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261210-character-movement-auto-placement">
+    <link rel="stylesheet" href="/static/style.css?v=20261213-public-header-actions">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
     <header class="site-header">
-        <a class="brand" href="/">Médiéval Relais</a>
+        <div class="site-branding">
+            <a class="brand" href="/">Médiéval Relais</a>
+            {% if (utilisateur is not defined or not utilisateur) or afficher_logo_jeu | default(false) %}
+            <a class="public-game-link" href="https://www.angemoniaque.com" target="_blank"
+                rel="noopener noreferrer" aria-label="Visiter le site d’Angémoniaque (nouvel onglet)">
+                <img src="https://www.angemoniaque.com/assets/images/k/logo-3q6qe5we7gh4rkm.png"
+                    alt="Angémoniaque" width="130" height="45" decoding="async" referrerpolicy="no-referrer">
+            </a>
+            {% endif %}
+        </div>
         {% if utilisateur is defined and utilisateur and not (afficher_navigation_publique | default(false)) %}
         <input class="nav-toggle" type="checkbox" id="nav-toggle" aria-controls="primary-navigation">
         <label class="nav-toggle-label" for="nav-toggle">
@@ -51,17 +60,7 @@
         </nav>
         {% else %}
         <div class="public-header">
-            <div class="public-header-signature">
-                <span>La faction marchande d’Angémoniaque</span>
-                <a class="public-game-link" href="https://www.angemoniaque.com" target="_blank"
-                    rel="noopener noreferrer" aria-label="Visiter le site d’Angémoniaque (nouvel onglet)">
-                    <img src="https://www.angemoniaque.com/assets/images/k/logo-3q6qe5we7gh4rkm.png"
-                        alt="Angémoniaque" width="130" height="45" decoding="async"
-                        referrerpolicy="no-referrer">
-                </a>
-            </div>
             <nav class="public-header-nav" aria-label="Navigation publique">
-                <a href="/annonces">Annonces ouvertes</a>
                 {% if utilisateur is defined and utilisateur %}
                 <form class="public-logout-form" action="/logout" method="post">
                     <button class="button-link public-login-link" type="submit">Se déconnecter</button>
