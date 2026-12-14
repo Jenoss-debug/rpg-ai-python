@@ -16,8 +16,8 @@
             <p>La faction veille sur les plis, les colis et les missions qui font vivre le royaume.</p>
             <form class="public-tracking-lookup" action="/suivi-commande" method="get">
                 <label for="public-order-reference">Suivez votre livraison</label>
-                <input id="public-order-reference" name="ref" type="text" maxlength="11"
-                    placeholder="MR-A7K9P2QX" autocomplete="off" autocapitalize="characters" required>
+                <input id="public-order-reference" name="ref" type="text" maxlength="11" placeholder="MR-A7K9P2QX"
+                    autocomplete="off" autocapitalize="characters" required>
                 <button class="button-link" type="submit">Suivre la commande</button>
             </form>
         </div>
@@ -26,8 +26,8 @@
             <div class="public-board-heading">
                 <span class="board-seal" aria-hidden="true">MR</span>
                 <div>
-                    <p class="eyebrow">Au tableau de la guilde</p>
-                    <h2 id="public-board-title">Annonces ouvertes</h2>
+                    <p class="eyebrow">Affichage de la guilde</p>
+                    <h2 id="public-board-title">Tableau des annonces</h2>
                 </div>
             </div>
 
@@ -104,32 +104,39 @@
             <img class="request-dialog__emblem" src="/static/images/LogoMR02.png" alt="" aria-hidden="true" width="52"
                 height="52">
             <div>
-                <p class="eyebrow">Un pli à faire voyager ?</p>
-                <h2 id="courier-dialog-title">Besoin de faire transporter quelque chose ?</h2>
+                <p class="eyebrow">Trouver un coursier</p>
+                <h2 id="courier-dialog-title">Besoin de faire transporter vos colis ?</h2>
             </div>
             <button class="request-dialog__close" type="button" data-dialog-close
-                aria-label="Fermer cette fenêtre">&times;</button>
+                aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
+                    aria-hidden="true">&times;</span></button>
         </header>
         <div class="request-dialog__body">
             <p>
-                Médiéval Relais met son réseau de coursiers à votre service pour acheminer vos plis et colis
+                Médiéval Relais met son réseau de coursiers à votre service pour acheminer vos bourses et colis
                 à travers le royaume.
             </p>
             <p>
-                Pour nous soumettre une demande de livraison, contactez directement notre représentant en jeu.
-                Voici les informations qui nous permettront d'étudier votre demande.
+                Pour nous soumettre une demande de livraison, envoyer nous une missive en effectuant en jeu les actions
+                suivantes.
             </p>
-            <h3>Informations à préparer</h3>
+            <h3>Passer commande</h3>
             <ul class="request-dialog__list">
-                <li><strong>Moyen de contact :</strong> votre messagerie Angémoniaque.</li>
-                <li><strong>Lieu de départ et destination :</strong> coordonnées précises X ; Y.</li>
-                <li><strong>Personnages concernés :</strong> nom du ou des personnages expéditeurs et destinataires.
-                </li>
-                <li><strong>Nature du transport :</strong> type de pli ou de colis.</li>
-                <li><strong>Description :</strong> contenu, particularités et éventuelles contraintes de livraison.</li>
+                <li>Ouvrir le menu « <strong>Boutique</strong> » depuis l'un de vos personnages.</li>
+                <li>Cliquer sur le bouton <strong>Passer commande</strong> disponible en haut de la boutique</li>
+                <li>Sélectionner la <strong>Faction Médiéval Relais</strong>.</li>
+                <li>Sélectionner le <strong>service Achat</strong> (le plus courant).</li>
+                <li>Sélectionner <strong>l'article</strong> que vous souhaitez recevoir.</li>
+                <li>Entrer les <strong>coordonnées de destinationX ; Y </strong> où vous souhaitez le recevoir.</li>
+                <li>Ajouter un <strong>petit mot</strong> si vous souhaitez préciser des détails.</li>
+                <li>Valider votre commandes en cliquant sur le bouton <strong>Envoyer la commande</strong></li>
             </ul>
             <p>
-                Notre représentant vous renseignera sur les possibilités de prise en charge de votre demande.
+                Notre équipe vous répondra dans les plus brefs délais pour confirmer la prise en charge de votre
+                commande et vous indiquer les frais et le délai de livraison.
+            </p>
+            <p><i>Si vous avez des questions ou souhaitez obtenir plus d’informations sur nos services, n’hésitez pas à
+                    contacter notre représentant en jeu.</i>
             </p>
             <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
                 <div class="request-contact__identity">
@@ -145,8 +152,8 @@
                     </div>
                 </div>
                 <a class="button-link request-contact__button"
-                    href="https://www.angemoniaque.com/messagerie?destinataire=121"
-                    target="_blank" rel="noopener noreferrer">Contacter Ba en jeu</a>
+                    href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
+                    rel="noopener noreferrer">Contacter Ba en jeu</a>
             </aside>
         </div>
     </div>
@@ -159,16 +166,17 @@
             <img class="request-dialog__emblem" src="/static/images/LogoMR05.png" alt="" aria-hidden="true" width="52"
                 height="52">
             <div>
-                <p class="eyebrow">Au tableau de la communauté</p>
-                <h2 id="announcement-dialog-title">Faites passer le message !</h2>
+                <p class="eyebrow">Tableau des annonces</p>
+                <h2 id="announcement-dialog-title">Besoin de faire passer un message ?</h2>
             </div>
             <button class="request-dialog__close" type="button" data-dialog-close
-                aria-label="Fermer cette fenêtre">&times;</button>
+                aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
+                    aria-hidden="true">&times;</span></button>
         </header>
         <div class="request-dialog__body">
             <p>
-                Vous souhaitez faire connaître une mission, proposer un objet à la vente ou transmettre une
-                information à la communauté ?
+                Vous souhaitez proposer un objet à la vente, publier une annonce ou transmettre rapidement une nouvelle
+                dans le royaume ?
             </p>
             <p>
                 Médiéval Relais vous propose de relayer vos annonces auprès des habitants du royaume.
@@ -178,14 +186,15 @@
             </p>
             <h3>Exemples de publications</h3>
             <ul class="request-dialog__list">
-                <li>Proposition d'une nouvelle mission publique.</li>
                 <li>Mise en vente ou recherche d'un objet.</li>
-                <li>Message à transmettre.</li>
-                <li>Toute autre annonce destinée à la communauté.</li>
+                <li>Recherche de prestataires pour une mission particulière.</li>
+                <li>Mettre une prime sur la tête d'un ennemi.</li>
+                <li>Rechercher un financement.</li>
+                <li>Toute autre annonce ...</li>
             </ul>
             <p>
                 Décrivez simplement votre proposition à notre représentant. Il vous indiquera les possibilités
-                de publication.
+                de publication et de diffusion.
             </p>
             <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
                 <div class="request-contact__identity">
@@ -201,8 +210,8 @@
                     </div>
                 </div>
                 <a class="button-link request-contact__button"
-                    href="https://www.angemoniaque.com/messagerie?destinataire=121"
-                    target="_blank" rel="noopener noreferrer">Contacter Ba en jeu</a>
+                    href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
+                    rel="noopener noreferrer">Contacter Ba en jeu</a>
             </aside>
         </div>
     </div>
