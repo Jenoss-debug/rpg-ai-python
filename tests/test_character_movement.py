@@ -12,6 +12,8 @@ from dependencies.auth import exiger_admin
 from routers.admin import (
     PositionPersonnage,
     deplacer_personnage,
+    lire_personnages_carte,
+    liste_personnages,
     router,
 )
 from routers.templates import templates
@@ -149,6 +151,165 @@ class CharacterMovementTests(unittest.TestCase):
     def test_negative_coordinates_are_rejected_by_the_request_model(self):
         with self.assertRaises(ValidationError):
             PositionPersonnage(x=-1, y=0, plan="terres_neutres")
+
+    def test_portal_without_user_can_be_moved_and_keeps_full_position(self):
+        portal = Personnage(
+            matricule="PORTAIL-1",
+            nom="Portail 1",
+            utilisateur_id=None,
+            clan="Portail",
+            coord_x=0,
+            coord_y=0,
+            carte_id=self.terre_neutre.id,
+        )
+        self.db.add(portal)
+        self.db.commit()
+
+        result = deplacer_personnage(
+            portal.id,
+            PositionPersonnage(x=3, y=2, plan="terres_neutres"),
+            self.request(),
+            self.db,
+        )
+
+        self.db.refresh(portal)
+        self.assertEqual(result["id"], portal.id)
+        self.assertEqual((portal.coord_x, portal.coord_y), (3, 2))
+        self.assertEqual(portal.carte_id, self.terre_neutre.id)
+        self.assertIsNone(portal.utilisateur_id)
+
+    def test_portal_collision_is_enforced_without_a_user_account(self):
+        portal = Personnage(
+            matricule="PORTAIL-2",
+            nom="Portail 2",
+            utilisateur_id=None,
+            clan="Portail",
+            coord_x=2,
+            coord_y=2,
+            carte_id=self.terre_neutre.id,
+        )
+        self.db.add(portal)
+        self.db.commit()
+
+        with self.assertRaises(HTTPException) as raised:
+            deplacer_personnage(
+                self.character.id,
+                PositionPersonnage(x=2, y=2, plan="terres_neutres"),
+                self.request(),
+                self.db,
+            )
+        self.assertEqual(raised.exception.status_code, 409)
+
+    def test_map_route_includes_portals_but_not_unlinked_classic_characters(self):
+        portal = Personnage(
+            matricule="PORTAIL-3",
+            nom="Portail 3",
+            utilisateur_id=None,
+            clan="Portail",
+            coord_x=0,
+            coord_y=0,
+            carte_id=self.terre_neutre.id,
+            image_url=(
+                "https://www.angemoniaque.com/files/contenu/camp/"
+                "entite/portail/1.png"
+            ),
+        )
+        unlinked = Personnage(
+            matricule="121-UNLINKED",
+            nom="Sans compte",
+            utilisateur_id=None,
+            clan="Humains",
+            coord_x=3,
+            coord_y=2,
+            carte_id=self.terre_neutre.id,
+        )
+        self.db.add_all([portal, unlinked])
+        self.db.commit()
+
+        result = lire_personnages_carte(
+            "terres_neutres",
+            self.db,
+        )
+        matricules = {item["matricule"] for item in result["personnages"]}
+        self.assertIn("PORTAIL-3", matricules)
+        self.assertNotIn("121-UNLINKED", matricules)
+
+    def test_character_list_filters_by_clan_and_name(self):
+        matching = Personnage(
+            matricule="PORTAIL-10",
+            nom="Signal du Nord",
+            utilisateur_id=None,
+            clan="Portail",
+        )
+        other = Personnage(
+            matricule="PORTAIL-11",
+            nom="Signal du Sud",
+            utilisateur_id=None,
+            clan="Portail",
+        )
+        classic = Personnage(
+            matricule="HUMAIN-10",
+            nom="Signal du Nord",
+            utilisateur_id=None,
+            clan="Humains",
+        )
+        self.db.add_all([matching, other, classic])
+        self.db.commit()
+
+        response = liste_personnages(
+            self.request(),
+            clan="Portail",
+            nom="nOrD",
+            administrateur=self.admin,
+            db=self.db,
+        )
+        rendered = response.body.decode("utf-8")
+        self.assertIn("PORTAIL-10", rendered)
+        self.assertNotIn("PORTAIL-11", rendered)
+        self.assertNotIn("HUMAIN-10", rendered)
+        self.assertIn("<th scope=\"col\">Clan</th>", rendered)
+
+    def test_character_list_is_sorted_and_limited_to_twenty_per_page(self):
+        self.db.add_all([
+            Personnage(
+                matricule=f"HUM-{index:02}",
+                nom=f"Pagination {index:02}",
+                clan="Humains",
+            )
+            for index in range(21)
+        ])
+        self.db.commit()
+
+        first_page = liste_personnages(
+            self.request(),
+            clan="Humains",
+            administrateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+        second_page = liste_personnages(
+            self.request(),
+            clan="Humains",
+            page=2,
+            administrateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+
+        self.assertIn("HUM-00", first_page)
+        self.assertIn("HUM-19", first_page)
+        self.assertNotIn("HUM-20", first_page)
+        self.assertEqual(
+            first_page.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+            .count("<tr>"),
+            20,
+        )
+        self.assertLess(
+            first_page.index(">HUM-00<"),
+            first_page.index(">HUM-19<"),
+        )
+        self.assertIn("21 personnage", first_page)
+        self.assertIn("Page 1 sur 2", first_page)
+        self.assertIn("HUM-20", second_page)
+        self.assertIn("Page 2 sur 2", second_page)
 
     def test_only_administrators_can_call_the_move_action(self):
         route = next(

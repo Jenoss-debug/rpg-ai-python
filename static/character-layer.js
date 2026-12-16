@@ -1,10 +1,15 @@
-import { getHexCellCenter, getHexGridMetrics } from "./hex-grid.js";
+import {
+    getHexCellCenter,
+    getHexGridMetrics,
+    traceHexagonPath
+} from "./hex-grid.js";
 
 const DEFAULT_PORTRAIT = "/static/images/LogoMR03.png";
 const MINIMUM_ZOOM_SCREEN_RADIUS = 18.5;
 const imageCache = new Map();
 
 function getBorderColor(personnage) {
+    if (personnage.clan === "Portail") return "#F48FB1";
     if (!personnage.image_url || personnage.image_url === DEFAULT_PORTRAIT) {
         return "#000000";
     }
@@ -121,6 +126,59 @@ export function createCharacterLayer() {
                     personnage.image_url || DEFAULT_PORTRAIT,
                     redraw
                 );
+                if (personnage.clan === "Portail") {
+                    const geometry = {
+                        centerX: center.x,
+                        centerY: center.y,
+                        radius: hexRadius,
+                        width: metrics.hexWidth,
+                        height: metrics.hexHeight,
+                        orientation
+                    };
+                    context.save();
+                    traceHexagonPath(context, geometry);
+                    context.clip();
+                    if (image.complete && image.naturalWidth > 0) {
+                        const sourceSide = Math.min(
+                            image.naturalWidth,
+                            image.naturalHeight
+                        );
+                        const sourceX = (
+                            image.naturalWidth - sourceSide
+                        ) / 2;
+                        const sourceY = (
+                            image.naturalHeight - sourceSide
+                        ) / 2;
+                        context.drawImage(
+                            image,
+                            sourceX,
+                            sourceY,
+                            sourceSide,
+                            sourceSide,
+                            center.x - metrics.hexWidth / 2,
+                            center.y - metrics.hexHeight / 2,
+                            metrics.hexWidth,
+                            metrics.hexHeight
+                        );
+                    } else {
+                        context.fillStyle = "#f5ecd9";
+                        context.fillRect(
+                            center.x - metrics.hexWidth / 2,
+                            center.y - metrics.hexHeight / 2,
+                            metrics.hexWidth,
+                            metrics.hexHeight
+                        );
+                    }
+                    context.restore();
+
+                    context.save();
+                    traceHexagonPath(context, geometry);
+                    context.strokeStyle = getBorderColor(personnage);
+                    context.lineWidth = 2.5 / Math.max(1, zoom);
+                    context.stroke();
+                    context.restore();
+                    continue;
+                }
                 context.save();
                 context.beginPath();
                 context.arc(center.x, center.y, portraitRadius, 0, Math.PI * 2);

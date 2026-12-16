@@ -254,13 +254,15 @@
             Humains: "#228B22",
             Démons: "#C62828",
             Anges: "#64B5F6",
-            Parias: "#7E57C2"
+            Parias: "#7E57C2",
+            Portail: "#F48FB1"
         };
         const initialPortraits = {
             Humains: "https://www.angemoniaque.com/files/contenu/camp/terre/soldat/1.png",
             Démons: "https://www.angemoniaque.com/files/contenu/camp/enfer/diablotin/n/1.png",
             Anges: "https://www.angemoniaque.com/files/contenu/camp/paradis/cherubin/n/1.png",
-            Parias: "https://www.angemoniaque.com/files/contenu/camp/paria/paria-mineur.png"
+            Parias: "https://www.angemoniaque.com/files/contenu/camp/paria/paria-mineur.png",
+            Portail: "https://www.angemoniaque.com/files/contenu/camp/entite/portail/1.png"
         };
         let pendingImage = imageInput.value;
 
@@ -273,6 +275,8 @@
                 imageInput.value = "";
                 preview.src = "/static/images/LogoMR03.png";
                 previewFrame.style.borderColor = "transparent";
+                previewFrame.dataset.clan = "";
+                preview.dataset.clan = "";
                 dialog.querySelectorAll(".portrait-clan-group").forEach((section) => {
                     section.hidden = true;
                 });
@@ -284,6 +288,8 @@
             }
             preview.src = pendingImage || initialPortraits[clan];
             previewFrame.style.borderColor = borderColors[clan];
+            previewFrame.dataset.clan = clan;
+            preview.dataset.clan = clan;
             dialog.querySelectorAll(".portrait-clan-group").forEach((section) => {
                 section.hidden = section.dataset.clan !== clan;
             });

@@ -279,7 +279,7 @@ class Personnage(Base):
     __table_args__ = (
         Index("ix_personnages_utilisateur_id", "utilisateur_id"),
         CheckConstraint(
-            "clan IS NULL OR clan IN ('Humains', 'Démons', 'Anges', 'Parias')",
+            "clan IS NULL OR clan IN ('Humains', 'Démons', 'Anges', 'Parias', 'Portail')",
             name="ck_personnages_clan"
         ),
         CheckConstraint(

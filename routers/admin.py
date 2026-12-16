@@ -1,4 +1,4 @@
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -140,8 +140,7 @@ def _verifier_occupation_personnage(
     carte_id: int | None,
 ) -> str | None:
     if (
-        utilisateur_id is None
-        or coord_x is None
+        coord_x is None
         or coord_y is None
         or carte_id is None
     ):
@@ -156,7 +155,10 @@ def _verifier_occupation_personnage(
     requete = (
         select(Personnage.id)
         .where(
-            Personnage.utilisateur_id.is_not(None),
+            or_(
+                Personnage.utilisateur_id.is_not(None),
+                Personnage.clan == "Portail",
+            ),
             Personnage.coord_x == coord_x,
             Personnage.coord_y == coord_y,
             Personnage.carte_id == carte_id,
@@ -946,9 +948,41 @@ def fiche_joueur(
 @router.get("/admin/personnages")
 def liste_personnages(
     request: Request,
+    clan: str = "",
+    nom: str = "",
+    page: int = 1,
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
+    clan = clan.strip()
+    nom = nom.strip()
+    if clan and clan not in CLANS:
+        raise HTTPException(
+            status_code=422,
+            detail="Le filtre clan sélectionné est invalide."
+        )
+
+    conditions = []
+    if clan:
+        conditions.append(Personnage.clan == clan)
+    if nom:
+        conditions.append(
+            func.lower(Personnage.nom).contains(
+                nom.lower(),
+                autoescape=True
+            )
+        )
+
+    total = db.scalar(
+        select(func.count(Personnage.id)).where(*conditions)
+    ) or 0
+    nombre_personnages_par_page = 20
+    nombre_pages = max(
+        1,
+        (total + nombre_personnages_par_page - 1)
+        // nombre_personnages_par_page
+    )
+    page = min(max(page, 1), nombre_pages)
     personnages = db.scalars(
         select(Personnage)
         .options(
@@ -956,8 +990,19 @@ def liste_personnages(
             selectinload(Personnage.coursier).selectinload(Coursier.grade),
             selectinload(Personnage.client)
         )
+        .where(*conditions)
         .order_by(Personnage.matricule, Personnage.id)
+        .offset((page - 1) * nombre_personnages_par_page)
+        .limit(nombre_personnages_par_page)
     ).all()
+
+    def page_url(page_number: int) -> str:
+        return "/admin/personnages?" + urlencode({
+            "clan": clan,
+            "nom": nom,
+            "page": page_number
+        })
+
     return templates.TemplateResponse(
         request=request,
         name="admin_personnages.html",
@@ -965,7 +1010,18 @@ def liste_personnages(
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "personnages": personnages
+            "personnages": personnages,
+            "clans": CLANS,
+            "filtres": {"clan": clan, "nom": nom},
+            "pagination": {
+                "page": page,
+                "nombre_pages": nombre_pages,
+                "total": total,
+                "precedent": page_url(page - 1) if page > 1 else None,
+                "suivant": (
+                    page_url(page + 1) if page < nombre_pages else None
+                )
+            }
         }
     )
 
@@ -1474,7 +1530,10 @@ def lire_personnages_carte(code: str, db: Session = Depends(get_db)):
         select(Personnage)
         .options(selectinload(Personnage.compte))
         .where(
-            Personnage.utilisateur_id.is_not(None),
+            or_(
+                Personnage.utilisateur_id.is_not(None),
+                Personnage.clan == "Portail",
+            ),
             Personnage.carte_id == carte.id,
             Personnage.coord_x.is_not(None),
             Personnage.coord_y.is_not(None),

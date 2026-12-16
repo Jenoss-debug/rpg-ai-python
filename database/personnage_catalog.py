@@ -1,4 +1,4 @@
-CLANS = ("Humains", "Démons", "Anges", "Parias")
+CLANS = ("Humains", "Démons", "Anges", "Parias", "Portail")
 PORTRAIT_DEFAULT = "/static/images/LogoMR03.png"
 
 PORTRAITS_PAR_CLAN = {
@@ -38,6 +38,13 @@ PORTRAITS_PAR_CLAN = {
             "https://www.angemoniaque.com/files/contenu/camp/paria/paria-mineur.png",
         ],
     },
+    "Portail": {
+        "Portails": [
+            "https://www.angemoniaque.com/files/contenu/camp/entite/portail/1.png",
+            "https://www.angemoniaque.com/files/contenu/camp/entite/portail/2.png",
+            "https://www.angemoniaque.com/files/contenu/camp/entite/portail/3.png",
+        ],
+    },
 }
 
 PORTRAIT_INITIAL = {
@@ -45,6 +52,7 @@ PORTRAIT_INITIAL = {
     "Démons": PORTRAITS_PAR_CLAN["Démons"]["Diablotins"][0],
     "Anges": PORTRAITS_PAR_CLAN["Anges"]["Chérubins"][0],
     "Parias": "https://www.angemoniaque.com/files/contenu/camp/paria/paria-mineur.png",
+    "Portail": PORTRAITS_PAR_CLAN["Portail"]["Portails"][0],
 }
 
 PORTRAIT_BORDER_COLORS = {

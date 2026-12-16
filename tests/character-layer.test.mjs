@@ -53,10 +53,22 @@ const arcs = [];
 const drawCalls = [];
 const borderWidths = [];
 const borderColors = [];
+const hexPaths = [];
 const context = {
     save() {},
     restore() {},
-    beginPath() {},
+    beginPath() {
+        hexPaths.push([]);
+    },
+    moveTo(...args) {
+        hexPaths.at(-1)?.push(["moveTo", ...args]);
+    },
+    lineTo(...args) {
+        hexPaths.at(-1)?.push(["lineTo", ...args]);
+    },
+    closePath() {
+        hexPaths.at(-1)?.push(["closePath"]);
+    },
     arc(...args) {
         arcs.push(args);
     },
@@ -87,6 +99,9 @@ function render(layer, zoom, orientation) {
         maxZoom,
         recenterStartZoom
     });
+    if (arcs.length === 0) {
+        return null;
+    }
     const center = hex.getHexCellCenter({ x: 2, y: 3 }, radius, orientation);
     assert.deepEqual(arcs[0].slice(0, 2), [center.x, center.y]);
     assert.deepEqual(arcs[1].slice(0, 2), [center.x, center.y]);
@@ -164,10 +179,34 @@ defaultPortraitLayer.setPersonnages([{ x: 2, y: 3 }]);
 render(defaultPortraitLayer, 1, "pointy");
 assert.equal(borderColors[0], "#000000");
 
+const portalLayer = createCharacterLayer();
+portalLayer.setRedraw(() => {});
+portalLayer.setPersonnages([{
+    x: 2,
+    y: 3,
+    clan: "Portail",
+    image_url: "https://www.angemoniaque.com/files/contenu/camp/entite/portail/1.png"
+}]);
+hexPaths.length = 0;
+drawCalls.length = 0;
+borderColors.length = 0;
+render(portalLayer, 1, "flat");
+assert.equal(borderColors[0], "#F48FB1");
+assert.ok(hexPaths.length >= 2, "Portal should be clipped and bordered by hexagon paths.");
+assert.equal(drawCalls.length, 1);
+assert.equal(drawCalls[0][1], 40);
+assert.equal(drawCalls[0][3], 100);
+
 const form = await readFile(new URL("templates/admin_personnage_form.html", root), "utf8");
 const styles = await readFile(new URL("static/style.css", root), "utf8");
+const catalog = await readFile(new URL("database/personnage_catalog.py", root), "utf8");
+assert.match(catalog, /CLANS = \([^)]*"Portail"/);
+assert.equal((catalog.match(/camp\/entite\/portail\/[123]\.png/g) ?? []).length, 3);
 assert.match(form, /id="character-portrait-edit"[^>]*\{% if not clan %\}hidden\{% endif %\}/);
 assert.match(form, /previewFrame\.style\.borderColor = "transparent"/);
+assert.match(form, /Portail: "#F48FB1"/);
+assert.match(form, /Portail: "https:\/\/www\.angemoniaque\.com\/files\/contenu\/camp\/entite\/portail\/1\.png"/);
 assert.match(styles, /\.character-portrait-editor \[hidden\]\s*\{\s*display:\s*none;/);
+assert.match(styles, /data-clan="Portail"/);
 
 console.log("Character layer behavior checks passed.");

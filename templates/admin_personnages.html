@@ -8,7 +8,29 @@
         <img src="/static/images/LogoMR02.png" alt="" width="64" height="64">
         <h1>Gestion des personnages</h1>
     </div>
-    <p><a class="button-link" href="/admin/personnages/nouveau">Ajouter un personnage</a></p>
+    <div class="character-list-toolbar">
+        <form class="character-list-filters" method="get" aria-label="Filtres des personnages">
+            <label for="character-filter-clan">
+                Clan
+                <select id="character-filter-clan" name="clan">
+                    <option value="">Tous les clans</option>
+                    {% for clan in clans %}
+                    <option value="{{ clan }}" {% if filtres.clan == clan %}selected{% endif %}>
+                        {{ clan }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label for="character-filter-name">
+                Nom
+                <input id="character-filter-name" name="nom" type="search"
+                       value="{{ filtres.nom }}" autocomplete="off">
+            </label>
+            <input type="hidden" name="page" value="1">
+            <button type="submit">Filtrer</button>
+        </form>
+        <a class="button-link" href="/admin/personnages/nouveau">Ajouter un personnage</a>
+    </div>
 
     {% if personnages %}
     <div class="admin-table-container">
@@ -17,6 +39,7 @@
                 <tr>
                     <th scope="col">Matricule</th>
                     <th scope="col">Nom</th>
+                    <th scope="col">Clan</th>
                     <th scope="col">Compte MR</th>
                     <th scope="col">Profils métier</th>
                 </tr>
@@ -26,6 +49,7 @@
                 <tr>
                     <td><a href="/admin/personnages/{{ personnage.id }}">{{ personnage.matricule }}</a></td>
                     <td>{{ personnage.nom }}</td>
+                    <td>{{ personnage.clan or "—" }}</td>
                     <td>
                         {% if personnage.compte %}
                         <a href="/admin/joueurs/{{ personnage.compte.id }}">{{ personnage.compte.username }}</a>
@@ -45,8 +69,30 @@
             </tbody>
         </table>
     </div>
+    <div class="list-pagination">
+        <p class="list-pagination__count">
+            {{ pagination.total }} personnage{% if pagination.total != 1 %}s{% endif %}
+        </p>
+        {% if pagination.nombre_pages > 1 %}
+        <nav class="list-pagination__controls" aria-label="Pagination des personnages">
+            {% if pagination.precedent %}
+            <a class="button-link" href="{{ pagination.precedent }}" rel="prev">Précédent</a>
+            {% endif %}
+            <span aria-current="page">Page {{ pagination.page }} sur {{ pagination.nombre_pages }}</span>
+            {% if pagination.suivant %}
+            <a class="button-link" href="{{ pagination.suivant }}" rel="next">Suivant</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </div>
     {% else %}
-    <p class="empty-state">Aucun personnage n’est enregistré.</p>
+    <p class="empty-state">
+        {% if filtres.clan or filtres.nom %}
+        Aucun personnage ne correspond aux filtres.
+        {% else %}
+        Aucun personnage n’est enregistré.
+        {% endif %}
+    </p>
     {% endif %}
 </section>
 {% endblock %}
