@@ -119,6 +119,10 @@
             <dd>{{ commande.pm_estimes if commande.pm_estimes is not none else "—" }}</dd>
         </div>
         <div class="mission-detail">
+            <dt>Délai de livraison estimé</dt>
+            <dd>{{ commande.delai_estime or "—" }}</dd>
+        </div>
+        <div class="mission-detail">
             <dt>Point de rendez-vous</dt>
             <dd>
                 {% if commande.carte %}
@@ -135,8 +139,22 @@
     </dl>
 
     <div class="admin-actions">
+        {% if peut_generer_message_client %}
+        <button class="button-link" type="button" data-client-message-open
+            data-reference="{{ commande.reference_commande }}"
+            data-item="{{ commande.nom_article or '' }}"
+            data-item-price="{{ commande.montant_article if commande.montant_article is not none else '' }}"
+            data-delivery-fee="{{ commande.frais_livraison if commande.frais_livraison is not none else '' }}"
+            data-delivery-delay="{{ commande.delai_estime or '' }}"
+            data-courier-name="{{ commande.coursier.personnage.nom if commande.coursier and commande.coursier.personnage else '' }}"
+            data-courier-id="{{ commande.coursier.personnage.matricule if commande.coursier and commande.coursier.personnage else '' }}">
+            Msg pour le client
+        </button>
+        {% endif %}
+        <a class="button-link" href="/suivi-commande?ref={{ commande.reference_commande }}">
+            Voir le suivi client
+        </a>
         {% if peut_gerer_commandes %}
-        <a class="button-link" href="/suivi-commande?ref={{ commande.reference_commande }}">Voir le suivi client</a>
         <a class="button-link" href="/commandes/{{ commande.id }}/modifier">Modifier</a>
         <button class="button-danger" type="button" data-delete-command
             data-action="/commandes/{{ commande.id }}/supprimer"
@@ -147,6 +165,33 @@
         <a href="/commandes">Retour aux commandes</a>
     </div>
 </section>
+
+{% if peut_generer_message_client %}
+<dialog class="client-message-dialog" id="client-message-dialog" role="dialog" aria-modal="true"
+    aria-labelledby="client-message-title">
+    <div class="client-message-dialog__content">
+        <header class="client-message-dialog__header">
+            <h2 id="client-message-title">Message destiné au client</h2>
+            <button class="request-dialog__close" type="button" data-client-message-close
+                aria-label="Fermer cette fenêtre">
+                <span class="request-dialog__close-icon" aria-hidden="true">&times;</span>
+            </button>
+        </header>
+        <div class="client-message-dialog__body">
+            <p class="client-message-dialog__error" data-client-message-error role="alert" hidden></p>
+            <label for="client-message-text">Message à envoyer</label>
+            <textarea id="client-message-text" data-client-message-text readonly rows="20"></textarea>
+            <div class="client-message-dialog__actions">
+                <p data-client-message-status role="status" aria-live="polite"></p>
+                <button class="button-link" type="button" data-client-message-copy disabled>
+                    Copier le message
+                </button>
+            </div>
+        </div>
+    </div>
+</dialog>
+<script src="/static/commande-message.js?v=20261216" defer></script>
+{% endif %}
 
 {% if peut_gerer_commandes %}
 {% include "_commande_suppression_dialog.html" %}

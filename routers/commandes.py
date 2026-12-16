@@ -26,6 +26,7 @@ from database.models import (
 from dependencies.auth import (
     exiger_acces_commandes,
     exiger_admin,
+    obtenir_utilisateur_connecte,
     peut_gerer_affectations,
     peut_gerer_clients,
     peut_preparer_itineraires
@@ -51,6 +52,10 @@ STATUTS_COMMANDE = {
     "terminee": "Terminée",
     "perdue": "Perdue"
 }
+STATUTS_COMMANDE_AVANT_DEVIS_SIGNE = frozenset({
+    "en_attente",
+    "devis_envoye"
+})
 REFERENCE_COMMANDE_PATTERN = re.compile(r"MR-[A-Z0-9]{8}")
 CSRF_SESSION_KEY = "commande_signature_csrf"
 
@@ -78,6 +83,7 @@ class DonneesCommande:
     date_prise_en_charge: datetime | None
     date_cloture: datetime | None
     nombre_cases: int | None
+    delai_estime: str | None
     pm_estimes: Decimal | None
     erreur: str | None
 
@@ -88,6 +94,10 @@ def _normaliser_reference_commande(reference: str) -> str:
 
 def _reference_commande_valide(reference: str) -> bool:
     return REFERENCE_COMMANDE_PATTERN.fullmatch(reference) is not None
+
+
+def _commande_peut_generer_message_client(statut: str) -> bool:
+    return statut in STATUTS_COMMANDE_AVANT_DEVIS_SIGNE
 
 
 def _generer_reference_unique(db: Session) -> str:
@@ -195,6 +205,7 @@ def _rendre_formulaire_commande(
     date_prise_en_charge: str = "",
     date_cloture: str = "",
     nombre_cases: str = "",
+    delai_estime: str = "",
     pm_estimes: str = "",
     commande_id: int | None = None,
     erreur: str | None = None,
@@ -235,6 +246,7 @@ def _rendre_formulaire_commande(
             "date_prise_en_charge": date_prise_en_charge,
             "date_cloture": date_cloture,
             "nombre_cases": nombre_cases,
+            "delai_estime": delai_estime,
             "pm_estimes": pm_estimes,
             "commande_id": commande_id,
             "erreur": erreur,
@@ -329,6 +341,7 @@ def _valider_formulaire_commande(
     date_prise_en_charge: str,
     date_cloture: str,
     nombre_cases: str,
+    delai_estime: str,
     pm_estimes: str
 ) -> DonneesCommande:
     erreurs: list[str] = []
@@ -505,6 +518,8 @@ def _valider_formulaire_commande(
     if erreur_date_cloture:
         erreurs.append(erreur_date_cloture)
 
+    delai_estime = delai_estime.strip() or None
+
     nombre_cases_value = None
     if nombre_cases.strip():
         try:
@@ -560,6 +575,7 @@ def _valider_formulaire_commande(
         date_prise_en_charge=date_charge,
         date_cloture=date_cloture_value,
         nombre_cases=nombre_cases_value,
+        delai_estime=delai_estime,
         pm_estimes=pm_estimes_value,
         erreur=erreurs[0] if erreurs else None
     )
@@ -596,6 +612,7 @@ def _formulaire_apres_erreur(
     date_prise_en_charge: str,
     date_cloture: str,
     nombre_cases: str,
+    delai_estime: str,
     pm_estimes: str,
     erreur: str,
     status_code: int
@@ -630,6 +647,7 @@ def _formulaire_apres_erreur(
         date_prise_en_charge=date_prise_en_charge,
         date_cloture=date_cloture,
         nombre_cases=nombre_cases,
+        delai_estime=delai_estime,
         pm_estimes=pm_estimes,
         commande_id=commande_id,
         erreur=erreur,
@@ -906,6 +924,9 @@ def fiche_commande(
             "commande": commande,
             "services_commande": SERVICES_COMMANDE,
             "statuts_commande": STATUTS_COMMANDE,
+            "peut_generer_message_client": _commande_peut_generer_message_client(
+                commande.statut
+            ),
             "peut_gerer_commandes": utilisateur.role == "admin"
         }
     )
@@ -939,6 +960,7 @@ def creer_commande(
     date_prise_en_charge: str = Form(""),
     date_cloture: str = Form(""),
     nombre_cases: str = Form(""),
+    delai_estime: str = Form(""),
     pm_estimes: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
@@ -972,6 +994,7 @@ def creer_commande(
         date_prise_en_charge,
         date_cloture,
         nombre_cases,
+        delai_estime,
         pm_estimes
     )
     if donnees.erreur:
@@ -983,7 +1006,8 @@ def creer_commande(
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
+            pm_estimes,
             donnees.erreur, 400
         )
 
@@ -1014,6 +1038,7 @@ def creer_commande(
         date_prise_en_charge=donnees.date_prise_en_charge,
         date_cloture=donnees.date_cloture,
         nombre_cases=donnees.nombre_cases,
+        delai_estime=donnees.delai_estime,
         pm_estimes=donnees.pm_estimes
     )
     db.add(commande)
@@ -1048,7 +1073,8 @@ def creer_commande(
                 date_demande, mission_id, nom_article, montant_article, frais_course_base,
                 frais_distance, frais_livraison, carte_id,
                 coord_x, coord_y, mot_client, coursier_lookup,
-                date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+                date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
+                pm_estimes,
                 erreur,
                 409
             )
@@ -1122,6 +1148,7 @@ def formulaire_modifier_commande(
             if commande.nombre_cases is not None
             else ""
         ),
+        delai_estime=commande.delai_estime or "",
         pm_estimes=(
             str(commande.pm_estimes)
             if commande.pm_estimes is not None
@@ -1160,6 +1187,7 @@ def modifier_commande(
     date_prise_en_charge: str = Form(""),
     date_cloture: str = Form(""),
     nombre_cases: str = Form(""),
+    delai_estime: str = Form(""),
     pm_estimes: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
@@ -1194,6 +1222,7 @@ def modifier_commande(
         date_prise_en_charge,
         date_cloture,
         nombre_cases,
+        delai_estime,
         pm_estimes
     )
     if donnees.erreur:
@@ -1205,7 +1234,8 @@ def modifier_commande(
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
+            pm_estimes,
             donnees.erreur, 400
         )
 
@@ -1230,6 +1260,7 @@ def modifier_commande(
     commande.date_prise_en_charge = donnees.date_prise_en_charge
     commande.date_cloture = donnees.date_cloture
     commande.nombre_cases = donnees.nombre_cases
+    commande.delai_estime = donnees.delai_estime
     commande.pm_estimes = donnees.pm_estimes
     try:
         db.commit()
@@ -1243,7 +1274,8 @@ def modifier_commande(
             date_demande, mission_id, nom_article, montant_article, frais_course_base,
             frais_distance, frais_livraison, carte_id,
             coord_x, coord_y, mot_client, coursier_lookup,
-            date_prise_en_charge, date_cloture, nombre_cases, pm_estimes,
+            date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
+            pm_estimes,
             (
                 "Cette référence est déjà utilisée."
                 if _est_collision_reference_commande(exc)
@@ -1285,6 +1317,19 @@ def _charger_commande_par_reference(
     )
 
 
+def _lien_fiche_commande_si_accessible(
+    commande: Commande | None,
+    utilisateur: Utilisateur | None
+) -> str | None:
+    if (
+        commande is None
+        or utilisateur is None
+        or not getattr(utilisateur, "peut_acceder_commandes", False)
+    ):
+        return None
+    return f"/commandes/{commande.id}"
+
+
 def _rendre_page_suivi(
     request: Request,
     db: Session,
@@ -1300,6 +1345,17 @@ def _rendre_page_suivi(
     )
     if commande is None:
         status_code = 404
+
+    utilisateur = obtenir_utilisateur_connecte(request, db)
+    contexte_navigation = (
+        _contexte_navigation(utilisateur, db)
+        if utilisateur is not None
+        else {
+            "peut_preparer_itineraires": False,
+            "peut_gerer_affectations": False,
+            "peut_gerer_clients": False
+        }
+    )
 
     csrf_token = None
     if commande is not None and commande.statut == "devis_envoye":
@@ -1332,11 +1388,16 @@ def _rendre_page_suivi(
         request=request,
         name="commande_suivi.html",
         context={
-            "utilisateur": None,
-            "afficher_navigation_publique": True,
+            "afficher_logo_jeu": True,
+            **contexte_navigation,
+            "utilisateur": utilisateur,
             "commande": commande,
             "statuts_commande": STATUTS_COMMANDE,
             "csrf_token": csrf_token,
+            "lien_fiche_commande": _lien_fiche_commande_si_accessible(
+                commande,
+                utilisateur
+            ),
             "lien_coursier": lien_coursier,
             "total_a_regler": total_a_regler,
             "confirmation": confirmation,

@@ -671,6 +671,7 @@ class Commande(Base):
         nullable=True
     )
     nombre_cases: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    delai_estime: Mapped[str | None] = mapped_column(Text, nullable=True)
     pm_estimes: Mapped[Decimal | None] = mapped_column(
         Numeric(10, 2),
         nullable=True

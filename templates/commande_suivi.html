@@ -201,7 +201,13 @@
     {% endif %}
 
     <div class="order-tracking-footer">
+        {% if lien_fiche_commande %}
+        <a class="button-link order-tracking-back-link" href="{{ lien_fiche_commande }}">
+            Retour sur la fiche commande
+        </a>
+        {% else %}
         <a class="button-link order-tracking-back-link" href="/">Retour devant la guilde Médiéval Relais</a>
+        {% endif %}
     </div>
 </div>
 {% endblock %}
