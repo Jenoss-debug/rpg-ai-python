@@ -43,6 +43,7 @@ PORTRAITS_PAR_CLAN = {
             "https://www.angemoniaque.com/files/contenu/camp/entite/portail/1.png",
             "https://www.angemoniaque.com/files/contenu/camp/entite/portail/2.png",
             "https://www.angemoniaque.com/files/contenu/camp/entite/portail/3.png",
+            "https://www.angemoniaque.com/files/contenu/camp/entite/portail/4.png",
         ],
     },
 }

@@ -201,7 +201,8 @@ const form = await readFile(new URL("templates/admin_personnage_form.html", root
 const styles = await readFile(new URL("static/style.css", root), "utf8");
 const catalog = await readFile(new URL("database/personnage_catalog.py", root), "utf8");
 assert.match(catalog, /CLANS = \([^)]*"Portail"/);
-assert.equal((catalog.match(/camp\/entite\/portail\/[123]\.png/g) ?? []).length, 3);
+assert.equal((catalog.match(/camp\/entite\/portail\/[1-4]\.png/g) ?? []).length, 4);
+assert.match(catalog, /camp\/entite\/portail\/4\.png/);
 assert.match(form, /id="character-portrait-edit"[^>]*\{% if not clan %\}hidden\{% endif %\}/);
 assert.match(form, /previewFrame\.style\.borderColor = "transparent"/);
 assert.match(form, /Portail: "#F48FB1"/);
