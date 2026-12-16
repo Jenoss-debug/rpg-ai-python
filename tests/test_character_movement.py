@@ -311,6 +311,33 @@ class CharacterMovementTests(unittest.TestCase):
         self.assertIn("HUM-20", second_page)
         self.assertIn("Page 2 sur 2", second_page)
 
+    def test_numeric_character_matricules_are_sorted_by_numeric_value(self):
+        matricules = ["11", "2", "1210", "13", "1", "12"]
+        self.db.add_all([
+            Personnage(
+                matricule=matricule,
+                nom=f"Personnage {matricule}",
+                clan="Humains",
+            )
+            for matricule in matricules
+        ])
+        self.db.commit()
+
+        rendered = liste_personnages(
+            self.request(),
+            clan="Humains",
+            administrateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+        rendered_matricule_positions = [
+            rendered.index(f">{matricule}</a>")
+            for matricule in ["1", "2", "11", "12", "13", "1210"]
+        ]
+        self.assertEqual(
+            rendered_matricule_positions,
+            sorted(rendered_matricule_positions),
+        )
+
     def test_only_administrators_can_call_the_move_action(self):
         route = next(
             route

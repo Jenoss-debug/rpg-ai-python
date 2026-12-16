@@ -973,9 +973,23 @@ def liste_personnages(
             )
         )
 
-    total = db.scalar(
-        select(func.count(Personnage.id)).where(*conditions)
-    ) or 0
+    matricules = [
+        (personnage_id, matricule)
+        for personnage_id, matricule in db.execute(
+            select(Personnage.id, Personnage.matricule).where(*conditions)
+        ).all()
+    ]
+
+    def matricule_sort_key(
+        personnage: tuple[int, str]
+    ) -> tuple[int, int, str, int]:
+        personnage_id, matricule = personnage
+        if matricule.isdecimal():
+            return (0, int(matricule), matricule, personnage_id)
+        return (1, 0, matricule.casefold(), personnage_id)
+
+    matricules.sort(key=matricule_sort_key)
+    total = len(matricules)
     nombre_personnages_par_page = 20
     nombre_pages = max(
         1,
@@ -983,18 +997,32 @@ def liste_personnages(
         // nombre_personnages_par_page
     )
     page = min(max(page, 1), nombre_pages)
-    personnages = db.scalars(
-        select(Personnage)
-        .options(
-            selectinload(Personnage.compte),
-            selectinload(Personnage.coursier).selectinload(Coursier.grade),
-            selectinload(Personnage.client)
-        )
-        .where(*conditions)
-        .order_by(Personnage.matricule, Personnage.id)
-        .offset((page - 1) * nombre_personnages_par_page)
-        .limit(nombre_personnages_par_page)
-    ).all()
+    debut_page = (page - 1) * nombre_personnages_par_page
+    identifiants_page = [
+        personnage_id
+        for personnage_id, _ in matricules[
+            debut_page:debut_page + nombre_personnages_par_page
+        ]
+    ]
+    if identifiants_page:
+        personnages_par_id = {
+            personnage.id: personnage
+            for personnage in db.scalars(
+                select(Personnage)
+                .options(
+                    selectinload(Personnage.compte),
+                    selectinload(Personnage.coursier).selectinload(Coursier.grade),
+                    selectinload(Personnage.client)
+                )
+                .where(Personnage.id.in_(identifiants_page))
+            ).all()
+        }
+        personnages = [
+            personnages_par_id[personnage_id]
+            for personnage_id in identifiants_page
+        ]
+    else:
+        personnages = []
 
     def page_url(page_number: int) -> str:
         return "/admin/personnages?" + urlencode({
