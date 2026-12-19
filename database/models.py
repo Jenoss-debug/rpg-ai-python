@@ -150,6 +150,77 @@ class Utilisateur(Base):
     )
 
 
+class Tresorerie(Base):
+    __tablename__ = "tresorerie"
+
+    __table_args__ = (
+        UniqueConstraint("nom", name="uq_tresorerie_nom"),
+        CheckConstraint(
+            "solde_po >= 0",
+            name="ck_tresorerie_solde_non_negatif",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nom: Mapped[str] = mapped_column(String(100), nullable=False)
+    solde_po: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+
+
+class ParametresTarification(Base):
+    __tablename__ = "parametres_tarification"
+
+    __table_args__ = (
+        UniqueConstraint("nom", name="uq_parametres_tarification_nom"),
+        CheckConstraint(
+            "premier_colis >= 0",
+            name="ck_tarif_premier_colis_non_negatif",
+        ),
+        CheckConstraint(
+            "supplement_deuxieme_colis >= 0",
+            name="ck_tarif_deuxieme_colis_non_negatif",
+        ),
+        CheckConstraint(
+            "supplement_troisieme_colis >= 0",
+            name="ck_tarif_troisieme_colis_non_negatif",
+        ),
+        CheckConstraint(
+            "pm_par_po > 0",
+            name="ck_tarif_pm_par_po_positif",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nom: Mapped[str] = mapped_column(String(100), nullable=False)
+    premier_colis: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=8,
+        server_default="8",
+    )
+    supplement_deuxieme_colis: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=4,
+        server_default="4",
+    )
+    supplement_troisieme_colis: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=3,
+        server_default="3",
+    )
+    pm_par_po: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=3,
+        server_default="3",
+    )
+
 
 class Grade(Base):
     __tablename__ = "grades"
@@ -278,6 +349,7 @@ class Personnage(Base):
 
     __table_args__ = (
         Index("ix_personnages_utilisateur_id", "utilisateur_id"),
+        CheckConstraint("po >= 0", name="ck_personnages_po_non_negatif"),
         CheckConstraint(
             "clan IS NULL OR clan IN ('Humains', 'Démons', 'Anges', 'Parias', 'Portail')",
             name="ck_personnages_clan"
@@ -324,6 +396,12 @@ class Personnage(Base):
     niveau: Mapped[int | None] = mapped_column(Integer, nullable=True)
     faction: Mapped[str | None] = mapped_column(String(100), nullable=True)
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    po: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

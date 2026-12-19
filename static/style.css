@@ -743,6 +743,222 @@ input[type="radio"] {
     width: fit-content;
 }
 
+.tresorerie-page {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.tresorerie-page .management-page-heading {
+    margin-bottom: 0;
+}
+
+.tresorerie-section {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 7px;
+    background: var(--color-paper-raised);
+}
+
+.tresorerie-section h2 {
+    margin: 0 0 0.6rem;
+    color: var(--color-wood-deep);
+}
+
+.tresorerie-total-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-color: #b89a56;
+    background: #f3e8cc;
+}
+
+.tresorerie-total-section h2 {
+    margin: 0;
+}
+
+.tresorerie-total-value {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.tresorerie-balance-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+}
+
+.tresorerie-balance-row > label {
+    margin: 0;
+}
+
+.tresorerie-edit-control {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.tresorerie-value {
+    color: var(--color-ink);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.tresorerie-edit-control input[type="number"] {
+    width: 7rem;
+    min-width: 5rem;
+    min-height: 36px;
+    padding: 0.35rem 0.5rem;
+}
+
+.tresorerie-edit-button,
+.tresorerie-save-button {
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0.4rem;
+}
+
+.tresorerie-edit-button svg,
+.tresorerie-save-button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+}
+
+.tresorerie-table {
+    min-width: 48rem;
+    table-layout: fixed;
+}
+
+.tresorerie-table th:nth-child(5),
+.tresorerie-table td:nth-child(5) {
+    width: 8rem;
+}
+
+.tresorerie-table th:nth-child(6),
+.tresorerie-table td:nth-child(6) {
+    width: 4.5rem;
+}
+
+.tresorerie-bourse-form {
+    display: inline-flex;
+    width: 5.5rem;
+    align-items: center;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.tresorerie-bourse-form input[type="number"] {
+    flex: 0 1 4.5rem;
+    width: 4.5rem;
+    min-width: 4rem;
+    max-width: 4.5rem;
+    min-height: 36px;
+    padding: 0.35rem 0.4rem;
+}
+
+.tresorerie-jour-de-paye-form {
+    display: flex;
+    justify-content: center;
+    margin: 0.75rem 0 0;
+}
+
+.tresorerie-parametres-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 1.5rem;
+    width: 100%;
+}
+
+.tresorerie-tarif-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 44px;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.tresorerie-tarif-field:nth-child(-n + 3) {
+    grid-column: 1;
+}
+
+.tresorerie-tarif-field:last-child {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.tresorerie-table .tresorerie-bourse-actions {
+    padding-inline: 0.35rem;
+    text-align: center;
+}
+
+.tresorerie-parametres-form [hidden],
+.tresorerie-solde-form [hidden],
+.tresorerie-bourse-actions [hidden] {
+    display: none !important;
+}
+
+.tresorerie-message {
+    min-height: 0;
+    margin: -0.3rem 0 0;
+    font-weight: 700;
+}
+
+.tresorerie-message.is-success {
+    color: #34472e;
+}
+
+.tresorerie-message.is-error {
+    color: #7a3029;
+}
+
+@media (max-width: 640px) {
+    .tresorerie-parametres-form {
+        grid-template-columns: minmax(0, 1fr);
+        column-gap: 0;
+    }
+
+    .tresorerie-section {
+        padding: 0.75rem;
+    }
+
+    .tresorerie-total-section,
+    .tresorerie-balance-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .tresorerie-tarif-field {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+        padding-block: 0.35rem;
+    }
+
+    .tresorerie-tarif-field:last-child {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    .tresorerie-edit-control input[type="number"] {
+        width: 5.5rem;
+    }
+
+    .tresorerie-bourse-form input[type="number"] {
+        width: 4.25rem;
+        min-width: 4rem;
+        max-width: 4.25rem;
+    }
+}
+
 .character-search-results {
     display: grid;
     gap: 0.55rem;

@@ -2,7 +2,7 @@ from urllib.parse import urlencode, urlsplit
 
 from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -26,6 +26,8 @@ from database.models import (
     Grade,
     Mission,
     Personnage,
+    ParametresTarification,
+    Tresorerie,
     Utilisateur
 )
 from dependencies.auth import (
@@ -38,6 +40,89 @@ from routers.templates import templates
 
 
 router = APIRouter()
+
+
+NOM_TRESOR_MR = "Trésor de faction Médiéval Relais"
+NOM_PARAMETRES_MR = "Médiéval Relais"
+
+
+def _requete_coursiers(recherche: str = ""):
+    requete = (
+        select(Coursier)
+        .join(Coursier.personnage)
+        .options(
+            selectinload(Coursier.grade),
+            selectinload(Coursier.personnage)
+            .selectinload(Personnage.compte)
+        )
+        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+    )
+    recherche = recherche.strip()
+    if recherche:
+        motif = f"%{recherche}%"
+        requete = requete.where(
+            or_(
+                Personnage.nom.ilike(motif),
+                Personnage.matricule.ilike(motif),
+            )
+        )
+    return requete
+
+
+def _entier_non_negatif(valeur: str, libelle: str) -> int:
+    texte = str(valeur).strip()
+    if not texte.isdigit():
+        raise HTTPException(
+            status_code=400,
+            detail=f"{libelle} doit être un nombre entier positif ou nul.",
+        )
+    nombre = int(texte)
+    if nombre < 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{libelle} ne peut pas être négatif.",
+        )
+    return nombre
+
+
+def _obtenir_tresorerie(db: Session) -> Tresorerie:
+    tresorerie = db.scalar(
+        select(Tresorerie).where(Tresorerie.nom == NOM_TRESOR_MR)
+    )
+    if tresorerie is None:
+        tresorerie = Tresorerie(nom=NOM_TRESOR_MR, solde_po=0)
+        db.add(tresorerie)
+        db.commit()
+        db.refresh(tresorerie)
+    return tresorerie
+
+
+def _obtenir_parametres(db: Session) -> ParametresTarification:
+    parametres = db.scalar(
+        select(ParametresTarification).where(
+            ParametresTarification.nom == NOM_PARAMETRES_MR
+        )
+    )
+    if parametres is None:
+        parametres = ParametresTarification(
+            nom=NOM_PARAMETRES_MR,
+            premier_colis=8,
+            supplement_deuxieme_colis=4,
+            supplement_troisieme_colis=3,
+            pm_par_po=3,
+        )
+        db.add(parametres)
+        db.commit()
+        db.refresh(parametres)
+    return parametres
+
+
+def frais_distance_pm(pm_parcourus: int, pm_par_po: int) -> int:
+    if pm_parcourus < 0:
+        raise ValueError("Le nombre de PM parcourus ne peut pas être négatif.")
+    if pm_par_po <= 0:
+        raise ValueError("Le nombre de PM par PO doit être strictement positif.")
+    return (2 * pm_parcourus + pm_par_po) // (2 * pm_par_po)
 hasher = PasswordHasher()
 TERRAINS_AUTORISES = frozenset({
     "plain",
@@ -643,25 +728,6 @@ def liste_coursiers(
     db: Session = Depends(get_db)
 ):
     recherche = q.strip()
-    requete = (
-        select(Coursier)
-        .join(Coursier.personnage)
-        .options(
-            selectinload(Coursier.grade),
-            selectinload(Coursier.personnage)
-            .selectinload(Personnage.compte)
-        )
-        .order_by(func.lower(Personnage.nom), Personnage.matricule)
-    )
-    if recherche:
-        motif = f"%{recherche}%"
-        requete = requete.where(
-            or_(
-                Personnage.nom.ilike(motif),
-                Personnage.matricule.ilike(motif)
-            )
-        )
-
     return templates.TemplateResponse(
         request=request,
         name="admin_coursiers.html",
@@ -669,10 +735,173 @@ def liste_coursiers(
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "coursiers": db.scalars(requete).all(),
+            "coursiers": db.scalars(_requete_coursiers(recherche)).all(),
             "q": recherche
         }
     )
+
+
+@router.get("/tresorerie")
+def tresorerie(
+    request: Request,
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    tresor = _obtenir_tresorerie(db)
+    parametres = _obtenir_parametres(db)
+    coursiers = db.scalars(_requete_coursiers()).unique().all()
+    total_general = tresor.solde_po + sum(
+        coursier.personnage.po for coursier in coursiers
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="tresorerie.html",
+        context={
+            "utilisateur": administrateur,
+            "peut_preparer_itineraires": True,
+            "peut_gerer_clients": True,
+            "tresor": tresor,
+            "coursiers": coursiers,
+            "parametres": parametres,
+            "total_general": total_general,
+        },
+    )
+
+
+@router.post("/tresorerie/tresor")
+def modifier_tresor(
+    solde_po: str = Form(...),
+    _: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    montant = _entier_non_negatif(solde_po, "Le solde du Trésor")
+    tresor = _obtenir_tresorerie(db)
+    tresor.solde_po = montant
+    db.commit()
+    db.refresh(tresor)
+    coursiers = db.scalars(_requete_coursiers()).unique().all()
+    total_general = montant + sum(
+        coursier.personnage.po for coursier in coursiers
+    )
+    return JSONResponse({
+        "success": True,
+        "solde_po": montant,
+        "total_general": total_general,
+        "message": "Solde du Trésor enregistré.",
+    })
+
+
+@router.post("/tresorerie/personnages/{personnage_id}/po")
+def modifier_bourse_personnage(
+    personnage_id: int,
+    montant: str = Form(...),
+    _: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    personnage = db.get(Personnage, personnage_id)
+    if personnage is None:
+        raise HTTPException(status_code=404, detail="Personnage introuvable.")
+    if personnage.coursier is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Ce personnage n'a pas de profil Coursier.",
+        )
+
+    solde = _entier_non_negatif(montant, "La bourse du coursier")
+    personnage.po = solde
+    db.commit()
+    db.refresh(personnage)
+    tresor = _obtenir_tresorerie(db)
+    coursiers = db.scalars(_requete_coursiers()).unique().all()
+    total_general = tresor.solde_po + sum(
+        coursier.personnage.po for coursier in coursiers
+    )
+    return JSONResponse({
+        "success": True,
+        "personnage_id": personnage_id,
+        "solde_po": solde,
+        "total_general": total_general,
+        "message": "Bourse du coursier enregistrée.",
+    })
+
+
+@router.post("/tresorerie/jour-de-paye")
+def jour_de_paye(
+    _: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    coursiers = db.scalars(_requete_coursiers()).unique().all()
+    personnage_ids = sorted({coursier.personnage_id for coursier in coursiers})
+    if personnage_ids:
+        db.execute(
+            update(Personnage)
+            .where(Personnage.id.in_(personnage_ids))
+            .values(po=Personnage.po + 4)
+            .execution_options(synchronize_session=False)
+        )
+        db.commit()
+
+    db.expire_all()
+    coursiers = db.scalars(_requete_coursiers()).unique().all()
+    tresor = _obtenir_tresorerie(db)
+    bourses = [
+        {
+            "personnage_id": coursier.personnage_id,
+            "solde_po": coursier.personnage.po,
+        }
+        for coursier in coursiers
+    ]
+    total_general = tresor.solde_po + sum(
+        bourse["solde_po"] for bourse in bourses
+    )
+    return JSONResponse({
+        "success": True,
+        "bourses": bourses,
+        "total_general": total_general,
+        "message": "Jour de paye effectué : 4 PO ajoutés à chaque coursier.",
+    })
+
+
+@router.post("/tresorerie/parametres")
+def modifier_parametres(
+    premier_colis: str = Form(...),
+    supplement_deuxieme_colis: str = Form(...),
+    supplement_troisieme_colis: str = Form(...),
+    pm_par_po: str = Form(...),
+    _: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    premier = _entier_non_negatif(premier_colis, "Le premier colis")
+    deuxieme = _entier_non_negatif(
+        supplement_deuxieme_colis,
+        "Le supplément du deuxième colis",
+    )
+    troisieme = _entier_non_negatif(
+        supplement_troisieme_colis,
+        "Le supplément du troisième colis",
+    )
+    pm = _entier_non_negatif(pm_par_po, "Le nombre de PM par PO")
+    if pm <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Le nombre de PM par PO doit être strictement positif.",
+        )
+
+    parametres = _obtenir_parametres(db)
+    parametres.premier_colis = premier
+    parametres.supplement_deuxieme_colis = deuxieme
+    parametres.supplement_troisieme_colis = troisieme
+    parametres.pm_par_po = pm
+    db.commit()
+    db.refresh(parametres)
+    return JSONResponse({
+        "success": True,
+        "premier_colis": premier,
+        "supplement_deuxieme_colis": deuxieme,
+        "supplement_troisieme_colis": troisieme,
+        "pm_par_po": pm,
+        "message": "Paramètres tarifaires enregistrés.",
+    })
 
 
 @router.get("/admin/joueurs/nouveau")

@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Trésorerie - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page tresorerie-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR03.png" alt="" width="64" height="64">
+        <h1>Trésorerie</h1>
+    </div>
+
+    <div id="tresorerie-message" class="tresorerie-message" role="status" aria-live="polite"></div>
+
+    <section class="tresorerie-section tresorerie-total-section" aria-labelledby="titre-fonds-totaux">
+        <h2 id="titre-fonds-totaux">Fonds totaux de Médiéval Relais</h2>
+        <p class="tresorerie-total-value">
+            <strong id="total-general">{{ total_general }} 🪙</strong>
+        </p>
+    </section>
+
+    <section class="tresorerie-section" aria-labelledby="titre-tresor">
+        <h2 id="titre-tresor">Trésor de faction</h2>
+        <form id="form-tresor" class="tresorerie-solde-form tresorerie-balance-row"
+              action="/tresorerie/tresor" method="post">
+            <label for="solde-tresor">Solde actuel</label>
+            <div class="tresorerie-edit-control">
+                <strong class="tresorerie-value">{{ tresor.solde_po }} 🪙</strong>
+                <input id="solde-tresor" name="solde_po" type="number" min="0" step="1"
+                       value="{{ tresor.solde_po }}" inputmode="numeric" hidden>
+                <button class="tresorerie-edit-button" type="button" title="Modifier le montant"
+                        aria-label="Modifier le montant">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                    </svg>
+                </button>
+                <button class="tresorerie-save-button" type="submit" title="Enregistrer le montant"
+                        aria-label="Enregistrer le montant" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="m5 12 4 4L19 6"></path>
+                    </svg>
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <section class="tresorerie-section" aria-labelledby="titre-bourses">
+        <h2 id="titre-bourses">Bourses des coursiers</h2>
+        {% if coursiers %}
+        <div class="admin-table-container tresorerie-table-container">
+            <table class="admin-table tresorerie-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Matricule</th>
+                        <th scope="col">Personnage</th>
+                        <th scope="col">Grade</th>
+                        <th scope="col">Compte MR</th>
+                        <th scope="col">PO</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for coursier in coursiers %}
+                    <tr data-personnage-id="{{ coursier.personnage.id }}">
+                        <td>
+                            <a href="/admin/personnages/{{ coursier.personnage.id }}">
+                                {{ coursier.personnage.matricule }}
+                            </a>
+                        </td>
+                        <td>{{ coursier.personnage.nom }}</td>
+                        <td>{{ coursier.grade.nom }}</td>
+                        <td>
+                            {% if coursier.personnage.compte %}
+                            {{ coursier.personnage.compte.username }}
+                            {% else %}
+                            —
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form id="form-bourse-{{ coursier.personnage.id }}"
+                                  class="tresorerie-solde-form tresorerie-bourse-form"
+                                  action="/tresorerie/personnages/{{ coursier.personnage.id }}/po"
+                                  method="post">
+                                <strong class="tresorerie-value">{{ coursier.personnage.po }} 🪙</strong>
+                                <input class="tresorerie-montant-input" name="montant" type="number"
+                                       min="0" step="1" value="{{ coursier.personnage.po }}"
+                                       inputmode="numeric" hidden>
+                            </form>
+                        </td>
+                        <td class="tresorerie-bourse-actions">
+                            <button class="tresorerie-edit-button" type="button"
+                                    data-form-id="form-bourse-{{ coursier.personnage.id }}"
+                                    title="Modifier le montant" aria-label="Modifier le montant">
+                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                    <path d="M12 20h9"></path>
+                                    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                                </svg>
+                            </button>
+                            <button class="tresorerie-save-button" type="submit"
+                                    form="form-bourse-{{ coursier.personnage.id }}"
+                                    title="Enregistrer le montant" aria-label="Enregistrer le montant" hidden>
+                                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                    <path d="m5 12 4 4L19 6"></path>
+                                </svg>
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <form id="form-jour-de-paye" class="tresorerie-jour-de-paye-form"
+              action="/tresorerie/jour-de-paye" method="post">
+            <button type="submit">Jour de paye 🪙</button>
+        </form>
+        {% else %}
+        <p class="empty-state">Aucun profil Coursier n’est enregistré.</p>
+        {% endif %}
+    </section>
+
+    <section class="tresorerie-section" aria-labelledby="titre-tarification">
+        <h2 id="titre-tarification">Paramètres de tarification</h2>
+        <form id="form-parametres" class="tresorerie-parametres-form"
+              action="/tresorerie/parametres" method="post">
+            <div class="tresorerie-tarif-field">
+                <label for="premier-colis">Premier colis (PO)</label>
+                <span class="tresorerie-edit-control">
+                    <strong class="tresorerie-value">{{ parametres.premier_colis }} 🪙</strong>
+                    <input id="premier-colis" name="premier_colis" type="number" min="0" step="1"
+                           value="{{ parametres.premier_colis }}" inputmode="numeric" hidden>
+                    <button class="tresorerie-edit-button" type="button" title="Modifier le montant"
+                            aria-label="Modifier le montant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 20h9"></path>
+                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                        </svg>
+                    </button>
+                    <button class="tresorerie-save-button" type="submit" title="Enregistrer le montant"
+                            aria-label="Enregistrer le montant" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="m5 12 4 4L19 6"></path>
+                        </svg>
+                    </button>
+                </span>
+            </div>
+            <div class="tresorerie-tarif-field">
+                <label for="supplement-deuxieme">Supplément deuxième colis (PO)</label>
+                <span class="tresorerie-edit-control">
+                    <strong class="tresorerie-value">{{ parametres.supplement_deuxieme_colis }} 🪙</strong>
+                    <input id="supplement-deuxieme" name="supplement_deuxieme_colis" type="number"
+                           min="0" step="1" value="{{ parametres.supplement_deuxieme_colis }}"
+                           inputmode="numeric" hidden>
+                    <button class="tresorerie-edit-button" type="button" title="Modifier le montant"
+                            aria-label="Modifier le montant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 20h9"></path>
+                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                        </svg>
+                    </button>
+                    <button class="tresorerie-save-button" type="submit" title="Enregistrer le montant"
+                            aria-label="Enregistrer le montant" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="m5 12 4 4L19 6"></path>
+                        </svg>
+                    </button>
+                </span>
+            </div>
+            <div class="tresorerie-tarif-field">
+                <label for="supplement-troisieme">Supplément troisième colis (PO)</label>
+                <span class="tresorerie-edit-control">
+                    <strong class="tresorerie-value">{{ parametres.supplement_troisieme_colis }} 🪙</strong>
+                    <input id="supplement-troisieme" name="supplement_troisieme_colis" type="number"
+                           min="0" step="1" value="{{ parametres.supplement_troisieme_colis }}"
+                           inputmode="numeric" hidden>
+                    <button class="tresorerie-edit-button" type="button" title="Modifier le montant"
+                            aria-label="Modifier le montant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 20h9"></path>
+                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                        </svg>
+                    </button>
+                    <button class="tresorerie-save-button" type="submit" title="Enregistrer le montant"
+                            aria-label="Enregistrer le montant" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="m5 12 4 4L19 6"></path>
+                        </svg>
+                    </button>
+                </span>
+            </div>
+            <div class="tresorerie-tarif-field">
+                <label for="pm-par-po">Nombre de PM par PO 🪙</label>
+                <span class="tresorerie-edit-control">
+                    <strong class="tresorerie-value">{{ parametres.pm_par_po }}</strong>
+                    <input id="pm-par-po" name="pm_par_po" type="number" min="1" step="1"
+                           value="{{ parametres.pm_par_po }}" inputmode="numeric" hidden>
+                    <button class="tresorerie-edit-button" type="button" title="Modifier le montant"
+                            aria-label="Modifier le montant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 20h9"></path>
+                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+                        </svg>
+                    </button>
+                    <button class="tresorerie-save-button" type="submit" title="Enregistrer le montant"
+                            aria-label="Enregistrer le montant" hidden>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="m5 12 4 4L19 6"></path>
+                        </svg>
+                    </button>
+                </span>
+            </div>
+        </form>
+    </section>
+</section>
+<script src="/static/tresorerie.js?v=20261219-payday"></script>
+{% endblock %}
