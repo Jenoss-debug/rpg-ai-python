@@ -2341,207 +2341,328 @@ body.map-canvas-page .route-grid-frame {
 
     .route-planner-main {
         margin: 0;
-        padding: 0.4rem;
-    }
-
-    body.map-canvas-page>main.route-planner-main {
         padding: 0.35rem;
     }
 
-    .route-grid-frame {
-        border-radius: 4px;
-    }
-
-    .canvas-overlay-panel {
-        max-width: calc(100% - 12px);
-        padding: 0.45rem 0.55rem;
-    }
-
-    .canvas-overlay-panel--top-left {
-        top: 52px;
-        left: 6px;
-    }
-
-    .map-top-left-stack {
-        top: 52px;
-        left: 6px;
-        max-width: calc(100% - 12px);
-    }
-
-    .canvas-overlay-panel--top-right {
-        top: 52px;
-        right: 6px;
-    }
-
-    .canvas-overlay-panel--top-center {
-        top: 6px;
-        max-width: calc(100% - 12px);
-    }
-
-    .canvas-overlay-panel--bottom-right {
-        right: 6px;
-        bottom: 6px;
-    }
-
-    .map-character-panels {
-        right: 6px;
-        bottom: 6px;
-        max-width: calc(100% - 12px);
-    }
-
-    .canvas-overlay-panel--bottom-left {
-        bottom: 6px;
-        left: 6px;
-    }
-
-    body.map-canvas-page .admin-map .map-character-panels {
-        top: 10.5rem;
-        right: 6px;
-        bottom: auto;
-        width: min(260px, calc(100% - 12px));
-        max-height: calc(100% - 11.1rem);
+    body.map-canvas-page {
+        height: auto;
+        min-height: 100dvh;
+        overflow-x: hidden;
         overflow-y: auto;
-        overscroll-behavior: contain;
     }
 
-    body.map-canvas-page .admin-map .character-movement-shell {
+    body.map-canvas-page>main.route-planner-main {
+        display: block;
         width: 100%;
+        min-height: 0;
+        flex: 0 0 auto;
+        padding: 0.35rem;
     }
 
-    body.map-canvas-page .admin-map .map-cell-details {
+    body.map-canvas-page .route-planner {
+        display: block;
+        min-height: 0;
+        flex: none;
+    }
+
+    body.map-canvas-page .route-grid-frame {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        height: auto;
+        min-height: 0;
+        flex: none;
+        gap: 0.45rem;
+        overflow: visible;
+    }
+
+    body.map-canvas-page .hex-grid-canvas {
+        position: relative;
+        inset: auto;
+        grid-area: map;
         width: 100%;
-        max-height: min(22vh, 180px);
+        height: clamp(280px, 56dvh, 520px);
+        min-height: 0;
+        border-radius: 3px;
     }
 
-    .map-editor-panel {
-        width: min(360px, calc(100% - 12px));
-        max-height: min(36vh, 280px);
-        overflow-y: auto;
-        overscroll-behavior: contain;
+    body.map-canvas-page .canvas-overlays {
+        position: static;
+        display: contents;
+        z-index: auto;
+        inset: auto;
+        pointer-events: auto;
     }
 
-    .map-terrain-tools {
-        max-height: min(27vh, 210px);
-    }
-
-    .map-mode-picker button,
-    .terrain-choice,
-    .terrain-variant {
-        min-height: 42px;
-    }
-
-    .route-planner-controls {
-        width: min(380px, calc(100% - 12px));
-        max-height: min(36vh, 270px);
-        padding: 0.55rem;
-        overscroll-behavior: contain;
-    }
-
-    .route-summary-actions button {
-        flex: 1 1 auto;
-    }
-
-    .route-planner-controls button {
-        min-height: 42px;
-    }
-
-    body.map-canvas-page .route-planner:not(.admin-map) .map-character-panels {
-        right: 6px;
-        bottom: calc(min(36vh, 270px) + 12px);
-        max-width: calc(100% - 12px);
-    }
-
-    body.map-canvas-page .route-planner:not(.admin-map) .map-cell-details {
-        width: min(230px, calc(100vw - 12px));
-        max-height: min(20vh, 150px);
-    }
-
-    .character-movement-trigger {
-        min-height: 42px;
-    }
-
-    .character-movement-coordinate-fields button,
-    .character-movement-placement button {
-        min-height: 42px;
-    }
-
-    .character-movement-panel .character-movement-coordinate-fields input,
-    .character-movement-plan select {
-        min-height: 2.5rem;
-    }
-
-    .map-save-panel p,
-    .route-map-status-panel p {
-        max-width: min(180px, 36vw);
-        font-size: 0.75rem;
-    }
-
-    .map-save-panel #admin-map-save {
-        min-height: 42px;
-    }
-
-    .map-title-panel h1 {
-        font-size: 0.88rem;
-    }
-
-    .map-title-panel p {
-        font-size: 0.72rem;
-    }
-
-    .map-cell-details dl {
-        gap: 0.1rem 0.4rem;
-        font-size: 0.72rem;
-    }
-
-    .map-mode-picker button,
-    .terrain-choice,
-    .terrain-variant {
-        font-size: 0.72rem;
-    }
-
-    .map-top-left-stack {
-        width: min(58vw, 220px);
-    }
-
-    .map-top-left-stack .canvas-overlay-panel {
+    body.map-canvas-page .canvas-overlays .canvas-overlay-panel {
+        position: relative;
+        inset: auto;
         width: 100%;
+        max-width: none;
+        min-width: 0;
+        padding: 0.5rem 0.6rem;
+        transform: none;
+        pointer-events: auto;
     }
 
-    .map-card-selector {
+    body.map-canvas-page .map-title-panel {
+        text-align: left;
+    }
+
+    body.map-canvas-page .map-title-panel h1 {
+        margin: 0;
+        font-size: 0.95rem;
+        overflow-wrap: anywhere;
+    }
+
+    body.map-canvas-page .map-title-panel p {
+        margin: 0.15rem 0 0;
+        font-size: 0.78rem;
+    }
+
+    body.map-canvas-page .map-top-left-stack {
+        position: relative;
+        inset: auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        max-width: none;
+        gap: 0.4rem;
+        pointer-events: auto;
+    }
+
+    body.map-canvas-page .map-top-left-stack .canvas-overlay-panel {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        max-width: none;
+    }
+
+    body.map-canvas-page .map-card-selector {
         align-items: stretch;
         flex-direction: column;
         gap: 0.25rem;
+        font-size: 0.78rem;
     }
 
-    .map-card-selector select {
+    body.map-canvas-page .map-card-selector select {
         width: 100%;
-        max-width: 100%;
-        min-height: 42px;
+        max-width: none;
+        min-height: 44px;
     }
 
-    .coordinates-toggle {
+    body.map-canvas-page .coordinates-toggle {
         display: flex;
+        min-height: 44px;
         align-items: center;
-        min-height: 42px;
-        gap: 0.45rem;
+        gap: 0.4rem;
+        font-size: 0.78rem;
     }
 
-    .coordinates-toggle input {
+    body.map-canvas-page .coordinates-toggle input {
         width: 1.15rem;
         height: 1.15rem;
+        flex: 0 0 auto;
     }
 
-    .canvas-overlay-panel--top-left {
-        width: min(58vw, 220px);
+    body.map-canvas-page .map-character-panels {
+        position: static;
+        display: contents;
+        inset: auto;
+        max-width: none;
+        gap: 0;
+        pointer-events: auto;
     }
 
-    .canvas-overlay-panel--top-left .map-card-selector select {
-        min-width: 0;
+    body.map-canvas-page .map-character-panels > * {
+        grid-column: 1 / -1;
+        width: 100%;
+        max-width: none;
+        pointer-events: auto;
     }
 
-    .map-save-panel,
-    .route-map-status-panel {
-        width: min(36vw, 180px);
+    body.map-canvas-page .map-cell-details {
+        max-height: none;
+        overflow: visible;
+    }
+
+    body.map-canvas-page .map-cell-details[data-selected="false"] {
+        display: none;
+    }
+
+    body.map-canvas-page .character-movement-shell {
+        width: 100%;
+        max-width: none;
+    }
+
+    body.map-canvas-page .map-mode-picker button,
+    body.map-canvas-page .terrain-choice,
+    body.map-canvas-page .terrain-variant,
+    body.map-canvas-page .route-planner-controls button,
+    body.map-canvas-page .character-movement-trigger,
+    body.map-canvas-page .character-movement-coordinate-fields button,
+    body.map-canvas-page .character-movement-placement button {
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    body.map-canvas-page .map-mode-picker button {
+        flex: 1 1 0;
+    }
+
+    body.map-canvas-page .map-editor-panel {
+        grid-area: editor;
+        max-height: min(34dvh, 260px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    body.map-canvas-page .map-terrain-tools {
+        max-height: none;
+        overflow: visible;
+    }
+
+    body.map-canvas-page .map-save-panel {
+        grid-area: save;
+        justify-content: center;
+    }
+
+    body.map-canvas-page .map-save-panel p,
+    body.map-canvas-page .route-map-status-panel p {
+        max-width: none;
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .map-save-panel #admin-map-save {
+        min-height: 44px;
+    }
+
+    body.map-canvas-page .route-planner-controls {
+        grid-area: route;
+        width: 100%;
+        max-height: none;
+        padding: 0.6rem;
+        overflow: visible;
+    }
+
+    body.map-canvas-page .route-coordinate-fields input {
+        min-height: 44px;
+    }
+
+    body.map-canvas-page .route-picker-actions button,
+    body.map-canvas-page .route-summary-actions button {
+        flex: 1 1 8rem;
+    }
+
+    body.map-canvas-page .character-movement-panel {
+        max-height: none;
+        overflow: visible;
+    }
+
+    body.map-canvas-page .character-movement-coordinate-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.map-canvas-page .character-movement-coordinate-fields button {
+        grid-column: 1 / -1;
+    }
+
+    body.map-canvas-page .character-movement-close {
+        width: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    body.map-canvas-page .character-movement-panel .character-movement-coordinate-fields input,
+    body.map-canvas-page .character-movement-plan select {
+        min-height: 44px;
+    }
+
+    body.map-canvas-page .admin-map .route-grid-frame {
+        grid-template-areas:
+            "title save"
+            "selector selector"
+            "editor editor"
+            "map map";
+        grid-template-rows: auto auto auto minmax(280px, 56dvh);
+    }
+
+    body.map-canvas-page .admin-map .map-title-panel {
+        grid-area: title;
+    }
+
+    body.map-canvas-page .admin-map .map-top-left-stack {
+        grid-area: selector;
+    }
+
+    body.map-canvas-page .admin-map .map-top-left-stack > .canvas-overlay-panel {
+        padding: 0.35rem 0.5rem;
+    }
+
+    body.map-canvas-page .admin-map .map-editor-panel {
+        grid-area: editor;
+    }
+
+    body.map-canvas-page .admin-map .map-mode-picker {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.map-canvas-page .admin-map .map-terrain-tools h2,
+    body.map-canvas-page .admin-map .variant-tools h3 {
+        font-size: 0.9rem;
+    }
+
+    body.map-canvas-page .admin-map .terrain-picker {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .route-grid-frame {
+        grid-template-areas:
+            "title status"
+            "selector selector"
+            "map map"
+            "route route";
+        grid-template-rows: auto auto minmax(280px, 56dvh) auto;
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .map-title-panel {
+        grid-area: title;
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .canvas-overlay-panel--top-left {
+        grid-area: selector;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .route-map-status-panel {
+        grid-area: status;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .map-cell-details dl {
+        gap: 0.15rem 0.6rem;
+        font-size: 0.78rem;
+    }
+
+    body.map-canvas-page .character-movement-map-hint {
+        flex-wrap: wrap;
+    }
+
+}
+
+@media (max-width: 420px) {
+    body.map-canvas-page .route-planner:not(.admin-map) .canvas-overlay-panel--top-left {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .map-title-panel h1 {
+        font-size: 0.85rem;
     }
 }
 

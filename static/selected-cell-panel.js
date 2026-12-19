@@ -18,6 +18,7 @@ export function createSelectedCellPanel(panel) {
     }
 
     return (cell, details = null) => {
+        panel.dataset.selected = String(Boolean(cell));
         selectedX.textContent = cell ? String(cell.x) : "—";
         selectedY.textContent = cell ? String(cell.y) : "—";
         selectedTerrain.textContent = details?.terrainName ?? "Non défini";

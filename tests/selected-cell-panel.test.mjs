@@ -65,6 +65,8 @@ const adminPanel = createPanel(true);
 const updateAdminPanel = module.namespace.createSelectedCellPanel(
     adminPanel.panel
 );
+updateAdminPanel(null, null);
+assert.equal(adminPanel.panel.dataset.selected, "false");
 updateAdminPanel(
     { x: 37, y: 17 },
     {
@@ -74,6 +76,7 @@ updateAdminPanel(
         occupant: { id: 8, nom: "Ba", matricule: "121" }
     }
 );
+assert.equal(adminPanel.panel.dataset.selected, "true");
 const adminOccupant = adminPanel.outputs.get("#selected-cell-occupant");
 assert.equal(adminOccupant.children[0].tagName, "a");
 assert.equal(adminOccupant.children[0].href, "/admin/personnages/8");
