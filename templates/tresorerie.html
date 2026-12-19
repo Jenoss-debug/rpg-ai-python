@@ -62,21 +62,21 @@
                 <tbody>
                     {% for coursier in coursiers %}
                     <tr data-personnage-id="{{ coursier.personnage.id }}">
-                        <td>
+                        <td data-label="Matricule">
                             <a href="/admin/personnages/{{ coursier.personnage.id }}">
                                 {{ coursier.personnage.matricule }}
                             </a>
                         </td>
-                        <td>{{ coursier.personnage.nom }}</td>
-                        <td>{{ coursier.grade.nom }}</td>
-                        <td>
+                        <td data-label="Personnage">{{ coursier.personnage.nom }}</td>
+                        <td data-label="Grade">{{ coursier.grade.nom }}</td>
+                        <td data-label="Compte MR">
                             {% if coursier.personnage.compte %}
                             {{ coursier.personnage.compte.username }}
                             {% else %}
                             —
                             {% endif %}
                         </td>
-                        <td>
+                        <td data-label="PO">
                             <form id="form-bourse-{{ coursier.personnage.id }}"
                                   class="tresorerie-solde-form tresorerie-bourse-form"
                                   action="/tresorerie/personnages/{{ coursier.personnage.id }}/po"
@@ -87,7 +87,7 @@
                                        inputmode="numeric" hidden>
                             </form>
                         </td>
-                        <td class="tresorerie-bourse-actions">
+                        <td class="tresorerie-bourse-actions" data-label="">
                             <button class="tresorerie-edit-button" type="button"
                                     data-form-id="form-bourse-{{ coursier.personnage.id }}"
                                     title="Modifier le montant" aria-label="Modifier le montant">

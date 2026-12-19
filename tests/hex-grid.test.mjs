@@ -232,6 +232,11 @@ await test("new grids center their geometry after canvas sizing", () => {
     assert.equal(offsetX + ((bounds.left + bounds.right) / 2) * scaleY, 340);
     assert.equal(offsetY + ((bounds.top + bounds.bottom) / 2) * scaleY, 220);
 
+    const [, , , previousZoom, previousOffsetX, previousOffsetY] = (
+        canvas.transforms.at(-1)
+    );
+    const wheelAnchorMapX = (200 - previousOffsetX) / previousZoom;
+    const wheelAnchorMapY = (150 - previousOffsetY) / previousZoom;
     canvas.emit("wheel", {
         deltaY: -1,
         offsetX: 200,
@@ -240,9 +245,127 @@ await test("new grids center their geometry after canvas sizing", () => {
         clientY: 180,
         preventDefault() {}
     });
-    const [, , , zoomedScaleY] = canvas.transforms.at(-1);
+    const [, , , zoomedScaleY, zoomedOffsetX, zoomedOffsetY] = (
+        canvas.transforms.at(-1)
+    );
     assert.equal(zoomedScaleY, 0.45 * 1.15);
+    assert.ok(Math.abs((200 - zoomedOffsetX) / zoomedScaleY - wheelAnchorMapX) < 1e-9);
+    assert.ok(Math.abs((150 - zoomedOffsetY) / zoomedScaleY - wheelAnchorMapY) < 1e-9);
     grid.dispose();
+
+    const pinchCanvas = new TestCanvas();
+    let cellClickCount = 0;
+    const pinchGrid = hex.createHexGrid(pinchCanvas, {
+        columns: 30,
+        rows: 25,
+        hexRadius: 42,
+        minZoom: 0.1,
+        maxZoom: 3,
+        interactionMode: {
+            onCellClick() {
+                cellClickCount += 1;
+            }
+        }
+    });
+    pinchCanvas.setSize(640, 420);
+    activeResizeObserver.callback();
+    const touchEvent = (pointerId, clientX, clientY) => ({
+        button: 0,
+        pointerId,
+        pointerType: "touch",
+        clientX,
+        clientY,
+        offsetX: clientX - pinchCanvas.bounds.left,
+        offsetY: clientY - pinchCanvas.bounds.top,
+        preventDefault() {}
+    });
+    const [, , , initialPinchZoom, initialOffsetX, initialOffsetY] = (
+        pinchCanvas.transforms.at(-1)
+    );
+    const anchorX = 250;
+    const anchorY = 150;
+    const anchoredMapX = (anchorX - initialOffsetX) / initialPinchZoom;
+    const anchoredMapY = (anchorY - initialOffsetY) / initialPinchZoom;
+
+    pinchCanvas.emit("pointerdown", touchEvent(1, 220, 180));
+    pinchCanvas.emit("pointerdown", touchEvent(2, 320, 180));
+    pinchCanvas.emit("pointermove", touchEvent(1, 195, 180));
+    pinchCanvas.emit("pointermove", touchEvent(2, 345, 180));
+    const [, , , pinchZoomIn, pinchOffsetX, pinchOffsetY] = (
+        pinchCanvas.transforms.at(-1)
+    );
+    assert.equal(pinchZoomIn, initialPinchZoom * 1.5);
+    assert.ok(Math.abs((anchorX - pinchOffsetX) / pinchZoomIn - anchoredMapX) < 1e-9);
+    assert.ok(Math.abs((anchorY - pinchOffsetY) / pinchZoomIn - anchoredMapY) < 1e-9);
+
+    pinchCanvas.emit("pointerup", touchEvent(1, 195, 180));
+    pinchCanvas.emit("pointerup", touchEvent(2, 345, 180));
+    assert.equal(cellClickCount, 0);
+
+    pinchCanvas.emit("pointerdown", touchEvent(3, 220, 180));
+    pinchCanvas.emit("pointerdown", touchEvent(4, 320, 180));
+    pinchCanvas.emit("pointermove", touchEvent(4, 300, 180));
+    const [, , , pinchZoomOut] = pinchCanvas.transforms.at(-1);
+    assert.ok(pinchZoomOut < pinchZoomIn);
+    pinchCanvas.emit("pointerup", touchEvent(3, 220, 180));
+    pinchCanvas.emit("pointerup", touchEvent(4, 300, 180));
+
+    pinchCanvas.emit("pointerdown", touchEvent(9, 220, 180));
+    pinchCanvas.emit("pointerdown", touchEvent(10, 320, 180));
+    pinchCanvas.emit("pointermove", touchEvent(10, 1000, 180));
+    const [, , , maxPinchZoom] = pinchCanvas.transforms.at(-1);
+    assert.equal(maxPinchZoom, 3);
+    pinchCanvas.emit("pointerup", touchEvent(9, 220, 180));
+    pinchCanvas.emit("pointerup", touchEvent(10, 1000, 180));
+
+    pinchCanvas.emit("pointerdown", touchEvent(11, 220, 180));
+    pinchCanvas.emit("pointerdown", touchEvent(12, 320, 180));
+    pinchCanvas.emit("pointermove", touchEvent(12, 221, 180));
+    const [, , , minPinchZoom] = pinchCanvas.transforms.at(-1);
+    assert.equal(minPinchZoom, 0.1);
+    pinchCanvas.emit("pointerup", touchEvent(11, 220, 180));
+    pinchCanvas.emit("pointerup", touchEvent(12, 221, 180));
+
+    pinchCanvas.emit("pointerdown", touchEvent(5, 200, 150));
+    pinchCanvas.emit("pointerup", touchEvent(5, 200, 150));
+    assert.equal(cellClickCount, 1);
+    pinchGrid.dispose();
+
+    const customCanvas = new TestCanvas();
+    let customPointerDownCount = 0;
+    let customPointerUpCount = 0;
+    const customGrid = hex.createHexGrid(customCanvas, {
+        columns: 30,
+        rows: 25,
+        interactionMode: {
+            getPointerBehavior() {
+                return "custom";
+            },
+            onPointerDown() {
+                customPointerDownCount += 1;
+            },
+            onPointerUp() {
+                customPointerUpCount += 1;
+            }
+        }
+    });
+    customCanvas.setSize(640, 420);
+    activeResizeObserver.callback();
+    const customTouchEvent = (pointerId, clientX, clientY) => ({
+        ...touchEvent(pointerId, clientX, clientY),
+        offsetX: clientX - customCanvas.bounds.left,
+        offsetY: clientY - customCanvas.bounds.top
+    });
+    customCanvas.emit("pointerdown", customTouchEvent(6, 220, 180));
+    customCanvas.emit("pointerdown", customTouchEvent(7, 320, 180));
+    assert.equal(customPointerDownCount, 0);
+    customCanvas.emit("pointerup", customTouchEvent(6, 220, 180));
+    customCanvas.emit("pointerup", customTouchEvent(7, 320, 180));
+    customCanvas.emit("pointerdown", customTouchEvent(8, 220, 180));
+    customCanvas.emit("pointerup", customTouchEvent(8, 220, 180));
+    assert.equal(customPointerDownCount, 1);
+    assert.equal(customPointerUpCount, 1);
+    customGrid.dispose();
 });
 
 function getCost(availableCells, cell) {

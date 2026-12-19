@@ -961,6 +961,9 @@ export function createHexGrid(canvas, options = {}) {
     let hoveredCell = null;
     let selectedCell = null;
     let activePointer = null;
+    let activePinch = null;
+    let touchGestureBlocked = false;
+    const touchPointers = new Map();
     let coordinatesVisible = options.showCoordinates ?? false;
 
     function sameCell(first, second) {
@@ -1218,6 +1221,110 @@ export function createHexGrid(canvas, options = {}) {
         return true;
     }
 
+    function zoomAt(nextZoom, screenX, screenY) {
+        if (nextZoom === zoom) {
+            return false;
+        }
+
+        const mapX = (screenX - offsetX) / zoom;
+        const mapY = (screenY - offsetY) / zoom;
+        const zoomingIn = nextZoom > zoom;
+        zoom = nextZoom;
+        const anchoredOffsetX = screenX - mapX * zoom;
+        const anchoredOffsetY = screenY - mapY * zoom;
+        const recenterProgress = Math.max(
+            0,
+            Math.min(
+                1,
+                (zoom - minZoom) / (recenterStartZoom - minZoom)
+            )
+        );
+        const anchorWeight = recenterProgress * recenterProgress
+            * (3 - 2 * recenterProgress);
+        offsetX = zoomingIn
+            ? anchoredOffsetX
+            : recenterOffset(
+                anchoredOffsetX,
+                width,
+                mapLeft,
+                mapRight,
+                anchorWeight
+            );
+        offsetY = zoomingIn
+            ? anchoredOffsetY
+            : recenterOffset(
+                anchoredOffsetY,
+                height,
+                mapTop,
+                mapBottom,
+                anchorWeight
+            );
+        constrainOffsets();
+        return true;
+    }
+
+    function getTouchPoint(pointer) {
+        return {
+            clientX: pointer.clientX,
+            clientY: pointer.clientY
+        };
+    }
+
+    function updatePinch(event) {
+        if (
+            !activePinch
+            || !activePinch.pointerIds.includes(event.pointerId)
+        ) {
+            return false;
+        }
+
+        if (pointerIsOverInteractionBlocker(event)) {
+            cancelPointer(event);
+            return true;
+        }
+
+        const first = touchPointers.get(activePinch.pointerIds[0]);
+        const second = touchPointers.get(activePinch.pointerIds[1]);
+        if (!first || !second) {
+            return true;
+        }
+
+        event.preventDefault();
+        const distance = Math.hypot(
+            first.clientX - second.clientX,
+            first.clientY - second.clientY
+        );
+        const nextZoom = Math.min(
+            maxZoom,
+            Math.max(
+                minZoom,
+                activePinch.startZoom * distance / activePinch.startDistance
+            )
+        );
+        const bounds = canvas.getBoundingClientRect();
+        const midpointX = (first.clientX + second.clientX) / 2 - bounds.left;
+        const midpointY = (first.clientY + second.clientY) / 2 - bounds.top;
+        const midpointDeltaX = midpointX - activePinch.lastMidpointX;
+        const midpointDeltaY = midpointY - activePinch.lastMidpointY;
+        offsetX += midpointDeltaX;
+        offsetY += midpointDeltaY;
+        activePinch.lastMidpointX = midpointX;
+        activePinch.lastMidpointY = midpointY;
+        const zoomChanged = zoomAt(nextZoom, midpointX, midpointY);
+        if (!zoomChanged) {
+            constrainOffsets();
+        }
+        if (zoomChanged || midpointDeltaX !== 0 || midpointDeltaY !== 0) {
+            setHoveredCell(
+                cellAt(midpointX, midpointY),
+                event,
+                false
+            );
+            drawGrid();
+        }
+        return true;
+    }
+
     function updateHover(event, redraw = true) {
         const cell = pointerIsInsideCanvas(event)
             ? cellAt(event.offsetX, event.offsetY)
@@ -1257,13 +1364,57 @@ export function createHexGrid(canvas, options = {}) {
         },
         redraw: drawGrid,
         dispose() {
+            activePointer = null;
+            activePinch = null;
+            touchPointers.clear();
             eventController.abort();
             resizeObserver.disconnect();
         }
     };
 
     canvas.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || activePointer) {
+        if (event.button !== 0) {
+            return;
+        }
+
+        if (event.pointerType === "touch") {
+            touchPointers.set(event.pointerId, getTouchPoint(event));
+            if (touchGestureBlocked) {
+                event.preventDefault();
+                canvas.setPointerCapture(event.pointerId);
+                return;
+            }
+            if (touchPointers.size >= 2) {
+                touchGestureBlocked = true;
+                event.preventDefault();
+                canvas.setPointerCapture(event.pointerId);
+                const pointerIds = Array.from(touchPointers.keys()).slice(0, 2);
+                const first = touchPointers.get(pointerIds[0]);
+                const second = touchPointers.get(pointerIds[1]);
+                const bounds = canvas.getBoundingClientRect();
+                const midpointX = (first.clientX + second.clientX) / 2
+                    - bounds.left;
+                const midpointY = (first.clientY + second.clientY) / 2
+                    - bounds.top;
+                cancelActivePointer(event);
+                activePinch = {
+                    pointerIds,
+                    startDistance: Math.max(
+                        1,
+                        Math.hypot(
+                            first.clientX - second.clientX,
+                            first.clientY - second.clientY
+                        )
+                    ),
+                    startZoom: zoom,
+                    lastMidpointX: midpointX,
+                    lastMidpointY: midpointY
+                };
+                return;
+            }
+        }
+
+        if (activePointer || activePinch || touchGestureBlocked) {
             return;
         }
 
@@ -1281,15 +1432,27 @@ export function createHexGrid(canvas, options = {}) {
             behavior,
             canDrag: behavior === "pan" && canPan(),
             moved: false,
-            dragging: false
+            dragging: false,
+            deferredTouchDown: (
+                event.pointerType === "touch" && behavior === "custom"
+            ),
+            startCell: cell,
+            startEvent: event
         };
         canvas.setPointerCapture(event.pointerId);
-        if (behavior === "custom") {
+        if (behavior === "custom" && !activePointer.deferredTouchDown) {
             mode.onPointerDown?.(cell, event, api);
         }
     }, { signal: eventController.signal });
 
     canvas.addEventListener("pointermove", (event) => {
+        if (event.pointerType === "touch") {
+            touchPointers.set(event.pointerId, getTouchPoint(event));
+            if (updatePinch(event)) {
+                return;
+            }
+        }
+
         const isActivePointer = (
             activePointer !== null
             && activePointer.id === event.pointerId
@@ -1352,6 +1515,14 @@ export function createHexGrid(canvas, options = {}) {
             }
 
             if (activePointer.behavior === "custom") {
+                if (activePointer.deferredTouchDown) {
+                    mode.onPointerDown?.(
+                        activePointer.startCell,
+                        activePointer.startEvent,
+                        api
+                    );
+                    activePointer.deferredTouchDown = false;
+                }
                 setHoveredCell(cell, event);
                 mode.onPointerMove?.(cell, event, api);
                 return;
@@ -1362,6 +1533,19 @@ export function createHexGrid(canvas, options = {}) {
     }, { signal: eventController.signal });
 
     canvas.addEventListener("pointerup", (event) => {
+        const wasPinching = activePinch?.pointerIds.includes(event.pointerId)
+            ?? false;
+        if (event.pointerType === "touch") {
+            touchPointers.delete(event.pointerId);
+            if (touchPointers.size === 0) {
+                touchGestureBlocked = false;
+            }
+        }
+        if (wasPinching) {
+            activePinch = null;
+            return;
+        }
+
         if (!activePointer || activePointer.id !== event.pointerId) {
             return;
         }
@@ -1376,6 +1560,13 @@ export function createHexGrid(canvas, options = {}) {
             ? cellAt(event.offsetX, event.offsetY)
             : null;
         if (pointer.behavior === "custom") {
+            if (pointer.deferredTouchDown) {
+                mode.onPointerDown?.(
+                    pointer.startCell,
+                    pointer.startEvent,
+                    api
+                );
+            }
             mode.onPointerUp?.(cell, event, api);
         } else if (!pointer.moved && pointerIsInsideCanvas(event)) {
             if (typeof mode.onCellClick === "function") {
@@ -1390,8 +1581,8 @@ export function createHexGrid(canvas, options = {}) {
         drawGrid();
     }, { signal: eventController.signal });
 
-    function cancelPointer(event) {
-        if (!activePointer || activePointer.id !== event.pointerId) {
+    function cancelActivePointer(event) {
+        if (!activePointer) {
             return;
         }
 
@@ -1402,6 +1593,23 @@ export function createHexGrid(canvas, options = {}) {
         }
         setHoveredCell(null, event, false);
         drawGrid();
+    }
+
+    function cancelPointer(event) {
+        if (event.pointerType === "touch") {
+            touchPointers.delete(event.pointerId);
+            if (touchPointers.size === 0) {
+                touchGestureBlocked = false;
+            }
+            if (activePinch?.pointerIds.includes(event.pointerId)) {
+                activePinch = null;
+            }
+        }
+        if (!activePointer || activePointer.id !== event.pointerId) {
+            return;
+        }
+
+        cancelActivePointer(event);
     }
 
     canvas.addEventListener(
@@ -1431,44 +1639,9 @@ export function createHexGrid(canvas, options = {}) {
                 zoom * (event.deltaY < 0 ? zoomFactor : 1 / zoomFactor)
             )
         );
-        if (nextZoom === zoom) {
+        if (!zoomAt(nextZoom, event.offsetX, event.offsetY)) {
             return;
         }
-
-        const mapX = (event.offsetX - offsetX) / zoom;
-        const mapY = (event.offsetY - offsetY) / zoom;
-        const zoomingIn = event.deltaY < 0;
-        zoom = nextZoom;
-        const anchoredOffsetX = event.offsetX - mapX * zoom;
-        const anchoredOffsetY = event.offsetY - mapY * zoom;
-        const recenterProgress = Math.max(
-            0,
-            Math.min(
-                1,
-                (zoom - minZoom) / (recenterStartZoom - minZoom)
-            )
-        );
-        const anchorWeight = recenterProgress * recenterProgress
-            * (3 - 2 * recenterProgress);
-        offsetX = zoomingIn
-            ? anchoredOffsetX
-            : recenterOffset(
-                anchoredOffsetX,
-                width,
-                mapLeft,
-                mapRight,
-                anchorWeight
-            );
-        offsetY = zoomingIn
-            ? anchoredOffsetY
-            : recenterOffset(
-                anchoredOffsetY,
-                height,
-                mapTop,
-                mapBottom,
-                anchorWeight
-            );
-        constrainOffsets();
         setHoveredCell(
             pointerIsInsideCanvas(event)
                 ? cellAt(event.offsetX, event.offsetY)

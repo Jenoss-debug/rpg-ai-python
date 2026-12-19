@@ -920,14 +920,32 @@ input[type="radio"] {
     color: #7a3029;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 767px) {
+    .admin-page.tresorerie-page {
+        padding: 0.85rem;
+    }
+
+    .tresorerie-page .management-page-heading img {
+        width: 3rem;
+        height: 3rem;
+    }
+
+    .tresorerie-page .management-page-heading h1 {
+        font-size: clamp(1.5rem, 7vw, 2rem);
+    }
+
     .tresorerie-parametres-form {
         grid-template-columns: minmax(0, 1fr);
         column-gap: 0;
     }
 
     .tresorerie-section {
-        padding: 0.75rem;
+        min-width: 0;
+        padding: 0.7rem;
+    }
+
+    .tresorerie-section h2 {
+        font-size: clamp(1.2rem, 5vw, 1.5rem);
     }
 
     .tresorerie-total-section,
@@ -936,10 +954,18 @@ input[type="radio"] {
         flex-direction: column;
     }
 
+    .tresorerie-total-section {
+        gap: 0.4rem;
+    }
+
+    .tresorerie-total-section h2 {
+        overflow-wrap: anywhere;
+    }
+
     .tresorerie-tarif-field {
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        gap: 0.5rem;
+        gap: 0.35rem;
         padding-block: 0.35rem;
     }
 
@@ -956,6 +982,88 @@ input[type="radio"] {
         width: 4.25rem;
         min-width: 4rem;
         max-width: 4.25rem;
+    }
+
+    .tresorerie-page .tresorerie-table-container {
+        margin-inline: 0;
+        overflow: visible;
+        border: 0;
+        background: transparent;
+    }
+
+    .tresorerie-page .tresorerie-table {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        table-layout: auto;
+        border: 0;
+        background: transparent;
+    }
+
+    .tresorerie-page .tresorerie-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .tresorerie-page .tresorerie-table tbody {
+        display: grid;
+        gap: 0.65rem;
+    }
+
+    .tresorerie-page .tresorerie-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.55rem 0.75rem;
+        padding: 0.75rem;
+        border: 1px solid var(--color-border);
+        border-radius: 7px;
+        background: var(--color-paper-raised);
+    }
+
+    .tresorerie-page .tresorerie-table tbody tr:nth-child(even) {
+        background: var(--color-paper-raised);
+    }
+
+    .tresorerie-page .tresorerie-table tbody td {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.2rem;
+        width: auto;
+        padding: 0;
+        border: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .tresorerie-page .tresorerie-table tbody td::before {
+        content: attr(data-label);
+        color: var(--color-muted);
+        font-size: 0.7rem;
+        font-weight: 700;
+    }
+
+    .tresorerie-page .tresorerie-table tbody td.tresorerie-bourse-actions {
+        align-items: flex-end;
+        justify-content: flex-end;
+        padding: 0;
+    }
+
+    .tresorerie-page .tresorerie-bourse-form {
+        width: 5.5rem;
+        flex: 0 0 auto;
+    }
+
+    .tresorerie-jour-de-paye-form button {
+        max-width: 100%;
     }
 }
 
@@ -2267,6 +2375,7 @@ body.map-canvas-page .route-grid-frame {
 
     .canvas-overlay-panel--top-center {
         top: 6px;
+        max-width: calc(100% - 12px);
     }
 
     .canvas-overlay-panel--bottom-right {
@@ -2286,44 +2395,89 @@ body.map-canvas-page .route-grid-frame {
     }
 
     body.map-canvas-page .admin-map .map-character-panels {
-        top: 148px;
+        top: 10.5rem;
         right: 6px;
         bottom: auto;
-        width: auto;
+        width: min(260px, calc(100% - 12px));
+        max-height: calc(100% - 11.1rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     body.map-canvas-page .admin-map .character-movement-shell {
-        width: min(280px, calc(100vw - 12px));
+        width: 100%;
     }
 
     body.map-canvas-page .admin-map .map-cell-details {
-        width: min(185px, calc(100vw - 12px));
+        width: 100%;
+        max-height: min(22vh, 180px);
     }
 
     .map-editor-panel {
-        width: min(310px, calc(100% - 12px));
-        max-height: 52%;
+        width: min(360px, calc(100% - 12px));
+        max-height: min(36vh, 280px);
         overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .map-terrain-tools {
-        max-height: 35vh;
+        max-height: min(27vh, 210px);
+    }
+
+    .map-mode-picker button,
+    .terrain-choice,
+    .terrain-variant {
+        min-height: 42px;
     }
 
     .route-planner-controls {
-        width: min(340px, calc(100% - 12px));
-        max-height: 45%;
-        padding: 0.45rem;
+        width: min(380px, calc(100% - 12px));
+        max-height: min(36vh, 270px);
+        padding: 0.55rem;
+        overscroll-behavior: contain;
     }
 
     .route-summary-actions button {
         flex: 1 1 auto;
     }
 
+    .route-planner-controls button {
+        min-height: 42px;
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .map-character-panels {
+        right: 6px;
+        bottom: calc(min(36vh, 270px) + 12px);
+        max-width: calc(100% - 12px);
+    }
+
+    body.map-canvas-page .route-planner:not(.admin-map) .map-cell-details {
+        width: min(230px, calc(100vw - 12px));
+        max-height: min(20vh, 150px);
+    }
+
+    .character-movement-trigger {
+        min-height: 42px;
+    }
+
+    .character-movement-coordinate-fields button,
+    .character-movement-placement button {
+        min-height: 42px;
+    }
+
+    .character-movement-panel .character-movement-coordinate-fields input,
+    .character-movement-plan select {
+        min-height: 2.5rem;
+    }
+
     .map-save-panel p,
     .route-map-status-panel p {
-        max-width: min(200px, 42vw);
+        max-width: min(180px, 36vw);
         font-size: 0.75rem;
+    }
+
+    .map-save-panel #admin-map-save {
+        min-height: 42px;
     }
 
     .map-title-panel h1 {
@@ -2342,8 +2496,52 @@ body.map-canvas-page .route-grid-frame {
     .map-mode-picker button,
     .terrain-choice,
     .terrain-variant {
-        min-height: 36px;
         font-size: 0.72rem;
+    }
+
+    .map-top-left-stack {
+        width: min(58vw, 220px);
+    }
+
+    .map-top-left-stack .canvas-overlay-panel {
+        width: 100%;
+    }
+
+    .map-card-selector {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .map-card-selector select {
+        width: 100%;
+        max-width: 100%;
+        min-height: 42px;
+    }
+
+    .coordinates-toggle {
+        display: flex;
+        align-items: center;
+        min-height: 42px;
+        gap: 0.45rem;
+    }
+
+    .coordinates-toggle input {
+        width: 1.15rem;
+        height: 1.15rem;
+    }
+
+    .canvas-overlay-panel--top-left {
+        width: min(58vw, 220px);
+    }
+
+    .canvas-overlay-panel--top-left .map-card-selector select {
+        min-width: 0;
+    }
+
+    .map-save-panel,
+    .route-map-status-panel {
+        width: min(36vw, 180px);
     }
 }
 
