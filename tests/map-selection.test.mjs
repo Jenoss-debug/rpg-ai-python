@@ -676,7 +676,10 @@ await test("reopens a multi-step route, adds a step, and saves it as an update",
                         { id: 32, position: 1, carte_code: "terres_neutres", x: 1, y: 0, commandes: [{ id: 21, reference: "C-21" }] },
                         { id: 33, position: 2, carte_code: "terres_neutres", x: 2, y: 1, commandes: [] }
                     ],
-                    destinations: [{ id: 21, reference: "C-21", carte_id: 4, x: 3, y: 2 }],
+                    destinations: [
+                        { id: 21, reference: "C-21", carte_id: 4, x: 2, y: 1 },
+                        { id: 22, reference: "C-22", carte_id: 4, x: 2, y: 1 }
+                    ],
                     commandes_mission: [
                         { id: 21, reference: "C-21", intitule: "Commande 21" },
                         { id: 22, reference: "C-22", intitule: "Commande 22" }
@@ -711,8 +714,12 @@ await test("reopens a multi-step route, adds a step, and saves it as an update",
     assert.equal(runtime.routeCalls.length, 2);
     assert.equal(runtime.elements.get("route-name").value, "Route de test");
     assert.ok(runtime.markerCalls.some(
-        ({ point }) => point.x === 3 && point.y === 2
+        ({ point }) => point.x === 2 && point.y === 1
     ));
+    assert.ok(
+        runtime.drawEvents.lastIndexOf("flag:2")
+        > runtime.drawEvents.lastIndexOf("flag:A")
+    );
 
     const grid = runtime.gridCalls[0];
     grid.interactionMode.onCellClick(

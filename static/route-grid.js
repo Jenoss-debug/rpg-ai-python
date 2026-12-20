@@ -916,7 +916,6 @@ if (canvas instanceof HTMLCanvasElement) {
                     orientation
                 );
                 drawCalculatedRoutePath(context, radius, orientation);
-                drawDestinationMarkers(context, radius, orientation);
                 characterLayer.draw(context, {
                     hexRadius: radius,
                     orientation: overlayOrientation,
@@ -926,6 +925,7 @@ if (canvas instanceof HTMLCanvasElement) {
                     recenterStartZoom
                 });
                 drawRouteMarkers(context, radius, orientation);
+                drawDestinationMarkers(context, radius, orientation);
             },
             onCellOverlay(context, cell, geometry) {
                 const paint = paintedCells.get(`${cell.x};${cell.y}`);
