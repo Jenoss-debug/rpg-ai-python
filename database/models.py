@@ -613,6 +613,7 @@ class EtapeTrajet(Base):
     )
     x: Mapped[int] = mapped_column(Integer, nullable=False)
     y: Mapped[int] = mapped_column(Integer, nullable=False)
+    commentaire: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     trajet: Mapped[Trajet] = relationship(back_populates="etapes")
     carte: Mapped[Carte] = relationship()

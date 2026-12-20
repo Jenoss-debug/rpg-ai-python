@@ -90,6 +90,19 @@ def _definir_commandes_etape(
     etape.commandes = list(commandes)
 
 
+def _normaliser_commentaire_etape(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise HTTPException(status_code=422, detail="Commentaire d’étape invalide.")
+    if len(value) > 300:
+        raise HTTPException(
+            status_code=422,
+            detail="Le commentaire d’une étape ne peut pas dépasser 300 caractères."
+        )
+    return value.strip() or None
+
+
 @router.get("/trajets")
 def liste_trajets(
     request: Request,
@@ -187,7 +200,14 @@ async def creer_trajet(
         y = int(step["y"])
         if not (0 <= x < carte.largeur and 0 <= y < carte.hauteur):
             raise HTTPException(status_code=422, detail="Coordonnée hors de la carte.")
-        etape = EtapeTrajet(trajet=trajet, carte=carte, position=position, x=x, y=y)
+        etape = EtapeTrajet(
+            trajet=trajet,
+            carte=carte,
+            position=position,
+            x=x,
+            y=y,
+            commentaire=_normaliser_commentaire_etape(step.get("commentaire")),
+        )
         db.add(etape)
         db.flush()
         if "commandes" in step:
@@ -226,6 +246,7 @@ def obtenir_trajet(
                 "carte_code": etape.carte.code,
                 "x": etape.x,
                 "y": etape.y,
+                "commentaire": etape.commentaire,
                 "commandes": [
                     {"id": commande.id, "reference": commande.reference_commande}
                     for commande in etape.commandes
@@ -308,6 +329,8 @@ async def modifier_trajet(
         etape.carte = carte
         etape.x = x
         etape.y = y
+        if "commentaire" in step:
+            etape.commentaire = _normaliser_commentaire_etape(step["commentaire"])
         db.flush()
         kept_ids.add(etape.id)
 

@@ -12,8 +12,8 @@ const payload = {
     nom: "Essai",
     mission_id: null,
     etapes: [
-        { id: null, x: 2, y: 3 },
-        { id: null, x: 5, y: 7 },
+        { id: null, x: 2, y: 3, commentaire: "Départ" },
+        { id: null, x: 5, y: 7, commentaire: "Arrivée" },
     ],
 };
 
@@ -59,6 +59,10 @@ await test("creates a route with its map ID and ordered step IDs", async () => {
     assert.deepEqual(
         JSON.parse(calls[1].options.body).etapes.map((step) => step.carte_id),
         [4, 4],
+    );
+    assert.deepEqual(
+        JSON.parse(calls[1].options.body).etapes.map((step) => step.commentaire),
+        ["Départ", "Arrivée"],
     );
     assert.equal(result.saved.id, 13);
     assert.deepEqual(result.orderedSteps.map((step) => step.id), [31, 32]);

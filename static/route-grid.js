@@ -62,7 +62,7 @@ const stepCommandesPanel = document.getElementById("route-step-commandes");
 const stepCommandesHeading = document.getElementById("route-step-commandes-heading");
 const stepCommandesStatus = document.getElementById("route-step-commandes-status");
 const stepCommandesList = document.getElementById("route-step-commandes-list");
-const stepCommandesSave = document.getElementById("route-step-commandes-save");
+const stepCommentInput = document.getElementById("route-step-comment");
 const cancelPointButton = document.getElementById("route-cancel-point");
 const removeSelectedStepButton = document.getElementById("route-remove-selected-step");
 if (canvas instanceof HTMLCanvasElement) {
@@ -97,7 +97,7 @@ if (canvas instanceof HTMLCanvasElement) {
         || !(stepCommandesHeading instanceof HTMLElement)
         || !(stepCommandesStatus instanceof HTMLElement)
         || !(stepCommandesList instanceof HTMLElement)
-        || !(stepCommandesSave instanceof HTMLButtonElement)
+        || !(stepCommentInput instanceof HTMLTextAreaElement)
         || !(cancelPointButton instanceof HTMLButtonElement)
         || !(removeSelectedStepButton instanceof HTMLButtonElement)
     ) {
@@ -137,11 +137,11 @@ if (canvas instanceof HTMLCanvasElement) {
         mapId: null,
         missionCommands: [],
         selectedStepKey: null,
-        selectedStepId: null,
         selectedStepIndex: null,
         selectedIntermediateIndex: null,
         saveOutcomeUnknown: false,
         stepAssociations: new Map(),
+        stepComments: new Map(),
         result: null,
         activePoint: "start",
         width: 0,
@@ -612,14 +612,14 @@ if (canvas instanceof HTMLCanvasElement) {
                 showPointPicker("end");
                 grid?.redraw();
             }
-            renderStepCommandes(0, stepKey, routeState.savedStartId);
+            renderStepCommandes(0, stepKey);
         } else if (routeState.activePoint === "end") {
             routeState.end = point;
             const stepIndex = routeState.intermediate.length + 1;
             const stepKey = getStepAssociationKey(stepIndex);
             ensureStepAssociations(stepKey);
             calculateRoute();
-            renderStepCommandes(stepIndex, stepKey, routeState.savedEndId);
+            renderStepCommandes(stepIndex, stepKey);
         } else if (routeState.activePoint === "intermediate") {
             routeState.intermediate.push(point);
             routeState.savedIntermediateIds.push(null);
@@ -630,7 +630,7 @@ if (canvas instanceof HTMLCanvasElement) {
             ensureStepAssociations(stepKey);
             cancelPointButton.hidden = true;
             calculateRoute();
-            renderStepCommandes(stepIndex, stepKey, null);
+            renderStepCommandes(stepIndex, stepKey);
             setPlannerStatus(
                 `Étape ${routeState.intermediate.length} ajoutée. Le trajet a été recalculé.`,
                 "success"
@@ -671,8 +671,8 @@ if (canvas instanceof HTMLCanvasElement) {
         routeState.temporaryIntermediateKeys = [];
         routeState.temporaryEndKey = null;
         routeState.stepAssociations.clear();
+        routeState.stepComments.clear();
         routeState.selectedStepKey = null;
-        routeState.selectedStepId = null;
         routeState.selectedStepIndex = null;
         routeState.selectedIntermediateIndex = null;
         stepCommandesPanel.hidden = true;
@@ -684,7 +684,6 @@ if (canvas instanceof HTMLCanvasElement) {
     });
     addIntermediateButton.addEventListener("click", () => {
         routeState.selectedIntermediateIndex = null;
-        routeState.selectedStepId = null;
         updateRemoveSelectedStepButton();
         stepCommandesPanel.hidden = true;
         showPointPicker("intermediate");
@@ -839,17 +838,13 @@ if (canvas instanceof HTMLCanvasElement) {
                         const stepKey = stepIndex >= 0
                             ? getStepAssociationKey(stepIndex)
                             : null;
-                        const stepId = stepIndex >= 0
-                            ? getStepSqlId(stepIndex)
-                            : null;
                         routeState.selectedStepKey = stepKey;
-                        routeState.selectedStepId = stepId;
                         routeState.selectedStepIndex = stepIndex >= 0
                             ? stepIndex
                             : null;
                         if (stepKey !== null) {
                             ensureStepAssociations(stepKey);
-                            renderStepCommandes(stepIndex, stepKey, stepId);
+                            renderStepCommandes(stepIndex, stepKey);
                         } else {
                             stepCommandesPanel.hidden = true;
                         }
@@ -1014,6 +1009,9 @@ if (canvas instanceof HTMLCanvasElement) {
                     : []
             ])
         );
+        routeState.stepComments = new Map(
+            trajet.etapes.map((step) => [step.id, step.commentaire ?? ""])
+        );
     }
 
     async function loadExistingTrajet() {
@@ -1072,31 +1070,28 @@ if (canvas instanceof HTMLCanvasElement) {
         calculateRoute();
     }
 
-    function renderStepCommandes(stepIndex, stepKey, stepId) {
+    function renderStepCommandes(stepIndex, stepKey) {
         routeState.selectedStepKey = stepKey;
-        routeState.selectedStepId = stepId;
         routeState.selectedStepIndex = stepIndex;
-        if (routeState.existingMissionId === null) {
-            stepCommandesPanel.hidden = true;
-            return;
-        }
         stepCommandesPanel.hidden = false;
         const lastStepIndex = routeState.intermediate.length + 1;
         stepCommandesHeading.textContent = stepIndex === 0
-            ? "Commandes au départ"
+            ? "Départ"
             : stepIndex === lastStepIndex
-                ? "Commandes à l’arrivée"
-                : `Commandes de l’étape ${stepIndex}`;
+                ? "Arrivée"
+                : `Étape ${stepIndex}`;
         stepCommandesList.replaceChildren();
-        stepCommandesSave.hidden = !Number.isInteger(stepId);
+        stepCommentInput.value = routeState.stepComments.get(stepKey) ?? "";
+        if (routeState.existingMissionId === null) {
+            stepCommandesStatus.textContent = "Aucune commande associée à ce trajet.";
+            return;
+        }
         if (routeState.missionCommands.length === 0) {
             stepCommandesStatus.textContent = "Cette mission ne comporte aucune commande.";
             return;
         }
         ensureStepAssociations(stepKey);
-        stepCommandesStatus.textContent = Number.isInteger(stepId)
-            ? "Cochez les commandes puis enregistrez les associations ou le trajet."
-            : "Vos choix seront appliqués lors de l’enregistrement du trajet.";
+        stepCommandesStatus.textContent = "Cochez les commandes puis enregistrez le trajet.";
         const associated = new Set(routeState.stepAssociations.get(stepKey) || []);
         for (const commande of routeState.missionCommands) {
             const label = document.createElement("label");
@@ -1122,13 +1117,24 @@ if (canvas instanceof HTMLCanvasElement) {
                     )
                 ).map((item) => Number(item.value));
                 routeState.stepAssociations.set(stepKey, ids);
-                stepCommandesStatus.textContent = Number.isInteger(stepId)
-                    ? "Choix modifiés. Enregistrez les associations ou le trajet."
-                    : "Choix mémorisés; ils seront appliqués lors de l’enregistrement du trajet.";
+                stepCommandesStatus.textContent = "Choix modifiés. Enregistrez le trajet.";
             });
             stepCommandesList.append(label);
         }
     }
+
+    stepCommentInput.addEventListener("input", () => {
+        if (routeState.selectedStepKey === null) {
+            return;
+        }
+        routeState.stepComments.set(
+            routeState.selectedStepKey,
+            stepCommentInput.value
+        );
+        stepCommandesStatus.textContent = (
+            "Commentaire modifié. Enregistrez le trajet pour le conserver."
+        );
+    });
 
     function removeSelectedIntermediateStep() {
         const index = routeState.selectedIntermediateIndex;
@@ -1142,63 +1148,15 @@ if (canvas instanceof HTMLCanvasElement) {
         routeState.savedIntermediateIds.splice(index, 1);
         routeState.temporaryIntermediateKeys.splice(index, 1);
         routeState.stepAssociations.delete(stepKey);
+        routeState.stepComments.delete(stepKey);
         routeState.selectedIntermediateIndex = null;
         updateRemoveSelectedStepButton();
         routeState.selectedStepKey = null;
-        routeState.selectedStepId = null;
         routeState.selectedStepIndex = null;
         stepCommandesPanel.hidden = true;
         calculateRoute();
         setPlannerStatus("Étape supprimée. Le trajet a été recalculé.", "success");
     }
-
-    stepCommandesSave.addEventListener("click", async () => {
-        const stepId = routeState.selectedStepId;
-        if (!stepId) {
-            return;
-        }
-        const ids = Array.from(
-            stepCommandesList.querySelectorAll("input[type='checkbox']:checked")
-        ).map((checkbox) => Number(checkbox.value));
-        stepCommandesSave.disabled = true;
-        stepCommandesStatus.textContent = "Enregistrement des associations…";
-        try {
-            const response = await fetch(
-                `/api/trajets/${routeState.existingId}/etapes/${stepId}/commandes`,
-                {
-                    method: "PUT",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ commande_ids: ids })
-                }
-            );
-            if (!response.ok) {
-                let detail = `Erreur HTTP ${response.status}.`;
-                try {
-                    const body = await response.json();
-                    if (typeof body.detail === "string") {
-                        detail = body.detail;
-                    }
-                } catch {
-                    // Keep the HTTP status when the server does not return JSON.
-                }
-                throw new Error(detail);
-            }
-            routeState.stepAssociations.set(stepId, ids);
-            if (routeState.selectedStepId === stepId) {
-                stepCommandesStatus.textContent = "Associations enregistrées.";
-            }
-        } catch (error) {
-            if (routeState.selectedStepId === stepId) {
-                const detail = getErrorMessage(error);
-                stepCommandesStatus.textContent = detail
-                    ? `Échec de l’enregistrement : ${detail}`
-                    : "Échec inattendu de l’enregistrement des associations.";
-            }
-        } finally {
-            stepCommandesSave.disabled = false;
-        }
-    });
 
     removeSelectedStepButton.addEventListener("click", removeSelectedIntermediateStep);
 
@@ -1252,7 +1210,10 @@ if (canvas instanceof HTMLCanvasElement) {
                 const step = {
                     id: stepIds[position] ?? null,
                     x: point.x,
-                    y: point.y
+                    y: point.y,
+                    commentaire: routeState.stepComments.get(
+                        associationKeys[position]
+                    ) ?? ""
                 };
                 if (routeState.existingMissionId !== null) {
                     step.commandes = routeState.stepAssociations.get(
@@ -1279,9 +1240,12 @@ if (canvas instanceof HTMLCanvasElement) {
             orderedSteps.forEach((step, index) => {
                 const previousKey = associationKeys[index];
                 const associations = routeState.stepAssociations.get(previousKey) || [];
+                const comment = routeState.stepComments.get(previousKey) ?? "";
                 routeState.stepAssociations.set(step.id, associations);
+                routeState.stepComments.set(step.id, comment);
                 if (previousKey !== step.id) {
                     routeState.stepAssociations.delete(previousKey);
+                    routeState.stepComments.delete(previousKey);
                 }
             });
             routeState.temporaryStartKey = null;
@@ -1291,7 +1255,6 @@ if (canvas instanceof HTMLCanvasElement) {
                 const selectedStep = orderedSteps[routeState.selectedStepIndex];
                 renderStepCommandes(
                     routeState.selectedStepIndex,
-                    selectedStep.id,
                     selectedStep.id
                 );
             }

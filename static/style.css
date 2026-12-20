@@ -1804,6 +1804,18 @@ input[type="radio"] {
     margin-bottom: 0.35rem;
 }
 
+.route-name-field {
+    display: grid;
+    gap: 0.15rem;
+    font-size: 0.78rem;
+}
+
+.route-planner-controls #route-name {
+    min-height: 34px;
+    padding: 0.3rem 0.4rem;
+    font-size: 0.8rem;
+}
+
 .route-result-cost strong {
     color: #176b35;
     font-size: 1rem;
@@ -1825,6 +1837,22 @@ input[type="radio"] {
     margin: 0 0 0.35rem;
     font-size: 0.8rem;
     line-height: 1.25;
+}
+
+.route-step-comment {
+    display: grid;
+    gap: 0.15rem;
+    margin-bottom: 0.35rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+.route-step-comment textarea {
+    width: 100%;
+    min-height: 3.2rem;
+    padding: 0.3rem 0.4rem;
+    font: 400 0.76rem/1.25 var(--font-body);
+    resize: vertical;
 }
 
 .route-step-commandes #route-step-commandes-list {
@@ -1865,12 +1893,6 @@ input[type="radio"] {
     overflow-wrap: anywhere;
 }
 
-.route-step-commandes #route-step-commandes-save {
-    min-height: 34px;
-    padding: 0.25rem 0.45rem;
-    font-size: 0.76rem;
-}
-
 .route-summary-actions {
     display: flex;
     flex-wrap: wrap;
@@ -1878,13 +1900,13 @@ input[type="radio"] {
 }
 
 .route-summary-actions #route-save {
-    border-color: #3f4e38;
-    background: var(--color-green);
+    border-color: #176b35;
+    background: #176b35;
 }
 
 .route-summary-actions #route-save:hover {
-    border-color: #35422f;
-    background: #35422f;
+    border-color: #12552b;
+    background: #12552b;
 }
 
 .route-summary-actions #route-reset {
@@ -1899,6 +1921,11 @@ input[type="radio"] {
 
 .route-planner-controls #route-planner-status[data-emphasized="true"] {
     font-weight: 700;
+}
+
+.route-planner-controls #route-result-message[data-state="success"],
+.route-planner-controls #route-planner-status[data-emphasized="true"] {
+    color: #176b35;
 }
 
 .route-planner-controls #route-planner-status:empty {

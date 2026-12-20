@@ -1,3 +1,4 @@
+import asyncio
 import unittest
 import os
 from datetime import datetime, timezone
@@ -22,12 +23,25 @@ from database.models import (
 from routers.pages import preparation_itineraires
 from routers.templates import templates
 from routers.trajets import (
+    _normaliser_commentaire_etape,
     _definir_commandes_etape,
+    creer_trajet,
     detacher_trajet,
+    modifier_trajet,
+    modifier_associations_etape,
+    obtenir_trajet,
     rattacher_trajet,
     statut_trajet,
     supprimer_trajet,
 )
+
+
+class JsonRequest:
+    def __init__(self, payload):
+        self.payload = payload
+
+    async def json(self):
+        return self.payload
 
 
 class StatutTrajetTests(unittest.TestCase):
@@ -120,6 +134,115 @@ class TrajetDatabaseTests(unittest.TestCase):
         self.assertEqual(raised.exception.status_code, 409)
         db.delete.assert_not_called()
         db.commit.assert_not_called()
+
+    def test_commentaires_sont_persistes_et_suivent_les_etapes_modifiees(self):
+        carte = Carte(code="commentaires", nom="Commentaires", largeur=10, hauteur=10)
+        self.db.add(carte)
+        self.db.commit()
+
+        created = asyncio.run(
+            creer_trajet(
+                request=JsonRequest(
+                    {
+                        "nom": "Route commentée",
+                        "mission_id": None,
+                        "etapes": [
+                            {"carte_id": carte.id, "x": 0, "y": 0, "commentaire": "Départ"},
+                            {"carte_id": carte.id, "x": 2, "y": 2, "commentaire": "Ancien détour"},
+                            {"carte_id": carte.id, "x": 8, "y": 8, "commentaire": "Arrivée"},
+                        ],
+                    }
+                ),
+                utilisateur=None,
+                db=self.db,
+            )
+        )
+        trajet_id = created["id"]
+        start_id, removed_id, arrival_id = [
+            step["id"] for step in created["etapes"]
+        ]
+
+        updated = asyncio.run(
+            modifier_trajet(
+                trajet_id=trajet_id,
+                request=JsonRequest(
+                    {
+                        "etapes": [
+                            {
+                                "id": start_id,
+                                "carte_id": carte.id,
+                                "x": 0,
+                                "y": 0,
+                                "commentaire": "Départ",
+                            },
+                            {
+                                "id": arrival_id,
+                                "carte_id": carte.id,
+                                "x": 7,
+                                "y": 8,
+                            },
+                            {
+                                "id": None,
+                                "carte_id": carte.id,
+                                "x": 4,
+                                "y": 4,
+                                "commentaire": "Nouveau détour",
+                            },
+                        ]
+                    }
+                ),
+                utilisateur=None,
+                db=self.db,
+            )
+        )
+        loaded = obtenir_trajet(
+            trajet_id=trajet_id,
+            utilisateur=None,
+            db=self.db,
+        )
+
+        self.assertEqual([step["position"] for step in updated["etapes"]], [0, 1, 2])
+        self.assertEqual(
+            [step["commentaire"] for step in loaded["etapes"]],
+            ["Départ", "Arrivée", "Nouveau détour"],
+        )
+        self.assertNotIn(removed_id, [step["id"] for step in loaded["etapes"]])
+        self.assertEqual(loaded["etapes"][1]["y"], 8)
+
+    def test_commentaire_est_facultatif_et_limite_a_300_caracteres(self):
+        self.assertIsNone(_normaliser_commentaire_etape(""))
+        self.assertEqual(_normaliser_commentaire_etape("a" * 300), "a" * 300)
+        with self.assertRaises(HTTPException) as raised:
+            _normaliser_commentaire_etape("a" * 301)
+        self.assertEqual(raised.exception.status_code, 422)
+
+    def test_sauvegarde_des_associations_preserve_le_commentaire(self):
+        commande = SimpleNamespace(id=21)
+        etape = SimpleNamespace(id=33, commentaire="Détour nécessaire", commandes=[])
+        trajet = SimpleNamespace(
+            id=13,
+            mission_id=7,
+            mission=SimpleNamespace(),
+            etapes=[etape],
+            updated_at=None,
+        )
+        db = Mock()
+        db.scalars.return_value.all.return_value = [commande]
+
+        with patch("routers.trajets._charger_trajet", return_value=trajet):
+            asyncio.run(
+                modifier_associations_etape(
+                    trajet_id=13,
+                    etape_id=33,
+                    request=JsonRequest({"commande_ids": [21]}),
+                    utilisateur=None,
+                    db=db,
+                )
+            )
+
+        self.assertEqual(etape.commandes, [commande])
+        self.assertEqual(etape.commentaire, "Détour nécessaire")
+        db.commit.assert_called_once()
 
 
 class AssociationTrajetMissionTests(unittest.TestCase):

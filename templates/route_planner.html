@@ -49,10 +49,14 @@
                 aria-labelledby="route-step-commandes-heading"
                 hidden
             >
-                <h2 id="route-step-commandes-heading">Commandes de l’étape</h2>
+                <h2 id="route-step-commandes-heading">Étape</h2>
+                <label class="route-step-comment" for="route-step-comment">
+                    Commentaire
+                    <textarea id="route-step-comment" rows="2" maxlength="300"
+                        placeholder="Ex. : Route encombrée, détour nécessaire…"></textarea>
+                </label>
                 <p id="route-step-commandes-status">Sélectionnez une étape sur la carte.</p>
                 <div id="route-step-commandes-list"></div>
-                <button id="route-step-commandes-save" type="button">Enregistrer les associations</button>
             </section>
             <section
                 id="route-planner-controls"
@@ -87,7 +91,7 @@
                 </div>
                 <div id="route-summary" hidden>
                     <h2>Itinéraire</h2>
-                    <label for="route-name">
+                    <label class="route-name-field" for="route-name">
                         Nom du trajet
                         <input id="route-name" type="text" maxlength="150">
                     </label>
@@ -125,5 +129,5 @@
     </div>
 </section>
 <script id="route-mission-commandes" type="application/json">{{ mission_commandes | tojson }}</script>
-<script type="module" src="/static/route-grid.js?v=20261220-route-ui"></script>
+<script type="module" src="/static/route-grid.js?v=20261220-step-commentaire"></script>
 {% endblock %}
