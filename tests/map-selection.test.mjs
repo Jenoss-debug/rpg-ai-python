@@ -435,8 +435,13 @@ function moduleSource(specifier, runtime) {
             }
         `;
     }
-    if (specifier === "./route-step-markers.js") {
+    if (specifier.startsWith("./route-step-markers.js")) {
         return `
+            export function drawRoutePath(context, points, radius) {
+                if (points.length > 1) {
+                    globalThis.drawEvents.push("#11161e", "#41d66f");
+                }
+            }
             export function drawRouteStepDiamonds(context, steps) {
                 if (steps.length) globalThis.drawEvents.push("step-diamonds");
             }

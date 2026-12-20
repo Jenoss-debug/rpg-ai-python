@@ -21,9 +21,10 @@ import {
 import { createCharacterMovement } from "./character-movement.js";
 import { saveRouteRecord } from "./route-persistence.js";
 import {
+    drawRoutePath,
     drawRouteStepDiamonds,
     drawRouteStepNumbers
-} from "./route-step-markers.js";
+} from "./route-step-markers.js?v=route-path-v1";
 
 function getErrorMessage(error) {
     return error
@@ -368,26 +369,8 @@ if (canvas instanceof HTMLCanvasElement) {
 
     function drawCalculatedRoutePath(context, radius, orientation) {
         const route = routeState.result;
-        if (route && route.cells.length > 1) {
-            context.save();
-            context.beginPath();
-            route.cells.forEach((cell, index) => {
-                const center = getHexCellCenter(cell, radius, orientation);
-                if (index === 0) {
-                    context.moveTo(center.x, center.y);
-                } else {
-                    context.lineTo(center.x, center.y);
-                }
-            });
-            context.lineCap = "round";
-            context.lineJoin = "round";
-            context.strokeStyle = "#11161e";
-            context.lineWidth = radius * 0.3;
-            context.stroke();
-            context.strokeStyle = "#41d66f";
-            context.lineWidth = radius * 0.19;
-            context.stroke();
-            context.restore();
+        if (route) {
+            drawRoutePath(context, route.cells, radius, orientation);
         }
     }
 

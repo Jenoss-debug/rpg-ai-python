@@ -18,9 +18,10 @@ import {
 import { createCharacterLayer } from "./character-layer.js?v=public-clan-border";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import {
+    drawRoutePath,
     drawRouteStepDiamonds,
     drawRouteStepNumbers
-} from "./route-step-markers.js?v=route-step-layering";
+} from "./route-step-markers.js?v=route-path-v1";
 
 const planner = document.querySelector(".route-planner");
 const canvas = document.getElementById("route-grid");
@@ -91,18 +92,7 @@ if (planner instanceof HTMLElement && canvas instanceof HTMLCanvasElement) {
         }
 
         function drawRoute(context, radius, routeOrientation) {
-            if (mapEtapes.length < 2) return;
-            context.save();
-            context.beginPath();
-            mapEtapes.forEach((step, index) => {
-                const center = getHexCellCenter(step, radius, routeOrientation);
-                if (index === 0) context.moveTo(center.x, center.y);
-                else context.lineTo(center.x, center.y);
-            });
-            context.strokeStyle = "#41d66f";
-            context.lineWidth = radius * 0.15;
-            context.stroke();
-            context.restore();
+            drawRoutePath(context, mapEtapes, radius, routeOrientation);
         }
 
         function drawEndpointFlag(

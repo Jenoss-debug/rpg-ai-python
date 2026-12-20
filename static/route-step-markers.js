@@ -1,5 +1,29 @@
 import { getHexCellCenter } from "./hex-grid.js";
 
+export function drawRoutePath(context, points, radius, orientation) {
+    if (points.length < 2) return;
+
+    context.save();
+    context.beginPath();
+    points.forEach((point, index) => {
+        const center = getHexCellCenter(point, radius, orientation);
+        if (index === 0) {
+            context.moveTo(center.x, center.y);
+        } else {
+            context.lineTo(center.x, center.y);
+        }
+    });
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.strokeStyle = "#11161e";
+    context.lineWidth = radius * 0.3;
+    context.stroke();
+    context.strokeStyle = "#41d66f";
+    context.lineWidth = radius * 0.19;
+    context.stroke();
+    context.restore();
+}
+
 export function drawRouteStepDiamonds(context, steps, radius, orientation) {
     for (const step of steps) {
         const center = getHexCellCenter(step, radius, orientation);
