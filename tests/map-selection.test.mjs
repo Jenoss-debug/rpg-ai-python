@@ -412,7 +412,7 @@ function moduleSource(specifier, runtime) {
             }
         `;
     }
-    if (specifier === "./route-finder.js") {
+    if (specifier.startsWith("./route-finder.js")) {
         return `
             export function findOptimalRoute(start, end, cells, orientation) {
                 globalThis.routeCalls.push({
@@ -425,6 +425,28 @@ function moduleSource(specifier, runtime) {
                     ? [start, { x: 1, y: 0 }, { x: 1, y: 1 }, end]
                     : [start, end];
                 return { cells: pathCells, totalCost: 1 };
+            }
+            export function findOptimalRouteThroughPoints(
+                points, cells, orientation
+            ) {
+                const segments = [];
+                let totalCost = 0;
+                for (let index = 0; index < points.length - 1; index += 1) {
+                    const segment = findOptimalRoute(
+                        points[index],
+                        points[index + 1],
+                        cells,
+                        orientation
+                    );
+                    segments.push(segment);
+                    totalCost += segment.totalCost;
+                }
+                return {
+                    cells: [points[0]].concat(
+                        segments.flatMap((segment) => segment.cells.slice(1))
+                    ),
+                    totalCost
+                };
             }
         `;
     }

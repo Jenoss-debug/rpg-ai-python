@@ -221,3 +221,37 @@ export function findOptimalRoute(
 
     return null;
 }
+
+export function findOptimalRouteThroughPoints(
+    points,
+    availableCells,
+    orientation = HEX_GRID_ORIENTATION.FLAT
+) {
+    if (!Array.isArray(points) || points.length < 2) {
+        return null;
+    }
+
+    const cells = [];
+    let totalCost = 0;
+    for (let index = 0; index < points.length - 1; index += 1) {
+        const segment = findOptimalRoute(
+            points[index],
+            points[index + 1],
+            availableCells,
+            orientation
+        );
+        if (!segment) {
+            return null;
+        }
+
+        const segmentCells = index === 0
+            ? segment.cells
+            : segment.cells.slice(1);
+        for (const cell of segmentCells) {
+            cells.push(cell);
+        }
+        totalCost += segment.totalCost;
+    }
+
+    return { cells, totalCost };
+}

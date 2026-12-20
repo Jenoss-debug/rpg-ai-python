@@ -11,7 +11,9 @@ import {
     traceHexagonPath
 } from "./hex-grid.js";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
-import { findOptimalRoute } from "./route-finder.js";
+import {
+    findOptimalRouteThroughPoints
+} from "./route-finder.js?v=route-through-points-v1";
 import { createCharacterLayer } from "./character-layer.js";
 import {
     getTerrainByCode,
@@ -504,33 +506,11 @@ if (canvas instanceof HTMLCanvasElement) {
             return;
         }
         const points = [routeState.start, ...routeState.intermediate, routeState.end];
-        const segments = [];
-        let totalCostValue = 0;
-        let totalCells = 0;
-        let possible = true;
-        for (let index = 0; index < points.length - 1; index += 1) {
-            const segment = findOptimalRoute(
-                points[index],
-                points[index + 1],
-                routeState.cells,
-                routeState.orientation
-            );
-            segments.push(segment);
-            if (!segment) {
-                possible = false;
-                break;
-            }
-            totalCostValue += segment.totalCost;
-            totalCells += segment.cells.length - 1;
-        }
-        routeState.result = possible
-            ? {
-                totalCost: totalCostValue,
-                cells: [{ x: points[0].x, y: points[0].y }].concat(
-                    segments.flatMap((segment) => segment.cells.slice(1))
-                )
-            }
-            : null;
+        routeState.result = findOptimalRouteThroughPoints(
+            points,
+            routeState.cells,
+            routeState.orientation
+        );
         showRouteSummary();
         grid?.redraw();
     }

@@ -761,4 +761,49 @@ await test("A* route costs equal Dijkstra on weighted grids in both orientations
     }
 });
 
+await test("routes through ordered points use optimal connected segments", () => {
+    const availableCells = vm.runInContext("new Map()", moduleContext);
+    for (let x = 0; x < 5; x += 1) {
+        for (let y = 0; y < 5; y += 1) {
+            availableCells.set(`${x};${y}`, { terrainCode: "plain" });
+        }
+    }
+
+    const points = [
+        { x: 0, y: 0 },
+        { x: 2, y: 1 },
+        { x: 4, y: 3 },
+    ];
+    const route = routeFinder.findOptimalRouteThroughPoints(
+        points,
+        availableCells,
+        "flat"
+    );
+
+    assert.ok(route);
+    assert.equal(route.cells[0].x, points[0].x);
+    assert.equal(route.cells[0].y, points[0].y);
+    assert.equal(route.cells[route.cells.length - 1].x, points[2].x);
+    assert.equal(route.cells[route.cells.length - 1].y, points[2].y);
+    assert.ok(route.cells.some((cell) => (
+        cell.x === points[1].x && cell.y === points[1].y
+    )));
+    assert.equal(route.totalCost, route.cells.length - 1);
+    for (let index = 1; index < route.cells.length; index += 1) {
+        assert.equal(
+            hex.getHexDistance(route.cells[index - 1], route.cells[index], "flat"),
+            1
+        );
+    }
+
+    assert.equal(
+        routeFinder.findOptimalRouteThroughPoints(
+            [points[0], points[1]],
+            vm.runInContext("new Map()", moduleContext),
+            "flat"
+        ),
+        null
+    );
+});
+
 console.log(`${passedTests} geometry and pathfinding tests passed.`);

@@ -15,6 +15,9 @@ import {
     getTerrainVariants,
     TERRAIN_CATALOG
 } from "./terrain-catalog.js";
+import {
+    findOptimalRouteThroughPoints
+} from "./route-finder.js?v=route-through-points-v1";
 import { createCharacterLayer } from "./character-layer.js?v=public-clan-border";
 import { createSelectedCellPanel } from "./selected-cell-panel.js";
 import {
@@ -56,6 +59,17 @@ if (planner instanceof HTMLElement && canvas instanceof HTMLCanvasElement) {
             (step) => step.carte_id === mapData.id
         );
         const intermediateSteps = mapEtapes.slice(1, -1);
+        const availableCells = new Map(
+            mapData.cases.map((cell) => [
+                `${cell.x};${cell.y}`,
+                { terrainCode: cell.terrain_code }
+            ])
+        );
+        const route = findOptimalRouteThroughPoints(
+            mapEtapes,
+            availableCells,
+            orientation
+        );
 
         const paintedCells = new Map();
         for (const cell of mapData.cases) {
@@ -92,7 +106,9 @@ if (planner instanceof HTMLElement && canvas instanceof HTMLCanvasElement) {
         }
 
         function drawRoute(context, radius, routeOrientation) {
-            drawRoutePath(context, mapEtapes, radius, routeOrientation);
+            if (route) {
+                drawRoutePath(context, route.cells, radius, routeOrientation);
+            }
         }
 
         function drawEndpointFlag(
