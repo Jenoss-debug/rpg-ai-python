@@ -58,9 +58,10 @@ class HomeNavigationTests(unittest.TestCase):
             "/affectations",
             "/clients",
             "/commandes",
-            "/preparation-itineraires",
+            "/trajets",
         ):
             self.assertIn(f'href="{path}"', header)
+        self.assertNotIn('href="/preparation-itineraires"', header)
         self.assertIn('action="/logout"', header)
         self.assertNotIn('href="/annonces"', header)
         self.assertIn("Médiéval Relais", header)
@@ -135,9 +136,10 @@ class HomeNavigationTests(unittest.TestCase):
             "/affectations",
             "/clients",
             "/commandes",
-            "/preparation-itineraires",
+            "/trajets",
         ):
             self.assertIn(f'href="{path}"', header)
+        self.assertNotIn('href="/preparation-itineraires"', header)
         self.assertIn('action="/logout"', header)
         self.assertNotIn('href="/login"', header)
 

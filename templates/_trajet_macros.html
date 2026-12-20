@@ -1,0 +1,18 @@
+{% macro cellules_trajet(trajet, statut) %}
+<td>{{ trajet.id }}</td>
+<td>{{ trajet.nom or "Sans nom" }}</td>
+<td>{{ {"brouillon": "Brouillon", "actif": "Actif", "archive": "Archivé"}[statut] }}</td>
+{% endmacro %}
+
+{% macro bouton_cartographie(trajet) %}
+<a class="trajet-icon-button"
+    href="/preparation-itineraires?trajet_id={{ trajet.id }}"
+    title="Ouvrir le trajet {{ trajet.nom or trajet.id }} dans l’éditeur cartographique"
+    aria-label="Cartographier le trajet {{ trajet.nom or trajet.id }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"></path>
+        <path d="M9 3v15m6-12v15"></path>
+        <path d="m12 9 2 2-2 2-2-2z"></path>
+    </svg>
+</a>
+{% endmacro %}

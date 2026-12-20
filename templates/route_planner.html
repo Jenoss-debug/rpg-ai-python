@@ -7,7 +7,8 @@
 {% block main_class %}route-planner-main{% endblock %}
 
 {% block content %}
-<section class="route-planner">
+<section class="route-planner" data-trajet-id="{{ trajet_id or '' }}"
+    data-mission-id="{{ mission_id or '' }}">
     <div class="route-grid-frame">
         <canvas id="route-grid" class="hex-grid-canvas" role="img"
             aria-label="Carte avec quadrillage hexagonal">Votre
@@ -41,11 +42,22 @@
                     Chargement de la carte…
                 </p>
             </section>
+            <div class="route-planner-left-stack">
+            <section
+                id="route-step-commandes"
+                class="canvas-overlay-panel route-step-commandes"
+                aria-labelledby="route-step-commandes-heading"
+                hidden
+            >
+                <h2 id="route-step-commandes-heading">Commandes de l’étape</h2>
+                <p id="route-step-commandes-status">Sélectionnez une étape sur la carte.</p>
+                <div id="route-step-commandes-list"></div>
+                <button id="route-step-commandes-save" type="button">Enregistrer les associations</button>
+            </section>
             <section
                 id="route-planner-controls"
-                class="canvas-overlay-panel canvas-overlay-panel--bottom-left route-planner-controls"
-                aria-labelledby="route-planner-heading"
-            >
+                class="canvas-overlay-panel route-planner-controls"
+                aria-labelledby="route-planner-heading">
                 <div id="route-point-picker">
                     <h2 id="route-planner-heading">Choisir le point de départ</h2>
                     <p id="route-point-guidance">
@@ -65,6 +77,9 @@
                         <button id="route-point-confirm" type="button" disabled>
                             Valider le départ
                         </button>
+                        <button id="route-cancel-point" type="button" hidden>
+                            Annuler l’ajout d’étape
+                        </button>
                         <button id="route-return-to-start" type="button" hidden>
                             Modifier le départ
                         </button>
@@ -72,24 +87,35 @@
                 </div>
                 <div id="route-summary" hidden>
                     <h2>Itinéraire</h2>
+                    <label for="route-name">
+                        Nom du trajet
+                        <input id="route-name" type="text" maxlength="150">
+                    </label>
                     <dl class="route-summary-coordinates">
                         <dt>Départ</dt>
                         <dd id="route-start-summary">—</dd>
                         <dt>Arrivée</dt>
                         <dd id="route-end-summary">—</dd>
                     </dl>
+                    <p id="route-intermediate-summary">Aucune étape intermédiaire.</p>
                     <p id="route-result-cost" class="route-result-cost" hidden>
                         Coût total : <strong id="route-total-cost">—</strong>
                     </p>
-                    <p id="route-result-message" role="status" aria-live="polite"></p>
+                    <p role="status" aria-live="polite"><strong id="route-result-message"></strong></p>
                     <div class="route-summary-actions">
                         <button id="route-edit-start" type="button">Modifier le départ</button>
                         <button id="route-edit-end" type="button">Modifier l’arrivée</button>
+                        <button id="route-add-intermediate" type="button">Ajouter une étape</button>
+                        <button id="route-remove-selected-step" type="button" hidden disabled>
+                            Supprimer l’étape
+                        </button>
+                        <button id="route-save" type="button">Enregistrer le trajet</button>
                         <button id="route-reset" type="button">Réinitialiser</button>
                     </div>
                 </div>
                 <p id="route-planner-status" role="status" aria-live="polite"></p>
             </section>
+            </div>
             <div class="map-character-panels">
                 {% include "_character_movement_panel.html" %}
                 {% set show_character_occupant = true %}
@@ -98,5 +124,6 @@
         </div>
     </div>
 </section>
-<script type="module" src="/static/route-grid.js"></script>
+<script id="route-mission-commandes" type="application/json">{{ mission_commandes | tojson }}</script>
+<script type="module" src="/static/route-grid.js?v=20261220-route-ui"></script>
 {% endblock %}

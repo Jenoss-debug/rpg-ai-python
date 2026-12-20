@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "_trajet_macros.html" import cellules_trajet, bouton_cartographie %}
+
+{% block title %}Trajets - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
+        <h1>Gestion des trajets</h1>
+    </div>
+
+    <div class="mission-list-toolbar">
+        <a class="button-link" href="/preparation-itineraires">Préparer un nouvel itinéraire</a>
+    </div>
+
+    {% macro trajet_table(trajets) %}
+    <div class="admin-table-container">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Trajet</th>
+                    <th>Statut</th>
+                    <th>Mission</th>
+                    <th>Étapes</th>
+                    <th>Dernière modification</th>
+                    <th>Cartographier</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for trajet in trajets %}
+                <tr>
+                    {{ cellules_trajet(trajet, statut_trajet(trajet)) }}
+                    <td>
+                        {% if trajet.mission %}
+                        <a href="/admin/missions/{{ trajet.mission.id }}">{{ trajet.mission.titre }}</a>
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                    <td>{{ trajet.etapes|length }}</td>
+                    <td>{{ trajet.updated_at.strftime("%d/%m/%Y %H:%M") }}</td>
+                    <td>{{ bouton_cartographie(trajet) }}</td>
+                    <td>
+                        {% if statut_trajet(trajet) == "brouillon" %}
+                        <button class="trajet-icon-button trajet-icon-button--danger"
+                            type="button"
+                            data-delete-trajet
+                            data-action="/api/trajets/{{ trajet.id }}/supprimer"
+                            data-name="{{ trajet.nom or 'Sans nom' }}"
+                            title="Supprimer le trajet {{ trajet.nom or trajet.id }}"
+                            aria-label="Supprimer le trajet {{ trajet.nom or trajet.id }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <path d="M4 7h16"></path>
+                                <path d="M10 11v6m4-6v6"></path>
+                                <path d="m5 7 1 14h12l1-14"></path>
+                                <path d="M9 7V4h6v3m-8 0h10"></path>
+                            </svg>
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endmacro %}
+
+    {% macro pagination_liste(prefix, page, nombre_pages, total) %}
+    <div class="list-pagination">
+        <p>{{ total }} trajet{% if total != 1 %}s{% endif %}</p>
+        {% if nombre_pages > 1 %}
+        <nav class="list-pagination__controls" aria-label="Pagination des trajets">
+            {% if page > 1 %}
+            <a class="button-link" href="/trajets?page_a_traiter={{ page_a_traiter - 1 if prefix == 'a_traiter' else page_a_traiter }}&amp;page_archives={{ page_archives - 1 if prefix == 'archives' else page_archives }}">Précédent</a>
+            {% endif %}
+            <span aria-current="page">Page {{ page }} sur {{ nombre_pages }}</span>
+            {% if page < nombre_pages %}
+            <a class="button-link" href="/trajets?page_a_traiter={{ page_a_traiter + 1 if prefix == 'a_traiter' and page_a_traiter < nombre_pages else page_a_traiter }}&amp;page_archives={{ page_archives + 1 if prefix == 'archives' and page_archives < nombre_pages else page_archives }}">Suivant</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </div>
+    {% endmacro %}
+
+    <h2>Trajets à traiter</h2>
+    {% if trajets_a_traiter %}
+    {{ trajet_table(trajets_a_traiter) }}
+    {% else %}
+    <p class="empty-state">Aucun trajet à traiter.</p>
+    {% endif %}
+    {{ pagination_liste("a_traiter", page_a_traiter, nombre_pages_a_traiter, total_a_traiter) }}
+
+    <h2>Trajets archivés</h2>
+    {% if trajets_archives %}
+    {{ trajet_table(trajets_archives) }}
+    {% else %}
+    <p class="empty-state">Aucun trajet archivé.</p>
+    {% endif %}
+    {{ pagination_liste("archives", page_archives, nombre_pages_archives, total_archives) }}
+</section>
+<dialog class="confirmation-dialog" id="delete-trajet-dialog"
+    aria-labelledby="delete-trajet-title" aria-describedby="delete-trajet-description">
+    <div class="confirmation-dialog__content">
+        <h2 id="delete-trajet-title">Supprimer le trajet</h2>
+        <p id="delete-trajet-description">
+            Confirmez-vous la suppression définitive du trajet
+            <strong id="delete-trajet-name"></strong> ? Cette action est irréversible.
+        </p>
+        <div class="confirmation-dialog__actions">
+            <form method="dialog">
+                <button type="submit">Annuler</button>
+            </form>
+            <form id="delete-trajet-form" method="post">
+                <button class="button-danger" type="submit">Supprimer</button>
+            </form>
+        </div>
+    </div>
+</dialog>
+<script type="module" src="/static/trajets.js?v=20261220"></script>
+{% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_trajet_macros.html" import cellules_trajet, bouton_cartographie %}
 
 {% block title %}{{ mission.titre }} - Administration - Médiéval Relais{% endblock %}
 
@@ -125,6 +126,105 @@
         <a href="/admin/missions">Retour à la liste</a>
     </div>
 
+    <section class="mission-trajet" data-mission-trajet aria-labelledby="mission-trajet-title">
+        <h2 id="mission-trajet-title">Trajet associé</h2>
+        {% if trajet_associe %}
+        <div class="admin-table-container">
+            <table class="admin-table mission-trajet-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Trajet</th>
+                        <th>Statut</th>
+                        <th>Étapes</th>
+                        <th>Dernière modification</th>
+                        <th>Cartographier</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        {{ cellules_trajet(trajet_associe, statut_trajet(trajet_associe)) }}
+                        <td>{{ trajet_associe.etapes|length }}</td>
+                        <td>{{ trajet_associe.updated_at.strftime("%d/%m/%Y %H:%M") }}</td>
+                        <td>{{ bouton_cartographie(trajet_associe) }}</td>
+                        <td>
+                            <form method="post"
+                                action="/api/trajets/{{ trajet_associe.id }}/detacher?retour_mission_id={{ mission.id }}"
+                                data-trajet-action data-confirm="Détacher ce trajet de la mission ? Le trajet et ses étapes seront conservés, mais les associations avec les commandes seront supprimées.">
+                                <button class="trajet-icon-button trajet-icon-button--danger"
+                                    type="submit"
+                                    title="Détacher le trajet de cette mission"
+                                    aria-label="Détacher le trajet {{ trajet_associe.nom or trajet_associe.id }}">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                        <path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.71"></path>
+                                        <path d="M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.71-1.71"></path>
+                                        <path d="m3 3 18 18"></path>
+                                    </svg>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="mission-trajet-options">
+            <button type="button" class="button-link" data-show-trajet-picker
+                {% if not peut_associer_trajet or not trajets_brouillons %}disabled{% endif %}>
+                Associer un trajet
+            </button>
+            {% if peut_associer_trajet %}
+            <a class="button-link" href="/preparation-itineraires?mission_id={{ mission.id }}">
+                Créer un nouveau trajet
+            </a>
+            {% else %}
+            <button type="button" class="button-link" disabled>
+                Créer un nouveau trajet
+            </button>
+            {% endif %}
+        </div>
+        {% if not peut_associer_trajet %}
+        <p class="empty-state">Cette mission terminée ou annulée ne peut pas recevoir de trajet.</p>
+        {% elif not trajets_brouillons %}
+        <p class="empty-state">Aucun trajet brouillon disponible. Vous pouvez en préparer un nouveau pour cette mission.</p>
+        {% endif %}
+        <form class="mission-trajet-picker" method="post"
+            action="/trajets" data-trajet-action data-trajet-picker hidden>
+            <input type="hidden" name="mission_id" value="{{ mission.id }}">
+            <input type="hidden" name="retour_mission_id" value="{{ mission.id }}">
+            <label for="mission-trajet-choice">Trajet brouillon</label>
+            <select id="mission-trajet-choice" name="trajet_id" required>
+                <option value="" selected disabled>Choisir un trajet</option>
+                {% for trajet in trajets_brouillons %}
+                <option value="{{ trajet.id }}">{{ trajet.nom or "Sans nom" }} — #{{ trajet.id }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Associer le trajet sélectionné</button>
+            <button type="button" data-hide-trajet-picker>Annuler</button>
+        </form>
+        {% endif %}
+        <p class="mission-trajet-status" data-trajet-status role="status" aria-live="polite"></p>
+        <a class="mission-trajet-refresh" href="/admin/missions/{{ mission.id }}" data-trajet-refresh hidden>
+            Actualiser la liste des trajets
+        </a>
+        <dialog class="confirmation-dialog" data-trajet-confirmation
+            aria-labelledby="detach-trajet-title" aria-describedby="detach-trajet-description">
+            <div class="confirmation-dialog__content">
+                <h2 id="detach-trajet-title">Détacher le trajet</h2>
+                <p id="detach-trajet-description">
+                    Détacher ce trajet de la mission ? Le trajet et ses étapes seront conservés, mais les associations avec les commandes seront supprimées.
+                </p>
+                <div class="confirmation-dialog__actions">
+                    <form method="dialog">
+                        <button type="submit">Annuler</button>
+                    </form>
+                    <button type="button" data-confirm-trajet-action>Détacher le trajet</button>
+                </div>
+            </div>
+        </dialog>
+    </section>
+
     {% with afficher_lien_retour_fiche_admin=false %}
     {% include "_mission_affectations.html" %}
     {% endwith %}
@@ -142,4 +242,5 @@
     </section>
     {% endif %}
 </section>
+<script type="module" src="/static/mission-trajet.js?v=20261220"></script>
 {% endblock %}

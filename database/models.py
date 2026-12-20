@@ -344,6 +344,22 @@ mission_grades = Table(
 )
 
 
+etapes_trajets_commandes = Table(
+    "etapes_trajets_commandes",
+    Base.metadata,
+    Column(
+        "etape_id",
+        ForeignKey("etapes_trajets.id", ondelete="CASCADE"),
+        primary_key=True
+    ),
+    Column(
+        "commande_id",
+        ForeignKey("commandes.id", ondelete="CASCADE"),
+        primary_key=True
+    ),
+)
+
+
 class Personnage(Base):
     __tablename__ = "personnages"
 
@@ -521,6 +537,89 @@ class Mission(Base):
         back_populates="mission"
     )
     commandes: Mapped[list[Commande]] = relationship(back_populates="mission")
+    trajet: Mapped["Trajet | None"] = relationship(
+        back_populates="mission",
+        uselist=False,
+        cascade="save-update"
+    )
+
+
+class Trajet(Base):
+    __tablename__ = "trajets"
+
+    __table_args__ = (
+        UniqueConstraint("mission_id", name="uq_trajets_mission_id"),
+        Index("ix_trajets_mission_id", "mission_id"),
+        Index("ix_trajets_carte_id", "carte_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    mission_id: Mapped[int | None] = mapped_column(
+        ForeignKey("missions.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    carte_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cartes.id", ondelete="RESTRICT"),
+        nullable=True
+    )
+    nom: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now()
+    )
+
+    mission: Mapped[Mission | None] = relationship(back_populates="trajet")
+    carte: Mapped[Carte | None] = relationship()
+    etapes: Mapped[list["EtapeTrajet"]] = relationship(
+        back_populates="trajet",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="EtapeTrajet.position"
+    )
+
+
+class EtapeTrajet(Base):
+    __tablename__ = "etapes_trajets"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "trajet_id",
+            "position",
+            name="uq_etapes_trajets_trajet_position"
+        ),
+        Index("ix_etapes_trajets_trajet_id", "trajet_id"),
+        Index("ix_etapes_trajets_carte_id", "carte_id"),
+        CheckConstraint("position >= 0", name="ck_etapes_trajets_position_non_negative"),
+        CheckConstraint("x >= 0", name="ck_etapes_trajets_x_non_negatif"),
+        CheckConstraint("y >= 0", name="ck_etapes_trajets_y_non_negatif"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trajet_id: Mapped[int] = mapped_column(
+        ForeignKey("trajets.id", ondelete="CASCADE"),
+        nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    carte_id: Mapped[int] = mapped_column(
+        ForeignKey("cartes.id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    x: Mapped[int] = mapped_column(Integer, nullable=False)
+    y: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    trajet: Mapped[Trajet] = relationship(back_populates="etapes")
+    carte: Mapped[Carte] = relationship()
+    commandes: Mapped[list["Commande"]] = relationship(
+        secondary=etapes_trajets_commandes,
+        back_populates="etapes"
+    )
 
 
 class Affectation(Base):
@@ -759,4 +858,8 @@ class Commande(Base):
     mission: Mapped[Mission | None] = relationship(back_populates="commandes")
     carte: Mapped[Carte | None] = relationship(back_populates="commandes")
     coursier: Mapped[Coursier | None] = relationship(back_populates="commandes")
+    etapes: Mapped[list[EtapeTrajet]] = relationship(
+        secondary=etapes_trajets_commandes,
+        back_populates="commandes"
+    )
 

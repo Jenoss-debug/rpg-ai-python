@@ -504,6 +504,7 @@ class CasePeinte(BaseModel):
 
 
 class CarteAvecCases(BaseModel):
+    id: int
     code: str
     nom: str
     largeur: int
@@ -597,6 +598,7 @@ def _donnees_carte(db: Session, carte: Carte) -> dict:
         .order_by(CaseCarte.x, CaseCarte.y)
     ).all()
     return {
+        "id": carte.id,
         "code": carte.code,
         "nom": carte.nom,
         "largeur": carte.largeur,

@@ -1248,6 +1248,89 @@ input[type="radio"] {
     gap: 1rem;
 }
 
+.mission-trajet {
+    margin-block: 1.5rem;
+}
+
+.mission-trajet-table {
+    min-width: 52rem;
+}
+
+.mission-trajet-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.mission-trajet-picker:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 0.75rem;
+    max-width: 52rem;
+    margin-top: 1rem;
+}
+
+.mission-trajet-picker label {
+    grid-column: 1 / -1;
+    font-weight: 700;
+}
+
+.mission-trajet-picker select {
+    min-width: 0;
+}
+
+.mission-trajet-status[data-state="error"] {
+    color: #8d2821;
+}
+
+.mission-trajet-status[data-state="pending"] {
+    color: var(--color-wood-deep);
+}
+
+.mission-trajet-refresh {
+    display: inline-block;
+    margin-top: 0.5rem;
+}
+
+.trajet-icon-button {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.45rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.4rem;
+    color: var(--color-wood-deep) !important;
+    background: var(--color-paper-raised);
+    text-decoration: none;
+}
+
+.trajet-icon-button:hover {
+    background: #e2cfaa;
+}
+
+.trajet-icon-button:focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+}
+
+.trajet-icon-button svg {
+    width: 1.35rem;
+    height: 1.35rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.7;
+}
+
+.trajet-icon-button--danger {
+    color: #8d2821 !important;
+    cursor: pointer;
+}
+
 .mission-detail {
     min-width: 0;
 }
@@ -1624,8 +1707,34 @@ input[type="radio"] {
     max-width: 11rem;
 }
 
-.route-planner-controls {
+.route-planner-left-stack {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
     width: min(340px, calc(100% - 24px));
+    max-height: calc(100% - 5.5rem);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: none;
+}
+
+.route-planner-left-stack > .canvas-overlay-panel {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    pointer-events: auto;
+}
+
+.route-planner-left-stack > .route-step-commandes {
+    width: min(340px, 100%);
+}
+
+.route-planner-controls {
     max-height: 48%;
     padding: 0.55rem;
     overflow-y: auto;
@@ -1700,10 +1809,96 @@ input[type="radio"] {
     font-size: 1rem;
 }
 
+.route-step-commandes {
+    width: min(300px, 100%);
+    max-height: min(34vh, 300px);
+    overflow-y: auto;
+    padding: 0.45rem 0.55rem;
+}
+
+.route-step-commandes h2 {
+    margin: 0 0 0.25rem;
+    font-size: 0.95rem;
+}
+
+.route-step-commandes p {
+    margin: 0 0 0.35rem;
+    font-size: 0.8rem;
+    line-height: 1.25;
+}
+
+.route-step-commandes #route-step-commandes-list {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 0.35rem;
+}
+
+.route-step-command {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.35rem;
+    padding: 0.2rem 0;
+    font-size: 0.68rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.route-step-command input {
+    width: 0.95rem;
+    height: 0.95rem;
+    margin: 0.05rem 0 0;
+}
+
+.route-step-command__details {
+    display: grid;
+    min-width: 0;
+    gap: 0.1rem;
+}
+
+.route-step-command__reference {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.route-step-command__title {
+    overflow-wrap: anywhere;
+}
+
+.route-step-commandes #route-step-commandes-save {
+    min-height: 34px;
+    padding: 0.25rem 0.45rem;
+    font-size: 0.76rem;
+}
+
 .route-summary-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.3rem;
+}
+
+.route-summary-actions #route-save {
+    border-color: #3f4e38;
+    background: var(--color-green);
+}
+
+.route-summary-actions #route-save:hover {
+    border-color: #35422f;
+    background: #35422f;
+}
+
+.route-summary-actions #route-reset {
+    border-color: #6d2935;
+    background: #6d2935;
+}
+
+.route-summary-actions #route-reset:hover {
+    border-color: #54212b;
+    background: #54212b;
+}
+
+.route-planner-controls #route-planner-status[data-emphasized="true"] {
+    font-weight: 700;
 }
 
 .route-planner-controls #route-planner-status:empty {
@@ -2307,6 +2502,25 @@ body.map-canvas-page .route-grid-frame {
         gap: 0.75rem;
     }
 
+    .mission-trajet-options {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .mission-trajet-picker:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mission-trajet-picker label {
+        grid-column: auto;
+    }
+
+    .mission-trajet-picker button,
+    .mission-trajet-options > * {
+        width: 100%;
+        text-align: center;
+    }
+
     .mission-detail--wide {
         grid-column: auto;
     }
@@ -2480,6 +2694,14 @@ body.map-canvas-page .route-grid-frame {
         pointer-events: auto;
     }
 
+    body.map-canvas-page .route-planner-left-stack {
+        position: static;
+        display: contents;
+        max-height: none;
+        overflow: visible;
+        pointer-events: auto;
+    }
+
     body.map-canvas-page .map-cell-details {
         max-height: none;
         overflow: visible;
@@ -2543,6 +2765,14 @@ body.map-canvas-page .route-grid-frame {
         max-height: none;
         padding: 0.6rem;
         overflow: visible;
+    }
+
+    body.map-canvas-page .route-step-commandes {
+        grid-area: commands;
+        width: 100%;
+        max-height: none;
+        overflow: visible;
+        padding: 0.6rem;
     }
 
     body.map-canvas-page .route-coordinate-fields input {
@@ -2622,8 +2852,9 @@ body.map-canvas-page .route-grid-frame {
             "title status"
             "selector selector"
             "map map"
+            "commands commands"
             "route route";
-        grid-template-rows: auto auto minmax(280px, 56dvh) auto;
+        grid-template-rows: auto auto minmax(280px, 56dvh) auto auto;
     }
 
     body.map-canvas-page .route-planner:not(.admin-map) .map-title-panel {

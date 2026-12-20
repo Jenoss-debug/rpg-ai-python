@@ -38,6 +38,19 @@ class Element {
         if (selector === "[data-variant]") {
             return this.children.filter((child) => child.dataset.variant);
         }
+        if (selector === "input[type='checkbox']:checked") {
+            const descendants = [];
+            const visit = (element) => {
+                if (element.type === "checkbox") {
+                    descendants.push(element);
+                }
+                for (const child of element.children ?? []) {
+                    visit(child);
+                }
+            };
+            visit(this);
+            return descendants.filter((element) => element.checked);
+        }
         return this.children;
     }
 
@@ -124,6 +137,8 @@ function createRuntime(page) {
     );
     const overlays = new HTMLElement();
     const selectedCellPanel = new HTMLElement();
+    const routePlanner = new HTMLElement();
+    elements.set("route-planner", routePlanner);
     const gridCalls = [];
     const routeCalls = [];
     const markerCalls = [];
@@ -155,15 +170,24 @@ function createRuntime(page) {
                 return elements.get(id) ?? null;
             },
             querySelector(selector) {
-                return selector === ".canvas-overlays"
-                    ? overlays
-                    : selectedCellPanel;
+                if (selector === ".canvas-overlays") {
+                    return overlays;
+                }
+                if (selector === ".route-planner") {
+                    return routePlanner;
+                }
+                return selectedCellPanel;
             },
             querySelectorAll() {
                 return modeButtons;
             },
             createElement() {
                 return new HTMLElement();
+            },
+            createTextNode(text) {
+                const node = new HTMLElement();
+                node.textContent = text;
+                return node;
             }
         },
         window: { addEventListener() {} },
@@ -224,6 +248,7 @@ function createRuntime(page) {
         addElement("route-summary");
         addElement("route-start-summary");
         addElement("route-end-summary");
+        addElement("route-intermediate-summary");
         addElement("route-result-cost");
         addElement("route-total-cost");
         addElement("route-result-message");
@@ -231,6 +256,16 @@ function createRuntime(page) {
         addElement("route-edit-start", HTMLButtonElement);
         addElement("route-edit-end", HTMLButtonElement);
         addElement("route-reset", HTMLButtonElement);
+        addElement("route-save", HTMLButtonElement);
+        addElement("route-add-intermediate", HTMLButtonElement);
+        addElement("route-name", HTMLInputElement);
+        addElement("route-step-commandes");
+        addElement("route-step-commandes-heading");
+        addElement("route-step-commandes-status");
+        addElement("route-step-commandes-list");
+        addElement("route-step-commandes-save", HTMLButtonElement);
+        addElement("route-cancel-point", HTMLButtonElement);
+        addElement("route-remove-selected-step", HTMLButtonElement);
     }
 
     return {
@@ -391,6 +426,13 @@ function moduleSource(specifier, runtime) {
             }
         `;
     }
+    if (specifier === "./route-persistence.js") {
+        return `
+            export async function saveRouteRecord(options) {
+                return globalThis.routePersistence(options);
+            }
+        `;
+    }
     throw new Error(`Unexpected module import: ${specifier}`);
 }
 
@@ -508,6 +550,7 @@ await test("route planner switches maps, dimensions, orientation, and route data
         getInput("route-result-message").textContent,
         "1 case traversée."
     );
+    assert.equal(getInput("route-step-commandes").hidden, true);
     assert.equal(getInput("route-total-cost").textContent, "1 PM");
     const drawEvents = runtime.drawEvents;
     const routeOutlineIndex = drawEvents.lastIndexOf("#11161e");
@@ -587,6 +630,360 @@ await test("route planner switches maps, dimensions, orientation, and route data
             code === "terres_neutres" ? "flat" : "pointy"
         );
     }
+});
+
+await test("reopens a multi-step route, adds a step, and saves it as an update", async () => {
+    const runtime = createRuntime("route");
+    const planner = runtime.elements.get("route-planner");
+    planner.dataset.trajetId = "13";
+    const saveCalls = [];
+    const associationRequests = [];
+    let failSave = false;
+    runtime.context.URL = URL;
+    runtime.context.window.location = {
+        href: "http://localhost/preparation-itineraires?trajet_id=13"
+    };
+    runtime.context.window.history = { replaceState() {} };
+    runtime.context.fetch = async (url, options) => {
+        runtime.fetchCalls.push(url);
+        if (url === "/api/admin/cartes/terres_neutres") {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    ...mapData.terres_neutres,
+                    id: 4
+                })
+            };
+        }
+        if (url === "/api/cartes/terres_neutres/personnages") {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({ personnages: [] })
+            };
+        }
+        if (url === "/api/trajets/13") {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    id: 13,
+                    nom: "Route de test",
+                    mission_id: 7,
+                    etapes: [
+                        { id: 31, position: 0, carte_code: "terres_neutres", x: 0, y: 0, commandes: [] },
+                        { id: 32, position: 1, carte_code: "terres_neutres", x: 1, y: 0, commandes: [{ id: 21, reference: "C-21" }] },
+                        { id: 33, position: 2, carte_code: "terres_neutres", x: 2, y: 1, commandes: [] }
+                    ],
+                    destinations: [{ id: 21, reference: "C-21", carte_id: 4, x: 3, y: 2 }],
+                    commandes_mission: [
+                        { id: 21, reference: "C-21", intitule: "Commande 21" },
+                        { id: 22, reference: "C-22", intitule: "Commande 22" }
+                    ]
+                })
+            };
+        }
+        if (url === "/api/trajets/13/etapes/32/commandes") {
+            associationRequests.push(options);
+            return { ok: true, status: 200 };
+        }
+        throw new Error(`Unexpected fetch URL: ${url}`);
+    };
+    runtime.context.window.fetch = runtime.context.fetch;
+    runtime.context.routePersistence = async (options) => {
+        saveCalls.push(options);
+        if (failSave) {
+            throw new Error("Connexion interrompue.");
+        }
+        return {
+            saved: { id: options.existingId },
+            orderedSteps: options.payload.etapes.map((step, position) => ({
+                id: step.id ?? 44,
+                position
+            }))
+        };
+    };
+
+    await loadPageModule("route-grid.js", runtime);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(runtime.routeCalls.length, 2);
+    assert.equal(runtime.elements.get("route-name").value, "Route de test");
+    assert.ok(runtime.markerCalls.some(
+        ({ point }) => point.x === 3 && point.y === 2
+    ));
+
+    const grid = runtime.gridCalls[0];
+    grid.interactionMode.onCellClick(
+        { x: 0, y: 0 },
+        {},
+        { setSelectedCell() {} }
+    );
+    assert.equal(
+        runtime.elements.get("route-remove-selected-step").hidden,
+        true
+    );
+    await runtime.elements.get("route-remove-selected-step").emit("click");
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes au départ"
+    );
+    grid.interactionMode.onCellClick(
+        { x: 2, y: 1 },
+        {},
+        { setSelectedCell() {} }
+    );
+    assert.equal(
+        runtime.elements.get("route-remove-selected-step").hidden,
+        true
+    );
+    await runtime.elements.get("route-remove-selected-step").emit("click");
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes à l’arrivée"
+    );
+    grid.interactionMode.onCellClick(
+        { x: 1, y: 0 },
+        {},
+        { setSelectedCell() {} }
+    );
+    assert.equal(
+        runtime.elements.get("route-remove-selected-step").hidden,
+        false
+    );
+    const commandLabels = runtime.elements.get("route-step-commandes-list").children;
+    assert.equal(commandLabels.length, 2);
+    assert.equal(commandLabels[0].children[0].checked, true);
+    assert.equal(commandLabels[1].children[0].checked, false);
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes de l’étape 1"
+    );
+    commandLabels[1].children[0].checked = true;
+    await commandLabels[1].children[0].emit("change");
+    await runtime.elements.get("route-step-commandes-save").emit("click");
+    assert.equal(
+        runtime.fetchCalls.at(-1),
+        "/api/trajets/13/etapes/32/commandes"
+    );
+    assert.deepEqual(
+        JSON.parse(associationRequests[0].body).commande_ids,
+        [21, 22]
+    );
+
+    await runtime.elements.get("route-add-intermediate").emit("click");
+    assert.match(
+        runtime.elements.get("route-point-guidance").textContent,
+        /ajouter immédiatement/
+    );
+    assert.equal(runtime.elements.get("route-return-to-start").hidden, true);
+    grid.interactionMode.onCellClick(
+        { x: 3, y: 1 },
+        {},
+        { setSelectedCell() {} }
+    );
+    assert.equal(runtime.elements.get("route-point-picker").hidden, true);
+    assert.equal(runtime.elements.get("route-summary").hidden, false);
+    assert.equal(
+        runtime.elements.get("route-remove-selected-step").hidden,
+        false
+    );
+    const intermediateCount = (
+        runtime.elements.get("route-intermediate-summary").textContent.match(/\(/g) || []
+    ).length;
+    await runtime.elements.get("route-point-confirm").emit("click");
+    assert.match(
+        runtime.elements.get("route-intermediate-summary").textContent,
+        /\(3, 1\)/
+    );
+    assert.equal(
+        runtime.elements.get("route-intermediate-summary").textContent.match(/\(/g).length,
+        intermediateCount
+    );
+
+    await runtime.elements.get("route-save").emit("click");
+    assert.equal(saveCalls.length, 1);
+    assert.equal(saveCalls[0].existingId, 13);
+    assert.deepEqual(
+        Array.from(saveCalls[0].payload.etapes, (step) => step.id),
+        [31, 32, null, 33]
+    );
+    assert.equal(
+        runtime.elements.get("route-planner-status").textContent,
+        "Route de test enregistré."
+    );
+    assert.equal(
+        runtime.elements.get("route-planner-status").dataset.emphasized,
+        "true"
+    );
+    failSave = true;
+    await runtime.elements.get("route-save").emit("click");
+    assert.match(
+        runtime.elements.get("route-planner-status").textContent,
+        /Connexion interrompue/
+    );
+});
+
+await test("manual coordinates still add an intermediate step on confirmation", async () => {
+    const runtime = createRuntime("route");
+    await loadPageModule("route-grid.js", runtime);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const x = runtime.elements.get("route-coordinate-x");
+    const y = runtime.elements.get("route-coordinate-y");
+    const confirm = runtime.elements.get("route-point-confirm");
+    x.value = "0";
+    y.value = "0";
+    await confirm.emit("click");
+    x.value = "3";
+    y.value = "2";
+    await confirm.emit("click");
+    assert.equal(runtime.elements.get("route-summary").hidden, false);
+
+    await runtime.elements.get("route-add-intermediate").emit("click");
+    x.value = "2";
+    y.value = "1";
+    await confirm.emit("click");
+    assert.match(
+        runtime.elements.get("route-intermediate-summary").textContent,
+        /\(2, 1\)/
+    );
+    assert.equal(runtime.elements.get("route-point-picker").hidden, true);
+    assert.equal(runtime.elements.get("route-remove-selected-step").hidden, false);
+});
+
+await test("new routes created from a mission keep the mission context", async () => {
+    const runtime = createRuntime("route");
+    runtime.elements.get("route-planner").dataset.missionId = "7";
+    const missionCommandsElement = new HTMLElement();
+    missionCommandsElement.textContent = JSON.stringify([
+        { id: 21, reference: "MR-21", intitule: "Livraison pour Ba" },
+        { id: 22, reference: "MR-22", intitule: "Livraison pour Martin" }
+    ]);
+    runtime.elements.set("route-mission-commandes", missionCommandsElement);
+    const saveCalls = [];
+    runtime.context.URL = URL;
+    runtime.context.window.location = {
+        href: "http://localhost/preparation-itineraires?mission_id=7"
+    };
+    runtime.context.window.history = { replaceState() {} };
+    runtime.context.window.fetch = runtime.context.fetch;
+    runtime.context.routePersistence = async (options) => {
+        saveCalls.push(options);
+        return {
+            saved: { id: 14 },
+            orderedSteps: options.payload.etapes.map((step, position) => ({
+                id: position + 40,
+                position
+            }))
+        };
+    };
+
+    await loadPageModule("route-grid.js", runtime);
+    await new Promise((resolve) => setImmediate(resolve));
+    const grid = runtime.gridCalls[0];
+    grid.interactionMode.onCellClick(
+        { x: 0, y: 0 },
+        {},
+        { setSelectedCell() {} }
+    );
+    await runtime.elements.get("route-point-confirm").emit("click");
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes au départ"
+    );
+    let commandLabels = runtime.elements.get("route-step-commandes-list").children;
+    assert.equal(commandLabels.length, 2);
+    assert.equal(commandLabels[0].children[0].checked, true);
+    assert.equal(commandLabels[0].className, "route-step-command");
+    assert.equal(commandLabels[0].children.length, 2);
+    assert.equal(
+        commandLabels[0].children[1].children[0].textContent,
+        "MR-21"
+    );
+    assert.equal(
+        commandLabels[0].children[1].children[1].textContent,
+        "Livraison pour Ba"
+    );
+    commandLabels[0].children[0].checked = false;
+    await commandLabels[0].children[0].emit("change");
+
+    grid.interactionMode.onCellClick(
+        { x: 3, y: 2 },
+        {},
+        { setSelectedCell() {} }
+    );
+    await runtime.elements.get("route-point-confirm").emit("click");
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes à l’arrivée"
+    );
+
+    await runtime.elements.get("route-add-intermediate").emit("click");
+    grid.interactionMode.onCellClick(
+        { x: 2, y: 1 },
+        {},
+        { setSelectedCell() {} }
+    );
+    await runtime.elements.get("route-point-confirm").emit("click");
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes de l’étape 1"
+    );
+    commandLabels = runtime.elements.get("route-step-commandes-list").children;
+    assert.equal(commandLabels[0].children[0].checked, true);
+    commandLabels[1].children[0].checked = false;
+    await commandLabels[1].children[0].emit("change");
+
+    await runtime.elements.get("route-add-intermediate").emit("click");
+    grid.interactionMode.onCellClick(
+        { x: 3, y: 1 },
+        {},
+        { setSelectedCell() {} }
+    );
+    await runtime.elements.get("route-point-confirm").emit("click");
+    await runtime.elements.get("route-remove-selected-step").emit("click");
+    assert.equal(runtime.elements.get("route-step-commandes").hidden, true);
+    grid.interactionMode.onCellClick(
+        { x: 2, y: 1 },
+        {},
+        { setSelectedCell() {} }
+    );
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes de l’étape 1"
+    );
+
+    await runtime.elements.get("route-save").emit("click");
+
+    assert.equal(saveCalls.length, 1);
+    assert.equal(saveCalls[0].existingId, null);
+    assert.equal(saveCalls[0].payload.mission_id, 7);
+    assert.deepEqual(
+        Array.from(
+            saveCalls[0].payload.etapes,
+            (step) => Array.from(step.commandes)
+        ),
+        [[22], [21], [21, 22]]
+    );
+    assert.equal(
+        runtime.elements.get("route-planner-status").textContent,
+        "Trajet 14 enregistré."
+    );
+    assert.deepEqual(runtime.fetchCalls, [
+        "/api/admin/cartes/terres_neutres",
+        "/api/cartes/terres_neutres/personnages"
+    ]);
+    assert.equal(
+        runtime.elements.get("route-step-commandes-heading").textContent,
+        "Commandes de l’étape 1"
+    );
+    assert.equal(
+        runtime.elements.get("route-step-commandes-save").hidden,
+        false
+    );
+    assert.equal(runtime.elements.has("route-step-commandes-remove"), false);
 });
 
 await test("admin map editor switches to the selected map orientation", async () => {

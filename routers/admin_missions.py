@@ -16,6 +16,7 @@ from database.models import (
     Mission,
     Personnage,
     Secteur,
+    Trajet,
     TypeMission,
     Utilisateur
 )
@@ -24,6 +25,7 @@ from routers.clients import resoudre_client
 from routers.affectations import (
     charger_donnees_affectations
 )
+from routers.trajets import MISSIONS_RECEVABLES, statut_trajet
 from routers.templates import templates
 
 
@@ -669,6 +671,21 @@ def fiche_mission(
     db: Session = Depends(get_db)
 ):
     mission = _obtenir_mission(db, mission_id)
+    trajet_associe = db.scalar(
+        select(Trajet)
+        .options(selectinload(Trajet.etapes))
+        .where(Trajet.mission_id == mission.id)
+    )
+    trajets_brouillons = (
+        db.scalars(
+            select(Trajet)
+            .options(selectinload(Trajet.etapes))
+            .where(Trajet.mission_id.is_(None))
+            .order_by(Trajet.updated_at.desc(), Trajet.id.desc())
+        ).all()
+        if trajet_associe is None and mission.statut in MISSIONS_RECEVABLES
+        else []
+    )
     affectations, coursiers_disponibles = charger_donnees_affectations(
         db,
         mission
@@ -695,6 +712,10 @@ def fiche_mission(
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
             "mission": mission,
+            "trajet_associe": trajet_associe,
+            "trajets_brouillons": trajets_brouillons,
+            "peut_associer_trajet": mission.statut in MISSIONS_RECEVABLES,
+            "statut_trajet": statut_trajet,
             "affectations": affectations,
             "coursiers_disponibles": coursiers_disponibles,
             "commandes": commandes,

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -8,6 +8,7 @@ from database.models import (
     Affectation,
     Carte,
     Client,
+    Commande,
     Coursier,
     Mission,
     Personnage,
@@ -201,7 +202,9 @@ def preparation_itineraires(
     request: Request,
     utilisateur: Utilisateur = Depends(exiger_acces_preparation_itineraires),
     db: Session = Depends(get_db),
-    code: str = "terres_neutres"
+    code: str = "terres_neutres",
+    trajet_id: int | None = None,
+    mission_id: int | None = None
 ):
     cartes = db.scalars(
         select(Carte)
@@ -210,6 +213,35 @@ def preparation_itineraires(
     ).all()
     if code not in CARTES_ADMINISTRABLES:
         code = "terres_neutres"
+
+    if mission_id is not None and trajet_id is None:
+        mission = db.get(Mission, mission_id)
+        if mission is None:
+            raise HTTPException(status_code=404, detail="Mission introuvable.")
+        if mission.statut not in {"brouillon", "ouverte", "en_cours"}:
+            raise HTTPException(
+                status_code=409,
+                detail="Cette mission ne peut plus recevoir de trajet."
+            )
+        if mission.trajet is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Cette mission possède déjà un trajet."
+            )
+        mission_commandes = [
+            {
+                "id": commande.id,
+                "reference": commande.reference_commande,
+                "intitule": commande.intitule,
+            }
+            for commande in db.scalars(
+                select(Commande)
+                .where(Commande.mission_id == mission.id)
+                .order_by(Commande.id)
+            ).all()
+        ]
+    else:
+        mission_commandes = []
 
     return templates.TemplateResponse(
         request=request,
@@ -226,6 +258,9 @@ def preparation_itineraires(
             "peut_gerer_clients": peut_gerer_clients(
                 utilisateur,
                 db
-            )
+            ),
+            "trajet_id": trajet_id,
+            "mission_id": mission_id,
+            "mission_commandes": mission_commandes,
         }
     )

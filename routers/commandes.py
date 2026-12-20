@@ -19,6 +19,7 @@ from database.models import (
     Coursier,
     Mission,
     Personnage,
+    Trajet,
     TypeMission,
     Utilisateur,
     generer_reference_commande
@@ -1042,6 +1043,12 @@ def creer_commande(
         pm_estimes=donnees.pm_estimes
     )
     db.add(commande)
+    if donnees.mission is not None:
+        trajet = donnees.mission.trajet
+        if trajet is not None:
+            db.flush()
+            for etape in trajet.etapes:
+                etape.commandes.append(commande)
     for tentative in range(3):
         try:
             db.commit()
@@ -1078,7 +1085,6 @@ def creer_commande(
                 erreur,
                 409
             )
-
     return RedirectResponse(url="/commandes", status_code=303)
 
 
@@ -1239,6 +1245,13 @@ def modifier_commande(
             donnees.erreur, 400
         )
 
+    ancienne_mission = commande.mission
+    ancien_trajet = ancienne_mission.trajet if ancienne_mission is not None else None
+    if ancien_trajet is not None and ancienne_mission is not donnees.mission:
+        for etape in ancien_trajet.etapes:
+            if commande in etape.commandes:
+                etape.commandes.remove(commande)
+
     commande.numero_commande = donnees.numero_commande
     commande.reference_commande = donnees.reference_commande
     commande.intitule = donnees.intitule
@@ -1262,6 +1275,10 @@ def modifier_commande(
     commande.nombre_cases = donnees.nombre_cases
     commande.delai_estime = donnees.delai_estime
     commande.pm_estimes = donnees.pm_estimes
+    if donnees.mission is not None and donnees.mission.trajet is not None:
+        for etape in donnees.mission.trajet.etapes:
+            if commande not in etape.commandes:
+                etape.commandes.append(commande)
     try:
         db.commit()
     except IntegrityError as exc:
