@@ -124,8 +124,12 @@ class PublicDeliveryTrackingTests(unittest.TestCase):
         with patch(
             "routers.commandes._charger_donnees_suivi_livraison",
             return_value=(command, None),
+        ), patch(
+            "routers.commandes.obtenir_utilisateur_connecte",
+            return_value=None,
         ):
             result = obtenir_donnees_suivi_livraison(
+                request=SimpleNamespace(session={}),
                 ref="MR-ABC123XY",
                 db=self.db,
             )
@@ -154,6 +158,33 @@ class PublicDeliveryTrackingTests(unittest.TestCase):
         self.assertIsNone(valid_portal.utilisateur_id)
         self.assertEqual(len(result["etapes"]), 1)
         self.assertEqual(result["etapes"][0]["commentaire"], "Commentaire demandé")
+        self.assertTrue(
+            all("id" not in personnage for personnage in result["personnages"])
+        )
+
+        with patch(
+            "routers.commandes._charger_donnees_suivi_livraison",
+            return_value=(command, None),
+        ), patch(
+            "routers.commandes.obtenir_utilisateur_connecte",
+            return_value=SimpleNamespace(role="admin"),
+        ):
+            admin_result = obtenir_donnees_suivi_livraison(
+                request=SimpleNamespace(session={"user_id": 1}),
+                ref="MR-ABC123XY",
+                db=self.db,
+            )
+
+        self.assertEqual(
+            {
+                personnage["nom"]: personnage["id"]
+                for personnage in admin_result["personnages"]
+            },
+            {
+                "Coursier public": courier.id,
+                "Portail public": valid_portal.id,
+            },
+        )
 
     def test_missing_route_map_returns_availability_message(self):
         command = SimpleNamespace(

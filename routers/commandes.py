@@ -1549,6 +1549,7 @@ def suivre_livraison(
 
 @router.get("/api/suivi-livraison")
 def obtenir_donnees_suivi_livraison(
+    request: Request,
     ref: str = "",
     db: Session = Depends(get_db),
 ):
@@ -1594,6 +1595,10 @@ def obtenir_donnees_suivi_livraison(
         )
     ).all()
 
+    utilisateur = obtenir_utilisateur_connecte(request, db)
+    peut_voir_fiches_personnages = (
+        utilisateur is not None and utilisateur.role == "admin"
+    )
     personnages = []
     if commande.coursier is not None:
         coursier = commande.coursier.personnage
@@ -1605,7 +1610,7 @@ def obtenir_donnees_suivi_livraison(
             and 0 <= coursier.coord_x < carte.largeur
             and 0 <= coursier.coord_y < carte.hauteur
         ):
-            personnages.append({
+            donnees_coursier = {
                 "nom": coursier.nom,
                 "matricule": coursier.matricule,
                 "x": coursier.coord_x,
@@ -1620,19 +1625,26 @@ def obtenir_donnees_suivi_livraison(
                     "Anges": "Anges",
                     "Parias": "Parias",
                 }.get(coursier.clan),
-            })
+            }
+            if peut_voir_fiches_personnages:
+                donnees_coursier["id"] = coursier.id
+            personnages.append(donnees_coursier)
 
-    personnages.extend({
-        "nom": portail.nom,
-        "matricule": "",
-        "x": portail.coord_x,
-        "y": portail.coord_y,
-        "clan": "Portail",
-        "niveau": portail.niveau,
-        "faction": portail.faction,
-        "image_url": portail.image_url,
-        "famille": None,
-    } for portail in portails)
+    for portail in portails:
+        donnees_portail = {
+            "nom": portail.nom,
+            "matricule": "",
+            "x": portail.coord_x,
+            "y": portail.coord_y,
+            "clan": "Portail",
+            "niveau": portail.niveau,
+            "faction": portail.faction,
+            "image_url": portail.image_url,
+            "famille": None,
+        }
+        if peut_voir_fiches_personnages:
+            donnees_portail["id"] = portail.id
+        personnages.append(donnees_portail)
 
     etapes_associees = []
     for etape in sorted(trajet.etapes, key=lambda item: item.position):
