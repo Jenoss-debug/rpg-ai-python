@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session, selectinload
 from database.connexion import get_db
 from database.models import (
     Carte,
+    CaseCarte,
     Client,
     Commande,
     Coursier,
+    EtapeTrajet,
     Mission,
     Personnage,
     Trajet,
@@ -59,6 +61,11 @@ STATUTS_COMMANDE_AVANT_DEVIS_SIGNE = frozenset({
 })
 REFERENCE_COMMANDE_PATTERN = re.compile(r"MR-[A-Z0-9]{8}")
 CSRF_SESSION_KEY = "commande_signature_csrf"
+STATUTS_SUIVI_LIVRAISON = frozenset({
+    "devis_envoye",
+    "devis_signe",
+    "confiee",
+})
 
 
 @dataclass
@@ -1328,7 +1335,16 @@ def _charger_commande_par_reference(
         .options(
             selectinload(Commande.client).selectinload(Client.personnage),
             selectinload(Commande.coursier).selectinload(Coursier.personnage),
-            selectinload(Commande.carte)
+            selectinload(Commande.carte),
+            selectinload(Commande.mission).selectinload(Mission.trajet).selectinload(
+                Trajet.carte
+            ),
+            selectinload(Commande.mission).selectinload(Mission.trajet).selectinload(
+                Trajet.etapes
+            ).selectinload(EtapeTrajet.commandes),
+            selectinload(Commande.mission).selectinload(Mission.trajet).selectinload(
+                Trajet.etapes
+            ).selectinload(EtapeTrajet.carte),
         )
         .where(Commande.reference_commande == reference)
     )
@@ -1397,6 +1413,27 @@ def _rendre_page_suivi(
     ):
         total_a_regler = commande.montant_article + commande.frais_livraison
 
+    suivi_disponible = (
+        commande is not None
+        and commande.statut in STATUTS_SUIVI_LIVRAISON
+    )
+    trajet_commande = (
+        getattr(getattr(commande, "mission", None), "trajet", None)
+        if commande is not None
+        else None
+    )
+    nombre_etapes_trajet = (
+        len(trajet_commande.etapes)
+        if trajet_commande is not None
+        else None
+    )
+    if commande is not None and commande.statut == "en_attente":
+        message_suivi_livraison = "Le suivi de livraison n'a pas encore commencé."
+    elif commande is not None and commande.statut in {"refusee", "terminee", "perdue"}:
+        message_suivi_livraison = "Le suivi de livraison est terminé ou indisponible."
+    else:
+        message_suivi_livraison = None
+
     confirmation = request.session.pop(
         "commande_signature_confirmation",
         None
@@ -1417,6 +1454,9 @@ def _rendre_page_suivi(
             ),
             "lien_coursier": lien_coursier,
             "total_a_regler": total_a_regler,
+            "suivi_disponible": suivi_disponible,
+            "nombre_etapes_trajet": nombre_etapes_trajet,
+            "message_suivi_livraison": message_suivi_livraison,
             "confirmation": confirmation,
             "message_erreur": message_erreur
         },
@@ -1431,6 +1471,200 @@ def suivre_commande(
     db: Session = Depends(get_db)
 ):
     return _rendre_page_suivi(request, db, ref)
+
+
+def _charger_donnees_suivi_livraison(
+    db: Session,
+    reference: str,
+) -> tuple[Commande | None, str | None]:
+    reference = _normaliser_reference_commande(reference)
+    if not _reference_commande_valide(reference):
+        return None, "Commande introuvable."
+    commande = _charger_commande_par_reference(db, reference)
+    if commande is None:
+        return None, "Commande introuvable."
+    if commande.statut not in STATUTS_SUIVI_LIVRAISON:
+        if commande.statut == "en_attente":
+            return commande, "Le suivi de livraison n'a pas encore commencé."
+        return commande, "Le suivi de livraison est terminé ou indisponible."
+    if commande.mission is None or commande.mission.trajet is None:
+        return commande, (
+            "Le suivi cartographique sera disponible dès que votre coursier "
+            "aura préparé son itinéraire."
+        )
+    trajet = commande.mission.trajet
+    if trajet.carte_id is None or db.get(Carte, trajet.carte_id) is None:
+        return commande, "La carte associée à l’itinéraire est indisponible."
+    return commande, None
+
+
+@router.get("/suivi-livraison")
+def suivre_livraison(
+    request: Request,
+    ref: str = "",
+    db: Session = Depends(get_db),
+):
+    utilisateur = obtenir_utilisateur_connecte(request, db)
+    contexte_navigation = (
+        _contexte_navigation(utilisateur, db)
+        if utilisateur is not None
+        else {
+            "peut_preparer_itineraires": False,
+            "peut_gerer_affectations": False,
+            "peut_gerer_clients": False,
+        }
+    )
+    contexte_page = {
+        "afficher_logo_jeu": True,
+        **contexte_navigation,
+        "utilisateur": utilisateur,
+    }
+
+    commande, message = _charger_donnees_suivi_livraison(db, ref)
+    if commande is None:
+        return templates.TemplateResponse(
+            request=request,
+            name="suivi_livraison.html",
+            context={
+                **contexte_page,
+                "commande": None,
+                "message_suivi": "Commande introuvable.",
+                "suivi_disponible": False,
+            },
+            status_code=404,
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="suivi_livraison.html",
+        context={
+            **contexte_page,
+            "commande": commande,
+            "message_suivi": message,
+            "suivi_disponible": message is None,
+        },
+        status_code=200,
+    )
+
+
+@router.get("/api/suivi-livraison")
+def obtenir_donnees_suivi_livraison(
+    ref: str = "",
+    db: Session = Depends(get_db),
+):
+    commande, message = _charger_donnees_suivi_livraison(db, ref)
+    if commande is None:
+        raise HTTPException(status_code=404, detail="Commande introuvable.")
+    if message is not None:
+        raise HTTPException(status_code=409, detail=message)
+
+    mission = commande.mission
+    if mission is None or mission.trajet is None:
+        raise HTTPException(status_code=409, detail="Trajet indisponible.")
+    trajet = mission.trajet
+    if trajet.carte_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="La carte associée à l’itinéraire est indisponible.",
+        )
+
+    carte = db.get(Carte, trajet.carte_id)
+    if carte is None:
+        raise HTTPException(
+            status_code=409,
+            detail="La carte associée à l’itinéraire est indisponible.",
+        )
+    cases = db.scalars(
+        select(CaseCarte)
+        .where(CaseCarte.carte_id == carte.id)
+        .order_by(CaseCarte.x, CaseCarte.y)
+    ).all()
+
+    portails = db.scalars(
+        select(Personnage)
+        .where(
+            Personnage.clan == "Portail",
+            Personnage.carte_id == carte.id,
+            Personnage.coord_x.is_not(None),
+            Personnage.coord_y.is_not(None),
+            Personnage.coord_x >= 0,
+            Personnage.coord_x < carte.largeur,
+            Personnage.coord_y >= 0,
+            Personnage.coord_y < carte.hauteur,
+        )
+    ).all()
+
+    personnages = []
+    if commande.coursier is not None:
+        coursier = commande.coursier.personnage
+        if (
+            coursier is not None
+            and coursier.carte_id == carte.id
+            and coursier.coord_x is not None
+            and coursier.coord_y is not None
+            and 0 <= coursier.coord_x < carte.largeur
+            and 0 <= coursier.coord_y < carte.hauteur
+        ):
+            personnages.append({
+                "nom": coursier.nom,
+                "matricule": coursier.matricule,
+                "x": coursier.coord_x,
+                "y": coursier.coord_y,
+                "clan": coursier.clan,
+                "niveau": coursier.niveau,
+                "faction": coursier.faction,
+                "image_url": coursier.image_url,
+                "famille": {
+                    "Humains": "Soldats",
+                    "Démons": "Démons",
+                    "Anges": "Anges",
+                    "Parias": "Parias",
+                }.get(coursier.clan),
+            })
+
+    personnages.extend({
+        "nom": portail.nom,
+        "matricule": "",
+        "x": portail.coord_x,
+        "y": portail.coord_y,
+        "clan": "Portail",
+        "niveau": portail.niveau,
+        "faction": portail.faction,
+        "image_url": portail.image_url,
+        "famille": None,
+    } for portail in portails)
+
+    etapes_associees = []
+    for etape in sorted(trajet.etapes, key=lambda item: item.position):
+        if any(item.id == commande.id for item in etape.commandes):
+            etapes_associees.append({
+                "position": etape.position,
+                "x": etape.x,
+                "y": etape.y,
+                "carte_id": etape.carte_id,
+                "commentaire": etape.commentaire,
+            })
+
+    return {
+        "carte": {
+            "id": carte.id,
+            "code": carte.code,
+            "nom": carte.nom,
+            "largeur": carte.largeur,
+            "hauteur": carte.hauteur,
+            "cases": [
+                {
+                    "x": case.x,
+                    "y": case.y,
+                    "terrain_code": case.terrain_code,
+                    "variant": case.variant,
+                }
+                for case in cases
+            ],
+        },
+        "personnages": personnages,
+        "etapes": etapes_associees,
+    }
 
 
 @router.post("/suivi-commande/signature")

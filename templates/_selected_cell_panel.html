@@ -1,6 +1,6 @@
 <section
     class="canvas-overlay-panel canvas-overlay-panel--bottom-right map-cell-details"
-    data-can-view-character="{{ 'true' if utilisateur.role == 'admin' else 'false' }}"
+    data-can-view-character="{{ 'true' if utilisateur is defined and utilisateur and utilisateur.role == 'admin' else 'false' }}"
     data-selected="false"
     aria-live="polite"
     aria-atomic="true"

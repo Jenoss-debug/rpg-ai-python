@@ -10,13 +10,13 @@ const imageCache = new Map();
 
 function getBorderColor(personnage) {
     if (personnage.clan === "Portail") return "#F48FB1";
-    if (!personnage.image_url || personnage.image_url === DEFAULT_PORTRAIT) {
-        return "#000000";
-    }
     if (personnage.famille === "Soldats" || personnage.famille === "Héros") return "#228B22";
     if (personnage.famille === "Diablotins" || personnage.famille === "Démons") return "#C62828";
     if (personnage.famille === "Chérubins" || personnage.famille === "Anges") return "#64B5F6";
     if (personnage.famille === "Parias") return "#7E57C2";
+    if (!personnage.image_url || personnage.image_url === DEFAULT_PORTRAIT) {
+        return "#000000";
+    }
     return "#000000";
 }
 

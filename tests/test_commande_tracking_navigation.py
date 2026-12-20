@@ -78,6 +78,43 @@ class CommandeTrackingNavigationTests(unittest.TestCase):
 
         return templates.get_template("commande_suivi.html").render(**context)
 
+    def _render_delivery_page(self, utilisateur):
+        request = SimpleNamespace(session={})
+        navigation = {
+            "peut_preparer_itineraires": utilisateur is not None,
+            "peut_gerer_affectations": False,
+            "peut_gerer_clients": False,
+        }
+        with (
+            patch.object(
+                commandes_router,
+                "obtenir_utilisateur_connecte",
+                return_value=utilisateur,
+            ),
+            patch.object(
+                commandes_router,
+                "_charger_donnees_suivi_livraison",
+                return_value=(None, "Commande introuvable."),
+            ),
+            patch.object(
+                commandes_router,
+                "_contexte_navigation",
+                return_value=navigation,
+            ),
+            patch.object(
+                commandes_router.templates,
+                "TemplateResponse",
+                side_effect=lambda **kwargs: kwargs["context"],
+            ),
+        ):
+            context = commandes_router.suivre_livraison(
+                request=request,
+                ref=self.commande.reference_commande,
+                db=None,
+            )
+
+        return templates.get_template("suivi_livraison.html").render(**context)
+
     def test_guest_sees_public_header_and_guild_return(self):
         html = self._render_tracking_page(None)
 
@@ -108,6 +145,24 @@ class CommandeTrackingNavigationTests(unittest.TestCase):
         self.assertIn("Se déconnecter", html)
         self.assertIn("Retour devant la guilde Médiéval Relais", html)
         self.assertNotIn('href="/commandes/42"', html)
+
+    def test_guest_sees_public_header_on_delivery_tracking(self):
+        html = self._render_delivery_page(None)
+
+        self.assertIn('href="/login"', html)
+        self.assertNotIn('id="primary-navigation"', html)
+
+    def test_logged_in_user_sees_authenticated_navigation_on_delivery_tracking(self):
+        utilisateur = SimpleNamespace(
+            role="admin",
+            peut_acceder_commandes=True,
+        )
+        html = self._render_delivery_page(utilisateur)
+
+        self.assertIn('id="primary-navigation"', html)
+        self.assertIn("Administration", html)
+        self.assertIn("Se déconnecter", html)
+        self.assertNotIn('href="/login"', html)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Suivi de livraison - Médiéval Relais{% endblock %}
+{% block body_class %}map-canvas-page{% endblock %}
+{% block main_class %}route-planner-main{% endblock %}
+
+{% block content %}
+<section class="route-planner" data-public-tracking="true"
+    data-reference="{{ commande.reference_commande if commande else '' }}">
+    {% if not suivi_disponible %}
+    <section class="order-tracking-card order-tracking-not-found" role="status">
+        <h1>Suivi de livraison</h1>
+        <p>{{ message_suivi }}</p>
+        <a class="button-link order-tracking-back-link" href="/">Retour devant la guilde Médiéval Relais</a>
+    </section>
+    {% else %}
+    <div class="route-grid-frame">
+        <canvas id="route-grid" class="hex-grid-canvas" role="img"
+            aria-label="Carte du suivi de livraison">Votre navigateur ne prend pas en charge l’affichage du quadrillage.</canvas>
+        <div class="canvas-overlays">
+            {% set map_heading = "Suivi de livraison" %}
+            {% set map_subheading = "" %}
+            {% include "_map_title_panel.html" %}
+            <section
+                class="canvas-overlay-panel canvas-overlay-panel--bottom-left route-planner-controls"
+                aria-labelledby="public-route-heading">
+                <h2 id="public-route-heading">Itinéraire</h2>
+                <div id="public-route-steps"></div>
+            </section>
+            <div class="map-character-panels">
+                {% set show_character_occupant = true %}
+                {% include "_selected_cell_panel.html" %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% if suivi_disponible %}
+<script type="module" src="/static/suivi-livraison.js?v=20261220-tracking-v9"></script>
+{% endif %}
+{% endblock %}

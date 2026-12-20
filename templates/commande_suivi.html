@@ -155,6 +155,28 @@
                 <dd>{{ commande.pm_estimes if commande.pm_estimes is not none else "Non renseigné" }}</dd>
             </dl>
         </section>
+
+        <section class="order-tracking-card" aria-labelledby="tracking-map-title">
+            <h2 id="tracking-map-title">Suivre votre commande</h2>
+            {% if message_suivi_livraison %}
+            <p class="order-tracking-muted">{{ message_suivi_livraison }}</p>
+            {% elif nombre_etapes_trajet is none %}
+            <p class="order-tracking-muted">
+                Le suivi cartographique sera disponible dès que votre coursier aura préparé son itinéraire.
+            </p>
+            {% else %}
+            <dl class="order-tracking-details">
+                <dt>Nombre d’étapes du trajet</dt>
+                <dd>{{ nombre_etapes_trajet }}</dd>
+                <dt>Délai de livraison estimé</dt>
+                <dd>{{ commande.delai_estime or "Non renseigné" }}</dd>
+            </dl>
+            <a class="button-link order-tracking-map-button"
+                href="/suivi-livraison?ref={{ commande.reference_commande }}">
+                🗺️ Suivre sur la carte
+            </a>
+            {% endif %}
+        </section>
     </div>
 
     <section class="order-tracking-card order-tracking-terms" aria-labelledby="tracking-terms-title">

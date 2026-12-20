@@ -179,6 +179,17 @@ defaultPortraitLayer.setPersonnages([{ x: 2, y: 3 }]);
 render(defaultPortraitLayer, 1, "pointy");
 assert.equal(borderColors[0], "#000000");
 
+const clanBorderLayer = createCharacterLayer();
+clanBorderLayer.setRedraw(() => {});
+clanBorderLayer.setPersonnages([{
+    x: 2,
+    y: 3,
+    image_url: "/static/images/LogoMR03.png",
+    famille: "Soldats"
+}]);
+render(clanBorderLayer, 1, "pointy");
+assert.equal(borderColors[0], "#228B22");
+
 const portalLayer = createCharacterLayer();
 portalLayer.setRedraw(() => {});
 portalLayer.setPersonnages([{

@@ -20,6 +20,10 @@ import {
 } from "./terrain-catalog.js";
 import { createCharacterMovement } from "./character-movement.js";
 import { saveRouteRecord } from "./route-persistence.js";
+import {
+    drawRouteStepDiamonds,
+    drawRouteStepNumbers
+} from "./route-step-markers.js";
 
 function getErrorMessage(error) {
     return error
@@ -427,7 +431,7 @@ if (canvas instanceof HTMLCanvasElement) {
         }
     }
 
-    function drawRouteMarkers(context, radius, orientation) {
+    function drawEndpointMarkers(context, radius, orientation) {
         drawRouteMarker(
             context,
             routeState.start,
@@ -436,16 +440,6 @@ if (canvas instanceof HTMLCanvasElement) {
             "#2477d4",
             orientation
         );
-        routeState.intermediate.forEach((point, index) => {
-            drawRouteMarker(
-                context,
-                point,
-                radius,
-                String(index + 1),
-                "#7b5cd6",
-                orientation
-            );
-        });
         drawRouteMarker(
             context,
             routeState.end,
@@ -911,6 +905,13 @@ if (canvas instanceof HTMLCanvasElement) {
                     orientation
                 );
                 drawCalculatedRoutePath(context, radius, orientation);
+                drawDestinationMarkers(context, radius, orientation);
+                drawRouteStepDiamonds(
+                    context,
+                    routeState.intermediate,
+                    radius,
+                    overlayOrientation
+                );
                 characterLayer.draw(context, {
                     hexRadius: radius,
                     orientation: overlayOrientation,
@@ -919,8 +920,14 @@ if (canvas instanceof HTMLCanvasElement) {
                     maxZoom,
                     recenterStartZoom
                 });
-                drawRouteMarkers(context, radius, orientation);
-                drawDestinationMarkers(context, radius, orientation);
+                drawEndpointMarkers(context, radius, overlayOrientation);
+                drawRouteStepNumbers(
+                    context,
+                    routeState.intermediate,
+                    radius,
+                    overlayOrientation,
+                    zoom
+                );
             },
             onCellOverlay(context, cell, geometry) {
                 const paint = paintedCells.get(`${cell.x};${cell.y}`);

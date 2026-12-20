@@ -1740,6 +1740,69 @@ input[type="radio"] {
     overflow-y: auto;
 }
 
+.route-planner[data-public-tracking="true"] .route-planner-controls {
+    width: min(390px, calc(100% - 24px));
+    max-height: min(68%, 520px);
+    padding: 0.8rem 1rem;
+}
+
+.route-planner[data-public-tracking="true"] #public-route-heading {
+    margin-bottom: 0.7rem;
+    font-size: 1rem;
+}
+
+.public-route-step {
+    padding: 0.55rem 0;
+    border-top: 1px solid rgba(112, 70, 56, 0.25);
+}
+
+.public-route-step:first-child {
+    border-top: 0;
+}
+
+.public-route-step-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.public-route-step-symbols {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.38rem;
+}
+
+.public-route-step-diamond {
+    width: 0.72rem;
+    height: 0.72rem;
+    flex: 0 0 auto;
+    transform: rotate(45deg);
+    border: 1px solid #5d4213;
+    background: #f5b942;
+}
+
+.public-route-step-flag {
+    display: block;
+    width: 2rem;
+    height: 2.4rem;
+    flex: 0 0 auto;
+}
+
+.public-route-step-heading h3 {
+    margin: 0;
+    color: var(--color-wood-deep);
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+}
+
+.public-route-step-comment {
+    margin: 0.35rem 0 0 2.2rem !important;
+    font-size: 0.76rem !important;
+    line-height: 1.4 !important;
+    overflow-wrap: anywhere;
+}
+
 .route-planner-controls h2 {
     margin: 0 0 0.3rem;
     font-size: 0.95rem;
@@ -2792,6 +2855,12 @@ body.map-canvas-page .route-grid-frame {
         max-height: none;
         padding: 0.6rem;
         overflow: visible;
+    }
+
+    body.map-canvas-page .route-planner[data-public-tracking="true"] .route-planner-controls {
+        width: 100%;
+        max-height: none;
+        padding: 0.65rem 0.75rem;
     }
 
     body.map-canvas-page .route-step-commandes {
@@ -4051,6 +4120,25 @@ body.map-canvas-page .route-grid-frame {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
     margin-top: 1rem;
+}
+
+.order-tracking-map-button {
+    display: flex;
+    width: min(100%, 22rem);
+    min-height: 56px;
+    margin: 1rem auto 0;
+    padding: 0.85rem 1.25rem;
+    border: 2px solid var(--color-wood-deep);
+    background: linear-gradient(135deg, var(--color-gold-bright), var(--color-gold));
+    box-shadow: 0 4px 10px rgba(48, 34, 27, 0.24);
+    font-size: 1.08rem;
+}
+
+.order-tracking-map-button:hover,
+.order-tracking-map-button:focus-visible {
+    border-color: var(--color-wood-deep);
+    background: var(--color-wood);
+    box-shadow: 0 5px 14px rgba(48, 34, 27, 0.32);
 }
 
 .order-tracking-payment {

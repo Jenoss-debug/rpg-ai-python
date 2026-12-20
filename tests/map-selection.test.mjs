@@ -435,6 +435,16 @@ function moduleSource(specifier, runtime) {
             }
         `;
     }
+    if (specifier === "./route-step-markers.js") {
+        return `
+            export function drawRouteStepDiamonds(context, steps) {
+                if (steps.length) globalThis.drawEvents.push("step-diamonds");
+            }
+            export function drawRouteStepNumbers(context, steps) {
+                if (steps.length) globalThis.drawEvents.push("step-numbers");
+            }
+        `;
+    }
     throw new Error(`Unexpected module import: ${specifier}`);
 }
 
@@ -713,10 +723,14 @@ await test("reopens a multi-step route, adds a step, and saves it as an update",
     assert.ok(runtime.markerCalls.some(
         ({ point }) => point.x === 2 && point.y === 1
     ));
-    assert.ok(
-        runtime.drawEvents.lastIndexOf("flag:2")
-        > runtime.drawEvents.lastIndexOf("flag:A")
-    );
+    const stepDiamondIndex = runtime.drawEvents.lastIndexOf("step-diamonds");
+    const characterLayerIndex = runtime.drawEvents.lastIndexOf("characters");
+    const endpointFlagIndex = runtime.drawEvents.lastIndexOf("flag:A");
+    const stepNumberIndex = runtime.drawEvents.lastIndexOf("step-numbers");
+    assert.ok(stepDiamondIndex >= 0);
+    assert.ok(stepDiamondIndex < characterLayerIndex);
+    assert.ok(characterLayerIndex < endpointFlagIndex);
+    assert.ok(endpointFlagIndex < stepNumberIndex);
 
     const grid = runtime.gridCalls[0];
     grid.interactionMode.onCellClick(

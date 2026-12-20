@@ -1101,8 +1101,18 @@ export function createHexGrid(canvas, options = {}) {
         }
 
         if (!initiallyCentered) {
-            offsetX = width / 2 - ((mapLeft + mapRight) / 2) * zoom;
-            offsetY = height / 2 - ((mapTop + mapBottom) / 2) * zoom;
+            if (options.initialCenter) {
+                const center = getHexCellCenter(
+                    options.initialCenter,
+                    hexRadius,
+                    orientation
+                );
+                offsetX = width / 2 - center.x * zoom;
+                offsetY = height / 2 - center.y * zoom;
+            } else {
+                offsetX = width / 2 - ((mapLeft + mapRight) / 2) * zoom;
+                offsetY = height / 2 - ((mapTop + mapBottom) / 2) * zoom;
+            }
             initiallyCentered = true;
         }
         constrainOffsets();
