@@ -161,7 +161,13 @@ await test("new grids center their geometry after canvas sizing", () => {
 
     moduleContext.HTMLCanvasElement = TestCanvas;
     moduleContext.AbortController = AbortController;
-    moduleContext.window = { devicePixelRatio: 1 };
+    let isPhoneViewport = false;
+    moduleContext.window = {
+        devicePixelRatio: 1,
+        matchMedia() {
+            return { matches: isPhoneViewport };
+        }
+    };
     moduleContext.ResizeObserver = class {
         constructor(callback) {
             this.callback = callback;
@@ -252,6 +258,52 @@ await test("new grids center their geometry after canvas sizing", () => {
     assert.ok(Math.abs((200 - zoomedOffsetX) / zoomedScaleY - wheelAnchorMapX) < 1e-9);
     assert.ok(Math.abs((150 - zoomedOffsetY) / zoomedScaleY - wheelAnchorMapY) < 1e-9);
     grid.dispose();
+
+    function zoomOutUntilRecenter(isPhone) {
+        isPhoneViewport = isPhone;
+        const zoomOutCanvas = new TestCanvas();
+        const zoomOutGrid = hex.createHexGrid(zoomOutCanvas, {
+            columns: 100,
+            rows: 100,
+            hexRadius: 42,
+            initialZoom: 0.6,
+            recenterStartZoom: 0.6
+        });
+        zoomOutCanvas.setSize(640, 420);
+        activeResizeObserver.callback();
+        for (let step = 0; step < 7; step += 1) {
+            zoomOutCanvas.emit("wheel", {
+                deltaY: 1,
+                offsetX: 150,
+                offsetY: 100,
+                clientX: 170,
+                clientY: 130,
+                preventDefault() {}
+            });
+        }
+
+        const [, , , zoom, offsetX, offsetY] = zoomOutCanvas.transforms.at(-1);
+        const bounds = hex.getHexGridBounds(100, 100, 42, "flat");
+        const centeredOffsetX = (
+            640 - (bounds.right - bounds.left) * zoom
+        ) / 2 - bounds.left * zoom;
+        const centeredOffsetY = (
+            420 - (bounds.bottom - bounds.top) * zoom
+        ) / 2 - bounds.top * zoom;
+        zoomOutGrid.dispose();
+        return Math.hypot(
+            offsetX - centeredOffsetX,
+            offsetY - centeredOffsetY
+        );
+    }
+
+    const desktopDistanceFromCenter = zoomOutUntilRecenter(false);
+    const phoneDistanceFromCenter = zoomOutUntilRecenter(true);
+    assert.ok(
+        phoneDistanceFromCenter > desktopDistanceFromCenter,
+        "Phone maps should recenter later and more gently than desktop maps."
+    );
+    isPhoneViewport = false;
 
     const pinchCanvas = new TestCanvas();
     let cellClickCount = 0;

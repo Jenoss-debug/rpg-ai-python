@@ -9,7 +9,7 @@ import {
     drawRoadNetwork,
     drawSnowTexture,
     traceHexagonPath
-} from "./hex-grid.js";
+} from "./hex-grid.js?v=mobile-recenter-v1";
 import {
     getTerrainByCode,
     getTerrainVariants,

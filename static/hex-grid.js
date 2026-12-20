@@ -906,8 +906,13 @@ export function createHexGrid(canvas, options = {}) {
     const maxZoom = options.maxZoom ?? 3;
     const zoomFactor = options.zoomFactor ?? 1.15;
     const threeZoomOutSteps = zoomFactor ** 2;
-    const recenterStartZoom = (options.recenterStartZoom ?? 0.6)
-        / threeZoomOutSteps;
+    const isPhoneViewport = typeof window.matchMedia === "function"
+        && window.matchMedia("(max-width: 700px)").matches;
+    const recenterStartZoom = (
+        isPhoneViewport
+            ? options.mobileRecenterStartZoom ?? 0.4
+            : options.recenterStartZoom ?? 0.6
+    ) / threeZoomOutSteps;
     const coordinateZoomThreshold = (options.coordinateZoomThreshold ?? 0.75)
         / threeZoomOutSteps;
     const dragThreshold = 4;
@@ -1249,8 +1254,11 @@ export function createHexGrid(canvas, options = {}) {
                 (zoom - minZoom) / (recenterStartZoom - minZoom)
             )
         );
-        const anchorWeight = recenterProgress * recenterProgress
-            * (3 - 2 * recenterProgress);
+        const easedRecenterProgress = isPhoneViewport
+            ? Math.sqrt(recenterProgress)
+            : recenterProgress;
+        const anchorWeight = easedRecenterProgress * easedRecenterProgress
+            * (3 - 2 * easedRecenterProgress);
         offsetX = zoomingIn
             ? anchoredOffsetX
             : recenterOffset(

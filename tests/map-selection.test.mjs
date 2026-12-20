@@ -289,7 +289,7 @@ function createRuntime(page) {
 }
 
 function moduleSource(specifier, runtime) {
-    if (specifier === "./hex-grid.js") {
+    if (specifier.startsWith("./hex-grid.js")) {
         return `
             export const HEX_GRID_ORIENTATION = { FLAT: "flat", POINTY: "pointy" };
             export function getMapOrientation(code) {
