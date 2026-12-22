@@ -670,6 +670,7 @@ def _enregistrer_cases_carte(
         raise
 
     return {
+        "id": carte.id,
         "code": carte.code,
         "nom": carte.nom,
         "largeur": carte.largeur,

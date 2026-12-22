@@ -1,12 +1,13 @@
+import html
 import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -20,6 +21,7 @@ from database.models import (
     Coursier,
     EtapeTrajet,
     Mission,
+    ParametresTarification,
     Personnage,
     Trajet,
     TypeMission,
@@ -93,6 +95,7 @@ class DonneesCommande:
     nombre_cases: int | None
     delai_estime: str | None
     pm_estimes: Decimal | None
+    instructions_livraison: str | None
     erreur: str | None
 
 
@@ -106,6 +109,143 @@ def _reference_commande_valide(reference: str) -> bool:
 
 def _commande_peut_generer_message_client(statut: str) -> bool:
     return statut in STATUTS_COMMANDE_AVANT_DEVIS_SIGNE
+
+
+def _nettoyer_texte_import(texte: str) -> str:
+    texte = html.unescape(texte or "")
+    texte = re.sub(r"<[^>]*>", " ", texte)
+    texte = texte.replace("\xa0", " ")
+    texte = re.sub(r"[ \t]+", " ", texte)
+    texte = re.sub(r"\r\n?|\n", "\n", texte)
+    return texte.strip()
+
+
+def analyser_texte_commande_agemonaque(texte: str) -> dict:
+    texte_nettoye = _nettoyer_texte_import(texte)
+    erreurs: list[str] = []
+
+    numero_match = re.search(r"Nº\s*(\d+)", texte_nettoye, re.IGNORECASE)
+    if numero_match is None:
+        numero_match = re.search(r"N[°º]\s*(\d+)", texte_nettoye, re.IGNORECASE)
+    numero = numero_match.group(1) if numero_match else None
+    if numero is None:
+        erreurs.append("Le numéro de commande Angémoniaque est introuvable.")
+
+    entete_brut = re.split(
+        r"^\s*(?:Mot du client|Point de rendez-vous)\s*:",
+        texte_nettoye,
+        maxsplit=1,
+        flags=re.IGNORECASE | re.MULTILINE,
+    )
+    entete = re.sub(r"\*{1,2}", "", entete_brut[0])
+    premiere_ligne = re.sub(r"\s+", " ", entete).strip()
+    intitule_match = re.search(
+        r"N(?:º|[°º])?\s*\d+\s*[—–-]\s*(.+?)\s*\(\s*\d+(?:[.,]\d+)?\s*PO\s*\)",
+        premiere_ligne,
+        re.IGNORECASE,
+    )
+    intitule = intitule_match.group(1).strip() if intitule_match else None
+
+    montant_match = re.search(
+        r"\(\s*(\d+(?:[.,]\d+)?)\s*PO\s*\)",
+        premiere_ligne,
+        re.IGNORECASE,
+    )
+    montant = montant_match.group(1).replace(",", ".") if montant_match else None
+    if montant is not None and not montant.isdigit():
+        erreurs.append("Le montant de l’article doit être un nombre entier.")
+
+    client_match = re.search(
+        r"\bpour\s+(.+?)\s*:\s*",
+        premiere_ligne,
+        re.IGNORECASE,
+    )
+    client_nom = client_match.group(1).strip() if client_match else None
+    if client_nom is None:
+        erreurs.append("Le nom du client est introuvable.")
+
+    statut_match = re.search(r":\s*([^.\n]+)", premiere_ligne)
+    statut_extrait = statut_match.group(1).strip() if statut_match else ""
+
+    service = None
+    nom_article = None
+    if intitule:
+        parties = re.split(r"\s+[—–-]\s+", intitule, maxsplit=1)
+        if len(parties) == 2:
+            nom_service, nom_article = (partie.strip() for partie in parties)
+            service_normalise = nom_service.casefold()
+            correspondances_service = {
+                "achat": "achat",
+                "course d’objet": "course_objet",
+                "course d'objet": "course_objet",
+                "course d’or": "course_or",
+                "course d'or": "course_or",
+                "revente confiée": "revente_confiee",
+                "revente confiee": "revente_confiee",
+                "prêt": "pret",
+                "pret": "pret",
+            }
+            service = correspondances_service.get(service_normalise)
+            if service is None:
+                erreurs.append(
+                    f"Le service « {nom_service} » n’est pas reconnu."
+                )
+        else:
+            nom_article = intitule
+    if intitule is None:
+        erreurs.append("L’intitulé ou l’article est introuvable.")
+    if nom_article is None or not nom_article:
+        erreurs.append("Le nom de l’article est introuvable.")
+    if montant is None:
+        erreurs.append("Le montant de l’article est introuvable.")
+
+    coordonnees_match = re.search(
+        r"\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)",
+        texte_nettoye,
+    )
+    coord_x = coordonnees_match.group(1) if coordonnees_match else None
+    coord_y = coordonnees_match.group(2) if coordonnees_match else None
+    if coordonnees_match is None:
+        erreurs.append("Les coordonnées X et Y sont introuvables.")
+
+    rendezvous_ligne_match = re.search(
+        r"^Point de rendez-vous\s*:\s*\([^)]*\)\s+sur\s+(.+?)\s*\.?\s*$",
+        texte_nettoye,
+        re.IGNORECASE | re.MULTILINE,
+    )
+    carte_nom = (
+        rendezvous_ligne_match.group(1).strip()
+        if rendezvous_ligne_match
+        else None
+    )
+
+    mot_client_match = re.search(
+        r"^Mot du client\s*:\s*(.*?)(?=^\s*Point de rendez-vous\s*:|\Z)",
+        texte_nettoye,
+        re.IGNORECASE | re.MULTILINE | re.DOTALL,
+    )
+    mot_client = (
+        re.sub(r"\s*\n\s*", " ", mot_client_match.group(1)).strip()
+        if mot_client_match
+        else "Pas de consigne client"
+    )
+    if not mot_client:
+        mot_client = "Pas de consigne client"
+
+    return {
+        "erreurs": erreurs,
+        "numero": numero,
+        "intitule": intitule,
+        "service": service,
+        "nom_article": nom_article,
+        "montant": montant,
+        "client_nom": client_nom,
+        "statut_extrait": statut_extrait,
+        "coord_x": coord_x,
+        "coord_y": coord_y,
+        "carte_nom": carte_nom,
+        "mot_client": mot_client,
+    }
 
 
 def _generer_reference_unique(db: Session) -> str:
@@ -215,8 +355,10 @@ def _rendre_formulaire_commande(
     nombre_cases: str = "",
     delai_estime: str = "",
     pm_estimes: str = "",
+    instructions_livraison: str = "",
     commande_id: int | None = None,
     erreur: str | None = None,
+    import_notice: str = "",
     status_code: int = 200
 ):
     if date_demande is None:
@@ -256,8 +398,10 @@ def _rendre_formulaire_commande(
             "nombre_cases": nombre_cases,
             "delai_estime": delai_estime,
             "pm_estimes": pm_estimes,
+            "instructions_livraison": instructions_livraison,
             "commande_id": commande_id,
             "erreur": erreur,
+            "import_notice": import_notice,
             "services_commande": SERVICES_COMMANDE,
             "statuts_commande": STATUTS_COMMANDE,
             "personnages_client": _charger_personnages_client(db),
@@ -350,7 +494,8 @@ def _valider_formulaire_commande(
     date_cloture: str,
     nombre_cases: str,
     delai_estime: str,
-    pm_estimes: str
+    pm_estimes: str,
+    instructions_livraison: str = ""
 ) -> DonneesCommande:
     erreurs: list[str] = []
 
@@ -527,6 +672,7 @@ def _valider_formulaire_commande(
         erreurs.append(erreur_date_cloture)
 
     delai_estime = delai_estime.strip() or None
+    instructions_livraison = instructions_livraison.strip() or None
 
     nombre_cases_value = None
     if nombre_cases.strip():
@@ -585,6 +731,7 @@ def _valider_formulaire_commande(
         nombre_cases=nombre_cases_value,
         delai_estime=delai_estime,
         pm_estimes=pm_estimes_value,
+        instructions_livraison=instructions_livraison,
         erreur=erreurs[0] if erreurs else None
     )
 
@@ -622,6 +769,7 @@ def _formulaire_apres_erreur(
     nombre_cases: str,
     delai_estime: str,
     pm_estimes: str,
+    instructions_livraison: str,
     erreur: str,
     status_code: int
 ):
@@ -657,6 +805,7 @@ def _formulaire_apres_erreur(
         nombre_cases=nombre_cases,
         delai_estime=delai_estime,
         pm_estimes=pm_estimes,
+        instructions_livraison=instructions_livraison,
         commande_id=commande_id,
         erreur=erreur,
         status_code=status_code
@@ -901,9 +1050,351 @@ def liste_commandes(
     )
 
 
+@router.get("/api/missions/{mission_id}/chiffrage")
+def obtenir_chiffrage_mission(
+    mission_id: int,
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    mission = db.scalar(
+        select(Mission)
+        .options(
+            selectinload(Mission.type_mission),
+            selectinload(Mission.trajet),
+            selectinload(Mission.commandes).selectinload(Commande.client).selectinload(Client.personnage),
+            selectinload(Mission.commandes).selectinload(Commande.coursier).selectinload(Coursier.personnage),
+        )
+        .where(Mission.id == mission_id)
+    )
+    if mission is None:
+        raise HTTPException(status_code=404, detail="Mission introuvable.")
+    if mission.type_mission.code != "livraison" or mission.trajet is None:
+        raise HTTPException(status_code=409, detail="La mission doit être de type Livraison avec un trajet associé.")
+
+    commandes = sorted(mission.commandes, key=lambda item: (item.date_demande, item.id))
+    if not commandes:
+        raise HTTPException(status_code=409, detail="La mission ne contient aucune commande.")
+    delai_estime = commandes[0].delai_estime or ""
+    if any((commande.delai_estime or "") != delai_estime for commande in commandes):
+        delai_estime = ""
+    coursier_lookup = ""
+    if commandes[0].coursier_id is not None and all(
+        commande.coursier_id == commandes[0].coursier_id
+        for commande in commandes
+    ):
+        coursier_lookup = commandes[0].coursier.personnage.matricule
+
+    tarif = db.scalar(select(ParametresTarification).order_by(ParametresTarification.id))
+    if tarif is None:
+        raise HTTPException(status_code=500, detail="Les paramètres de tarification sont introuvables.")
+
+    return {
+        "mission_id": mission.id,
+        "nombre_cases": mission.trajet.nombre_cases,
+        "pm_estimes": str(mission.trajet.pm_estimes) if mission.trajet.pm_estimes is not None else None,
+        "delai_estime": delai_estime,
+        "coursier_lookup": coursier_lookup,
+        "coursiers": [
+            {
+                "matricule": coursier.personnage.matricule,
+                "nom": coursier.personnage.nom,
+            }
+            for coursier in _charger_coursiers(db)
+        ],
+        "tarifs": {
+            "premier_colis": tarif.premier_colis,
+            "supplement_deuxieme_colis": tarif.supplement_deuxieme_colis,
+            "supplement_troisieme_colis": tarif.supplement_troisieme_colis,
+            "pm_par_po": tarif.pm_par_po,
+        },
+        "commandes": [
+            {
+                "id": commande.id,
+                "reference": commande.reference_commande,
+                "client": commande.client.personnage.nom,
+                "intitule": commande.intitule,
+                "montant_article": commande.montant_article,
+                "statut": commande.statut,
+            }
+            for commande in commandes
+        ],
+    }
+
+
+@router.post("/api/missions/{mission_id}/chiffrage")
+async def enregistrer_chiffrage_mission(
+    mission_id: int,
+    request: Request,
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    payload = await request.json()
+    mission = db.scalar(
+        select(Mission)
+        .options(
+            selectinload(Mission.type_mission),
+            selectinload(Mission.trajet),
+            selectinload(Mission.commandes),
+        )
+        .where(Mission.id == mission_id)
+    )
+    if mission is None:
+        raise HTTPException(status_code=404, detail="Mission introuvable.")
+    if mission.type_mission.code != "livraison" or mission.trajet is None:
+        raise HTTPException(status_code=409, detail="La mission doit être de type Livraison avec un trajet associé.")
+
+    commandes = list(mission.commandes)
+    if not commandes:
+        raise HTTPException(status_code=409, detail="La mission ne contient aucune commande.")
+
+    tarif = db.scalar(select(ParametresTarification).order_by(ParametresTarification.id))
+    if tarif is None:
+        raise HTTPException(status_code=500, detail="Les paramètres de tarification sont introuvables.")
+
+    try:
+        nombre_cases = int(payload["nombre_cases"])
+        pm_estimes = Decimal(str(payload["pm_estimes"]))
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        raise HTTPException(status_code=422, detail="Les estimations du trajet sont invalides.")
+    if nombre_cases < 0 or not pm_estimes.is_finite() or pm_estimes < 0:
+        raise HTTPException(status_code=422, detail="Les estimations du trajet doivent être positives ou nulles.")
+    pm_estimes = (
+        (pm_estimes * 2).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        / Decimal(2)
+    )
+
+    qualifications = payload.get("qualifications") or {}
+    if not isinstance(qualifications, dict):
+        raise HTTPException(status_code=422, detail="Les qualifications sont invalides.")
+    allowed = {"premier", "deuxieme", "troisieme"}
+    for commande in commandes:
+        qualification = qualifications.get(str(commande.id))
+        if qualification not in allowed:
+            raise HTTPException(status_code=422, detail="Chaque commande doit avoir une qualification valide.")
+
+    coursier_lookup = payload.get("coursier_lookup", "")
+    if coursier_lookup is None:
+        coursier_lookup = ""
+    if not isinstance(coursier_lookup, str):
+        raise HTTPException(status_code=422, detail="Le coursier sélectionné est invalide.")
+    coursier, erreur_coursier = _resoudre_coursier(db, coursier_lookup)
+    if erreur_coursier:
+        raise HTTPException(status_code=422, detail=erreur_coursier)
+
+    pm_par_po = tarif.pm_par_po
+    frais_distance = int(
+        (pm_estimes / Decimal(pm_par_po)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+
+    instructions = payload.get("instructions_livraison")
+    instructions = instructions.strip() if isinstance(instructions, str) else ""
+    instructions = instructions or None
+    delai_estime = payload.get("delai_estime")
+    delai_estime = delai_estime.strip() if isinstance(delai_estime, str) else ""
+    delai_estime = delai_estime or None
+
+    gain_total = 0
+    try:
+        mission.trajet.nombre_cases = nombre_cases
+        mission.trajet.pm_estimes = pm_estimes
+        for commande in commandes:
+            qualification = qualifications[str(commande.id)]
+            if qualification == "premier":
+                frais_base = tarif.premier_colis
+            elif qualification == "deuxieme":
+                frais_base = tarif.supplement_deuxieme_colis
+            else:
+                frais_base = tarif.supplement_troisieme_colis
+
+            frais_distance_commande = (
+                frais_distance if qualification == "premier" else 0
+            )
+            frais_livraison = frais_base + frais_distance_commande
+            commande.nombre_cases = nombre_cases
+            commande.pm_estimes = pm_estimes
+            commande.frais_course_base = frais_base
+            commande.frais_distance = frais_distance_commande
+            commande.frais_livraison = frais_livraison
+            commande.delai_estime = delai_estime
+            commande.coursier = coursier
+            commande.instructions_livraison = instructions
+            commande.statut = "devis_envoye"
+            gain_total += frais_livraison
+
+        mission.estimation_gain = gain_total
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Le chiffrage groupé n’a pas pu être enregistré.")
+
+    return {"gain_total": gain_total}
+
+
+@router.post("/api/commandes/analyser-import")
+def analyser_import_commande(
+    texte: str = Form(...),
+    mission_id: int = Form(...),
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db),
+):
+    mission = db.scalar(
+        select(Mission)
+        .join(TypeMission, Mission.type_mission_id == TypeMission.id)
+        .where(
+            Mission.id == mission_id,
+            TypeMission.code == "livraison",
+        )
+    )
+    if mission is None:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "erreur":
+                    "La mission associée est introuvable ou n’est pas de type Livraison."
+            },
+        )
+
+    donnees = analyser_texte_commande_agemonaque(texte)
+    if donnees["erreurs"]:
+        return JSONResponse(
+            status_code=422,
+            content={"erreur": " ".join(donnees["erreurs"])},
+        )
+
+    numero = int(donnees["numero"])
+    commande_existante = db.scalar(
+        select(Commande.id)
+        .where(Commande.numero_commande == numero)
+        .limit(1)
+    )
+    if commande_existante is not None:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "erreur":
+                    f"La commande Angémoniaque nº {numero} existe déjà dans MR. "
+                    "L’import a été bloqué et aucune commande existante n’a été modifiée."
+            },
+        )
+
+    client_lookup = ""
+    creer_client_pour_personnage = False
+    nouveau_client_nom = ""
+    import_notice = ""
+    client_nom = donnees["client_nom"]
+    personnages = db.scalars(
+        select(Personnage)
+        .options(selectinload(Personnage.client))
+        .where(func.lower(Personnage.nom) == client_nom.lower())
+    ).all()
+    if len(personnages) == 1:
+        personnage = personnages[0]
+        client_lookup = personnage.matricule
+        creer_client_pour_personnage = personnage.client is None
+    elif len(personnages) > 1:
+        import_notice = (
+            f"Plusieurs personnages portent exactement le nom « {client_nom} ». "
+            "Sélectionnez le personnage approprié dans le champ Client."
+        )
+    else:
+        creer_client_pour_personnage = True
+        nouveau_client_nom = client_nom
+
+    carte_id = ""
+    carte_nom = donnees["carte_nom"]
+    if carte_nom:
+        cartes = db.scalars(
+            select(Carte)
+            .where(func.lower(Carte.nom) == carte_nom.lower())
+        ).all()
+        if len(cartes) == 1:
+            carte_id = str(cartes[0].id)
+        elif len(cartes) == 0:
+            carte_notice = (
+                f"La carte « {carte_nom} » n’existe pas dans MR. "
+                "Sélectionnez manuellement une carte avant de valider."
+            )
+            import_notice = " ".join(
+                notice for notice in (import_notice, carte_notice) if notice
+            )
+        else:
+            carte_notice = (
+                f"Plusieurs cartes portent le nom « {carte_nom} ». "
+                "Sélectionnez la carte appropriée avant de valider."
+            )
+            import_notice = " ".join(
+                notice for notice in (import_notice, carte_notice) if notice
+            )
+    else:
+        carte_notice = (
+            "Le nom de la carte n’a pas pu être extrait. "
+            "Sélectionnez manuellement une carte avant de valider."
+        )
+        import_notice = " ".join(
+            notice for notice in (import_notice, carte_notice) if notice
+        )
+
+    statut_normalise = {
+        "en attente": "en_attente",
+        "devis envoyé": "devis_envoye",
+        "devis signe": "devis_signe",
+        "devis signé": "devis_signe",
+        "confié": "confiee",
+        "confie": "confiee",
+        "refusée": "refusee",
+        "refusee": "refusee",
+        "terminée": "terminee",
+        "terminee": "terminee",
+        "perdue": "perdue",
+    }.get(donnees["statut_extrait"].casefold(), "en_attente")
+
+    return JSONResponse(
+        content={
+            "numero_commande": donnees["numero"],
+            "intitule": donnees["intitule"],
+            "service": donnees["service"],
+            "statut": statut_normalise,
+            "client_lookup": client_lookup,
+            "creer_client_pour_personnage": creer_client_pour_personnage,
+            "nouveau_client_nom": nouveau_client_nom,
+            "mission_id": str(mission.id),
+            "nom_article": donnees["nom_article"],
+            "montant_article": str(int(float(donnees["montant"]))),
+            "frais_course_base": "0",
+            "frais_distance": "0",
+            "frais_livraison": "0",
+            "carte_id": carte_id,
+            "coord_x": donnees["coord_x"] if carte_id else "",
+            "coord_y": donnees["coord_y"] if carte_id else "",
+            "mot_client": donnees["mot_client"],
+            "import_notice": import_notice,
+            "client_multiple":
+                len(personnages) > 1,
+        }
+    )
+
+
 @router.get("/commandes/nouveau")
 def formulaire_nouvelle_commande(
     request: Request,
+    numero_commande: str = "",
+    intitule: str = "",
+    service: str = "achat",
+    statut: str = "en_attente",
+    client_lookup: str = "",
+    nouveau_client_nom: str = "",
+    creer_client_pour_personnage: bool = False,
+    mission_id: str = "",
+    nom_article: str = "",
+    montant_article: str = "",
+    frais_course_base: str = "0",
+    frais_distance: str = "0",
+    frais_livraison: str = "0",
+    carte_id: str = "",
+    coord_x: str = "",
+    coord_y: str = "",
+    mot_client: str = "",
+    import_notice: str = "",
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -911,7 +1402,25 @@ def formulaire_nouvelle_commande(
         request,
         administrateur,
         db,
-        mode="creation"
+        mode="creation",
+        numero_commande=numero_commande,
+        intitule=intitule,
+        service=service,
+        statut=statut,
+        client_lookup=client_lookup,
+        nouveau_client_nom=nouveau_client_nom,
+        creer_client_pour_personnage=creer_client_pour_personnage,
+        mission_id=mission_id,
+        nom_article=nom_article,
+        montant_article=montant_article,
+        frais_course_base=frais_course_base,
+        frais_distance=frais_distance,
+        frais_livraison=frais_livraison,
+        carte_id=carte_id,
+        coord_x=coord_x,
+        coord_y=coord_y,
+        mot_client=mot_client,
+        import_notice=import_notice,
     )
 
 
@@ -970,6 +1479,7 @@ def creer_commande(
     nombre_cases: str = Form(""),
     delai_estime: str = Form(""),
     pm_estimes: str = Form(""),
+    instructions_livraison: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -1003,7 +1513,8 @@ def creer_commande(
         date_cloture,
         nombre_cases,
         delai_estime,
-        pm_estimes
+        pm_estimes,
+        instructions_livraison
     )
     if donnees.erreur:
         return _formulaire_apres_erreur(
@@ -1016,6 +1527,7 @@ def creer_commande(
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
             pm_estimes,
+            instructions_livraison,
             donnees.erreur, 400
         )
 
@@ -1047,7 +1559,8 @@ def creer_commande(
         date_cloture=donnees.date_cloture,
         nombre_cases=donnees.nombre_cases,
         delai_estime=donnees.delai_estime,
-        pm_estimes=donnees.pm_estimes
+        pm_estimes=donnees.pm_estimes,
+        instructions_livraison=donnees.instructions_livraison
     )
     db.add(commande)
     if donnees.mission is not None:
@@ -1089,6 +1602,7 @@ def creer_commande(
                 coord_x, coord_y, mot_client, coursier_lookup,
                 date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
                 pm_estimes,
+                instructions_livraison,
                 erreur,
                 409
             )
@@ -1167,6 +1681,7 @@ def formulaire_modifier_commande(
             if commande.pm_estimes is not None
             else ""
         ),
+        instructions_livraison=commande.instructions_livraison or "",
         commande_id=commande.id
     )
 
@@ -1202,6 +1717,7 @@ def modifier_commande(
     nombre_cases: str = Form(""),
     delai_estime: str = Form(""),
     pm_estimes: str = Form(""),
+    instructions_livraison: str = Form(""),
     administrateur: Utilisateur = Depends(exiger_admin),
     db: Session = Depends(get_db)
 ):
@@ -1236,7 +1752,8 @@ def modifier_commande(
         date_cloture,
         nombre_cases,
         delai_estime,
-        pm_estimes
+        pm_estimes,
+        instructions_livraison
     )
     if donnees.erreur:
         return _formulaire_apres_erreur(
@@ -1249,6 +1766,7 @@ def modifier_commande(
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
             pm_estimes,
+            instructions_livraison,
             donnees.erreur, 400
         )
 
@@ -1282,6 +1800,7 @@ def modifier_commande(
     commande.nombre_cases = donnees.nombre_cases
     commande.delai_estime = donnees.delai_estime
     commande.pm_estimes = donnees.pm_estimes
+    commande.instructions_livraison = donnees.instructions_livraison
     if donnees.mission is not None and donnees.mission.trajet is not None:
         for etape in donnees.mission.trajet.etapes:
             if commande not in etape.commandes:
@@ -1300,6 +1819,7 @@ def modifier_commande(
             coord_x, coord_y, mot_client, coursier_lookup,
             date_prise_en_charge, date_cloture, nombre_cases, delai_estime,
             pm_estimes,
+            instructions_livraison,
             (
                 "Cette référence est déjà utilisée."
                 if _est_collision_reference_commande(exc)

@@ -151,8 +151,13 @@
             Msg pour le client
         </button>
         {% endif %}
+        {% if commande.mission and commande.mission.trajet %}
+        <a class="button-link" href="/suivi-livraison?ref={{ commande.reference_commande }}">
+            🗺️ Trajet
+        </a>
+        {% endif %}
         <a class="button-link" href="/suivi-commande?ref={{ commande.reference_commande }}">
-            Voir le suivi client
+            Bon de commande
         </a>
         {% if peut_gerer_commandes %}
         <a class="button-link" href="/commandes/{{ commande.id }}/modifier">Modifier</a>

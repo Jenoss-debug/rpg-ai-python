@@ -231,7 +231,21 @@
 
     {% if mission.type_mission.code == "livraison" %}
     <section class="related-orders">
-        <h2>Commandes associées</h2>
+        <div class="related-orders-header">
+            <h2>Commandes associées</h2>
+            <div class="related-orders-actions">
+                {% if mission.trajet %}
+                <button type="button" class="button-link" data-chiffrage-opener>
+                    <span aria-hidden="true">🪙</span>
+                    Chiffrer les commandes
+                </button>
+                {% endif %}
+                <button type="button" class="button-link" data-import-commande-opener>
+                    <span aria-hidden="true">📥</span>
+                    Importer une commande
+                </button>
+            </div>
+        </div>
         {% if commandes %}
         {% with afficher_mission=false %}
         {% include "_commandes_associees.html" %}
@@ -242,5 +256,89 @@
     </section>
     {% endif %}
 </section>
+<dialog class="client-message-dialog" id="import-commande-dialog" role="dialog" aria-modal="true">
+    <div class="client-message-dialog__header">
+        <h2>Importer une commande Angémoniaque</h2>
+    </div>
+    <div class="client-message-dialog__body">
+        <label for="import-commande-texte">Texte de la commande</label>
+        <textarea id="import-commande-texte" data-import-commande-text
+            placeholder="Collez ici le message reçu dans Angémoniaque..."></textarea>
+        <p class="client-message-dialog__error" data-import-commande-error role="alert"></p>
+        <div class="client-message-dialog__actions">
+            <button type="button" class="button-link" data-import-commande-close>Fermer</button>
+            <button type="button" data-import-commande-analyse>Analyser la commande</button>
+        </div>
+    </div>
+</dialog>
+<dialog class="confirmation-dialog" id="chiffrage-warning-dialog" role="alertdialog" aria-modal="true">
+    <div class="confirmation-dialog__content">
+        <h2>Attention : certaines commandes ont déjà avancé dans leur traitement.</h2>
+        <p>Au moins une commande associée à cette mission possède un statut postérieur à « Devis envoyé » (Devis signé, Confiée, Refusée, Terminée ou Perdue).</p>
+        <p>Si vous poursuivez, le chiffrage et le statut de toutes les commandes de la mission seront remplacés. Les commandes concernées repasseront notamment au statut « Devis envoyé ».</p>
+        <p>Souhaitez-vous continuer ?</p>
+        <div class="confirmation-dialog__actions">
+            <button type="button" class="button-link" data-chiffrage-warning-cancel>Annuler</button>
+            <button type="button" data-chiffrage-warning-continue>Continuer</button>
+        </div>
+    </div>
+</dialog>
+<dialog class="client-message-dialog chiffrage-dialog" id="chiffrage-commande-dialog" role="dialog" aria-modal="true">
+    <div class="client-message-dialog__header">
+        <h2>Chiffrer les commandes</h2>
+    </div>
+    <div class="client-message-dialog__body">
+        <div class="chiffrage-table-wrap">
+            <table class="admin-table chiffrage-table">
+                <thead>
+                    <tr>
+                        <th>Client</th>
+                        <th>Intitulé</th>
+                        <th>Montant article</th>
+                        <th>Qualification</th>
+                        <th>Frais de base</th>
+                    </tr>
+                </thead>
+                <tbody data-chiffrage-commandes></tbody>
+            </table>
+        </div>
+        <fieldset class="chiffrage-trajet">
+            <legend>Informations communes au trajet</legend>
+            <div class="chiffrage-trajet__column">
+                <label for="chiffrage-delai-estime">Délai de livraison estimé</label>
+                <input id="chiffrage-delai-estime" type="text" data-chiffrage-delai>
+                <label for="chiffrage-coursier">Coursier en charge</label>
+                <input id="chiffrage-coursier" type="text" list="chiffrage-coursiers"
+                    autocomplete="off" data-chiffrage-coursier>
+                <datalist id="chiffrage-coursiers" data-chiffrage-coursiers-list></datalist>
+                <label for="chiffrage-instructions">Message ou instructions</label>
+                <textarea id="chiffrage-instructions" maxlength="1000" rows="2"
+                    data-chiffrage-instructions></textarea>
+            </div>
+            <div class="chiffrage-trajet__column">
+                <label for="chiffrage-nombre-cases">Nombre de cases à parcourir</label>
+                <input id="chiffrage-nombre-cases" type="number" min="0" step="1" data-chiffrage-cases>
+                <label for="chiffrage-pm-estimes">Nombre de PM estimés</label>
+                <input id="chiffrage-pm-estimes" type="number" min="0" step="0.5" data-chiffrage-pm>
+                <p class="chiffrage-distance-row">
+                    <strong>Frais de distance :</strong>
+                    <strong><span data-chiffrage-distance>0 PO</span> <span aria-hidden="true">🪙</span></strong>
+                    <small>Applicables uniquement aux premiers colis.</small>
+                </p>
+            </div>
+        </fieldset>
+        <div class="chiffrage-estimation">
+            <strong>Estimation total Gain (PO)</strong>
+            <output><span data-chiffrage-gain>0 PO</span> <span aria-hidden="true">🪙</span></output>
+        </div>
+        <p class="client-message-dialog__error" data-chiffrage-error role="alert"></p>
+        <div class="client-message-dialog__actions">
+            <button type="button" class="button-link" data-chiffrage-close>Fermer</button>
+            <button type="button" data-chiffrage-save>Enregistrer le chiffrage</button>
+        </div>
+    </div>
+</dialog>
 <script type="module" src="/static/mission-trajet.js?v=20261220"></script>
+<script type="module" src="/static/import-commande.js?v=20261221"></script>
+<script type="module" src="/static/chiffrage-commandes.js?v=20261221"></script>
 {% endblock %}

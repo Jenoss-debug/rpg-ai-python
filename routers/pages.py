@@ -233,6 +233,9 @@ def preparation_itineraires(
                 "id": commande.id,
                 "reference": commande.reference_commande,
                 "intitule": commande.intitule,
+                "carte_id": commande.carte_id,
+                "x": commande.coord_x,
+                "y": commande.coord_y,
             }
             for commande in db.scalars(
                 select(Commande)

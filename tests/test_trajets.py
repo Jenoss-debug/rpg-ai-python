@@ -361,9 +361,17 @@ class MissionRouteContextTests(unittest.TestCase):
         _peut_gerer_affectations,
     ):
         mission = SimpleNamespace(id=7, statut="ouverte", trajet=None)
+        commande = SimpleNamespace(
+            id=21,
+            reference_commande="MR-21",
+            intitule="Livraison pour Ba",
+            carte_id=3,
+            coord_x=26,
+            coord_y=45,
+        )
         db = Mock()
         db.get.return_value = mission
-        db.scalars.return_value.all.return_value = []
+        db.scalars.return_value.all.return_value = [commande]
 
         preparation_itineraires(
             request=Mock(),
@@ -375,7 +383,17 @@ class MissionRouteContextTests(unittest.TestCase):
         context = template_response.call_args.kwargs["context"]
         self.assertEqual(context["mission_id"], 7)
         self.assertIsNone(context["trajet_id"])
-        self.assertEqual(db.scalars.call_count, 2)
+        self.assertEqual(
+            context["mission_commandes"],
+            [{
+                "id": 21,
+                "reference": "MR-21",
+                "intitule": "Livraison pour Ba",
+                "carte_id": 3,
+                "x": 26,
+                "y": 45,
+            }],
+        )
 
     @patch("routers.pages.peut_gerer_affectations", return_value=False)
     @patch("routers.pages.peut_gerer_clients", return_value=False)
@@ -432,6 +450,9 @@ class RoutePlannerMissionDataTemplateTests(unittest.TestCase):
                     "id": 21,
                     "reference": "MR-21",
                     "intitule": "Livraison pour Ba",
+                    "carte_id": 3,
+                    "x": 26,
+                    "y": 45,
                 }
             ],
         )
@@ -439,7 +460,8 @@ class RoutePlannerMissionDataTemplateTests(unittest.TestCase):
         self.assertIn('data-mission-id="7"', page)
         self.assertIn(
             '<script id="route-mission-commandes" type="application/json">'
-            '[{"id": 21, "intitule": "Livraison pour Ba", "reference": "MR-21"}]'
+            '[{"carte_id": 3, "id": 21, "intitule": "Livraison pour Ba", '
+            '"reference": "MR-21", "x": 26, "y": 45}]'
             "</script>",
             page,
         )

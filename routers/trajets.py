@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -188,6 +189,13 @@ async def creer_trajet(
         raise HTTPException(status_code=404, detail="Carte introuvable.")
 
     trajet = Trajet(nom=nom, mission=mission, carte=carte)
+    try:
+        if payload.get("nombre_cases") is not None:
+            trajet.nombre_cases = int(payload["nombre_cases"])
+        if payload.get("pm_estimes") is not None:
+            trajet.pm_estimes = Decimal(str(payload["pm_estimes"]))
+    except (TypeError, ValueError, InvalidOperation):
+        raise HTTPException(status_code=422, detail="Les estimations du trajet sont invalides.")
     db.add(trajet)
     db.flush()
 
@@ -287,6 +295,19 @@ async def modifier_trajet(
     payload = await request.json()
     if "nom" in payload:
         trajet.nom = (payload["nom"] or "").strip() or None
+    try:
+        if "nombre_cases" in payload:
+            trajet.nombre_cases = (
+                int(payload["nombre_cases"]) if payload["nombre_cases"] is not None else None
+            )
+        if "pm_estimes" in payload:
+            trajet.pm_estimes = (
+                Decimal(str(payload["pm_estimes"]))
+                if payload["pm_estimes"] is not None
+                else None
+            )
+    except (TypeError, ValueError, InvalidOperation):
+        raise HTTPException(status_code=422, detail="Les estimations du trajet sont invalides.")
     steps_payload = payload.get("etapes") or []
     if not steps_payload:
         raise HTTPException(status_code=422, detail="Un trajet doit contenir au moins une étape.")

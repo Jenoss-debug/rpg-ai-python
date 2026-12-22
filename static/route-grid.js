@@ -177,6 +177,17 @@ if (canvas instanceof HTMLCanvasElement) {
             throw new Error("Les commandes de la mission sont invalides.");
         }
         routeState.missionCommands = missionCommands;
+        routeState.destinations = missionCommands
+            .filter((commande) => (
+                Number.isInteger(commande.carte_id)
+                && Number.isInteger(commande.x)
+                && Number.isInteger(commande.y)
+            ))
+            .map((commande) => ({
+                carte_id: commande.carte_id,
+                x: commande.x,
+                y: commande.y
+            }));
     }
     let grid;
     let charactersByCell = new Map();
@@ -1176,6 +1187,12 @@ if (canvas instanceof HTMLCanvasElement) {
         const payload = {
             nom: routeNameInput.value,
             mission_id: routeState.existingMissionId,
+            nombre_cases: routeState.result
+                ? routeState.result.cells.length - 1
+                : null,
+            pm_estimes: routeState.result
+                ? routeState.result.totalCost
+                : null,
             etapes: points.map((point, position) => {
                 const step = {
                     id: stepIds[position] ?? null,

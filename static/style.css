@@ -3397,6 +3397,272 @@ body.map-canvas-page .route-grid-frame {
     margin: 0;
 }
 
+.related-orders-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.related-orders-header h2 {
+    margin: 0;
+}
+
+.related-orders-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.related-orders-actions .button-link {
+    min-height: 2.1rem;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+}
+
+.client-message-dialog.chiffrage-dialog {
+    width: min(72rem, calc(100vw - 2rem));
+    max-width: 72rem;
+    font-size: 0.95rem;
+}
+
+.chiffrage-dialog .client-message-dialog__header h2 {
+    font-size: 1.45rem;
+}
+
+.chiffrage-dialog .client-message-dialog__body {
+    gap: 0.7rem;
+    padding: 1rem clamp(0.85rem, 2vw, 1.4rem) 1.15rem;
+}
+
+.chiffrage-table-wrap {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+.chiffrage-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.chiffrage-table th:nth-child(1) {
+    width: 18%;
+}
+
+.chiffrage-table th:nth-child(2) {
+    width: 24%;
+}
+
+.chiffrage-table th:nth-child(3) {
+    width: 16%;
+}
+
+.chiffrage-table th:nth-child(4) {
+    width: 25%;
+}
+
+.chiffrage-table th:nth-child(5) {
+    width: 17%;
+}
+
+.chiffrage-table.admin-table th,
+.chiffrage-table.admin-table td {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.chiffrage-table th:last-child,
+.chiffrage-table td:last-child {
+    text-align: right;
+}
+
+.chiffrage-base-value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.15rem;
+    white-space: nowrap;
+}
+
+.chiffrage-base-value strong {
+    font-size: 1rem;
+}
+
+.chiffrage-table select {
+    width: 100%;
+    min-width: 0;
+    padding: 0.35rem 0.4rem;
+    font-size: 0.8rem;
+}
+
+.chiffrage-trajet {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.75rem;
+    border: 1px solid var(--color-border);
+    padding: 0.6rem 0.75rem;
+    font-size: 0.95rem;
+}
+
+.chiffrage-trajet legend {
+    grid-column: 1 / -1;
+    font-weight: 700;
+}
+
+.chiffrage-trajet__column {
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+    min-width: 0;
+}
+
+.chiffrage-trajet input[type="number"] {
+    width: 8rem;
+    max-width: 100%;
+    justify-self: end;
+    font-size: 0.9rem;
+}
+
+.chiffrage-trajet label[for="chiffrage-nombre-cases"],
+.chiffrage-trajet label[for="chiffrage-pm-estimes"] {
+    text-align: right;
+}
+
+.chiffrage-trajet p {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.1rem 0.75rem;
+    margin: 0;
+}
+
+.chiffrage-trajet p strong {
+    text-align: right;
+}
+
+.chiffrage-trajet p small {
+    grid-column: 1 / -1;
+    font-size: 0.82rem;
+    font-style: italic;
+    text-align: right;
+}
+
+.chiffrage-dialog textarea[data-chiffrage-instructions] {
+    min-height: 3.25rem;
+    height: 3.25rem;
+    resize: vertical;
+    font-size: 0.95rem;
+}
+
+.chiffrage-dialog input[data-chiffrage-delai] {
+    font-size: 0.95rem;
+}
+
+.chiffrage-estimation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-gold-bright);
+    background: rgba(167, 123, 62, 0.12);
+}
+
+.chiffrage-estimation output {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--color-wood-deep);
+}
+
+@media (max-width: 600px) {
+    .related-orders-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .related-orders-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .chiffrage-trajet {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .chiffrage-trajet p {
+        grid-column: 1;
+    }
+
+    .chiffrage-table,
+    .chiffrage-table tbody,
+    .chiffrage-table tr,
+    .chiffrage-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .chiffrage-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .chiffrage-table tbody {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .chiffrage-table.admin-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid var(--color-border);
+        border-radius: 5px;
+    }
+
+    .chiffrage-table.admin-table tbody td {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.35rem;
+        border-bottom: 0;
+        padding: 0.4rem;
+    }
+
+    .chiffrage-table tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        color: var(--color-muted);
+        font-size: 0.74rem;
+        font-weight: 700;
+    }
+
+    .chiffrage-table tbody td:nth-child(2),
+    .chiffrage-table tbody td:nth-child(4) {
+        grid-column: 1 / -1;
+    }
+
+    .chiffrage-table select {
+        max-width: 65%;
+    }
+}
+
+.form-notice {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid var(--color-gold-bright);
+    background: rgba(177, 145, 94, 0.12);
+}
+
 .client-message-dialog {
     width: min(56rem, calc(100vw - 2rem));
     max-width: 56rem;

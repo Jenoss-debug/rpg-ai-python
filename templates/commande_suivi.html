@@ -129,7 +129,7 @@
             {% else %}
             <p class="order-tracking-muted">Aucun point de rendez-vous n’est renseigné.</p>
             {% endif %}
-            <h3>Message ou instructions</h3>
+            <h3>Mot du client</h3>
             <p>{{ commande.mot_client or "Aucune instruction communiquée." }}</p>
         </section>
 
@@ -143,6 +143,10 @@
             </a>
             {% else %}
             <p class="order-tracking-muted">Aucun coursier n’est encore associé à cette commande.</p>
+            {% endif %}
+            {% if commande.instructions_livraison %}
+            <h3>Message ou instructions</h3>
+            <p>{{ commande.instructions_livraison }}</p>
             {% endif %}
         </section>
 

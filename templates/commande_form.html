@@ -14,6 +14,9 @@
 <section class="admin-page">
     <h1>{{ titre_page }}</h1>
 
+    {% if import_notice %}
+    <p class="form-notice" role="status">{{ import_notice }}</p>
+    {% endif %}
     {% if erreur %}
     <p class="form-error" role="alert">{{ erreur }}</p>
     {% endif %}
@@ -130,6 +133,9 @@
             <label for="delai_estime">Délai de livraison estimé (à renseigner pour le message client)</label>
             <input id="delai_estime" name="delai_estime" type="text" value="{{ delai_estime }}">
         </fieldset>
+
+        <label for="instructions_livraison">Message ou instructions pour le coursier</label>
+        <textarea id="instructions_livraison" name="instructions_livraison" maxlength="1000">{{ instructions_livraison }}</textarea>
 
         <fieldset id="point-rendezvous-fields" class="order-fieldset"
             {% if service == "pret" %}hidden{% endif %}>

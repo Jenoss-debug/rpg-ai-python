@@ -563,6 +563,11 @@ class Trajet(Base):
         nullable=True
     )
     nom: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    nombre_cases: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    pm_estimes: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
+        nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -852,6 +857,10 @@ class Commande(Base):
     delai_estime: Mapped[str | None] = mapped_column(Text, nullable=True)
     pm_estimes: Mapped[Decimal | None] = mapped_column(
         Numeric(10, 2),
+        nullable=True
+    )
+    instructions_livraison: Mapped[str | None] = mapped_column(
+        Text,
         nullable=True
     )
 
