@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -726,6 +727,36 @@ def fiche_mission(
                 key=lambda grade: grade.rang
             )
         }
+    )
+
+
+@router.post("/admin/missions/{mission_id}/terminer")
+def terminer_mission(
+    mission_id: int,
+    administrateur: Utilisateur = Depends(exiger_admin),
+    db: Session = Depends(get_db)
+):
+    mission = _obtenir_mission(db, mission_id)
+    if mission.statut not in {"ouverte", "en_cours"}:
+        raise HTTPException(
+            status_code=409,
+            detail="Seule une mission ouverte ou en cours peut être terminée."
+        )
+
+    date_cloture = datetime.now(timezone.utc)
+    mission.statut = "terminee"
+    mission.gains = mission.estimation_gain
+    commandes = db.scalars(
+        select(Commande).where(Commande.mission_id == mission.id)
+    ).all()
+    for commande in commandes:
+        commande.statut = "terminee"
+        commande.date_cloture = date_cloture
+
+    db.commit()
+    return RedirectResponse(
+        url=f"/admin/missions/{mission.id}",
+        status_code=303
     )
 
 

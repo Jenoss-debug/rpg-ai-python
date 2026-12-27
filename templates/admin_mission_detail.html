@@ -122,6 +122,11 @@
     </dl>
 
     <div class="admin-actions">
+        {% if mission.statut in ["ouverte", "en_cours"] %}
+        <form method="post" action="/admin/missions/{{ mission.id }}/terminer">
+            <button type="submit">Terminer la mission</button>
+        </form>
+        {% endif %}
         <a class="button-link" href="/admin/missions/{{ mission.id }}/modifier">Modifier la mission</a>
         <a href="/admin/missions">Retour à la liste</a>
     </div>
