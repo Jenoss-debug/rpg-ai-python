@@ -1,6 +1,8 @@
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -9,10 +11,12 @@ from database.models import (
     Client,
     Commande,
     Coursier,
+    Mission,
     Personnage,
     Utilisateur
 )
 from dependencies.auth import exiger_acces_clients
+from routers.personnage_sort import cle_tri_matricule
 from routers.templates import templates
 
 
@@ -168,20 +172,21 @@ def _rendre_formulaire_client(
 def liste_clients(
     request: Request,
     q: str = "",
+    page_clients: int = 1,
+    page_prospects: int = 1,
     utilisateur: Utilisateur = Depends(exiger_acces_clients),
     db: Session = Depends(get_db)
 ):
     recherche = q.strip()
     requete = (
-        select(Client)
-        .join(Personnage, Client.personnage_id == Personnage.id)
-        .options(
-            selectinload(Client.personnage).selectinload(Personnage.compte),
-            selectinload(Client.personnage)
-            .selectinload(Personnage.coursier)
-            .selectinload(Coursier.grade)
+        select(
+            Client.id,
+            Personnage.matricule,
+            func.count(Commande.id).label("nombre_commandes")
         )
-        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+        .join(Personnage, Client.personnage_id == Personnage.id)
+        .outerjoin(Commande, Commande.client_id == Client.id)
+        .group_by(Client.id, Personnage.matricule)
     )
     if recherche:
         motif = f"%{recherche}%"
@@ -192,6 +197,97 @@ def liste_clients(
             )
         )
 
+    clients: list[tuple[int, str, int]] = []
+    prospects: list[tuple[int, str, int]] = []
+    nombre_commandes: dict[int, int] = {}
+    for client_id, matricule, nombre in db.execute(requete).all():
+        client = (client_id, matricule, nombre)
+        nombre_commandes[client_id] = nombre
+        if nombre:
+            clients.append(client)
+        else:
+            prospects.append(client)
+
+    def cle_tri_client(
+        client: tuple[int, str, int]
+    ) -> tuple[int, int, str, int]:
+        return cle_tri_matricule(client[0], client[1])
+
+    clients.sort(key=cle_tri_client)
+    prospects.sort(key=cle_tri_client)
+    total_clients = len(clients)
+    total_prospects = len(prospects)
+
+    nombre_par_page = 20
+    nombre_pages_clients = max(
+        1, (total_clients + nombre_par_page - 1) // nombre_par_page
+    )
+    nombre_pages_prospects = max(
+        1, (total_prospects + nombre_par_page - 1) // nombre_par_page
+    )
+    page_clients = min(max(page_clients, 1), nombre_pages_clients)
+    page_prospects = min(max(page_prospects, 1), nombre_pages_prospects)
+
+    def page_courante(
+        entrees: list[tuple[int, str, int]], page: int
+    ) -> list[int]:
+        debut = (page - 1) * nombre_par_page
+        return [
+            client_id
+            for client_id, _, _ in entrees[debut:debut + nombre_par_page]
+        ]
+
+    ids_clients = page_courante(clients, page_clients)
+    ids_prospects = page_courante(prospects, page_prospects)
+    ids_page = ids_clients + ids_prospects
+    clients_par_id: dict[int, Client] = {}
+    if ids_page:
+        clients_par_id = {
+            client.id: client
+            for client in db.scalars(
+                select(Client)
+                .options(selectinload(Client.personnage))
+                .where(Client.id.in_(ids_page))
+            ).all()
+        }
+    clients = [clients_par_id[client_id] for client_id in ids_clients]
+    prospects = [clients_par_id[client_id] for client_id in ids_prospects]
+
+    pagination_clients = {
+        "page": page_clients,
+        "nombre_pages": nombre_pages_clients,
+        "total": total_clients,
+    }
+    pagination_prospects = {
+        "page": page_prospects,
+        "nombre_pages": nombre_pages_prospects,
+        "total": total_prospects,
+    }
+
+    def page_url(page_type: str, numero_page: int) -> str:
+        return "/clients?" + urlencode({
+            "q": recherche,
+            "page_clients": (
+                numero_page if page_type == "clients" else page_clients
+            ),
+            "page_prospects": (
+                numero_page if page_type == "prospects" else page_prospects
+            )
+        })
+
+    for page_type, page_data in (
+        ("clients", pagination_clients),
+        ("prospects", pagination_prospects),
+    ):
+        page_data["precedent"] = (
+            page_url(page_type, page_data["page"] - 1)
+            if page_data["page"] > 1 else None
+        )
+        page_data["suivant"] = (
+            page_url(page_type, page_data["page"] + 1)
+            if page_data["page"] < page_data["nombre_pages"] else None
+        )
+
     return templates.TemplateResponse(
         request=request,
         name="clients.html",
@@ -199,8 +295,12 @@ def liste_clients(
             "utilisateur": utilisateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "clients": db.scalars(requete).all(),
-            "q": recherche
+            "clients": clients,
+            "prospects": prospects,
+            "nombre_commandes": nombre_commandes,
+            "pagination_clients": pagination_clients,
+            "pagination_prospects": pagination_prospects,
+            "q": recherche,
         }
     )
 
@@ -357,10 +457,67 @@ def modifier_client(
     )
 
 
+@router.post("/clients/{client_id}/supprimer")
+def supprimer_client(
+    client_id: int,
+    utilisateur: Utilisateur = Depends(exiger_acces_clients),
+    db: Session = Depends(get_db)
+):
+    client = db.scalar(
+        select(Client)
+        .where(Client.id == client_id)
+        .with_for_update()
+    )
+    if client is None:
+        raise HTTPException(status_code=404, detail="Client introuvable.")
+
+    nombre_commandes = db.scalar(
+        select(func.count(Commande.id)).where(
+            Commande.client_id == client_id
+        )
+    )
+    if nombre_commandes:
+        db.rollback()
+        return RedirectResponse(
+            url=f"/clients/{client_id}?suppression_bloquee=1",
+            status_code=303
+        )
+
+    try:
+        db.execute(
+            update(Mission)
+            .where(Mission.client_id == client_id)
+            .values(client_id=None)
+        )
+        resultat = db.execute(
+            delete(Client).where(Client.id == client_id)
+        )
+        if resultat.rowcount == 0:
+            db.rollback()
+            raise HTTPException(status_code=404, detail="Client introuvable.")
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        nombre_commandes = db.scalar(
+            select(func.count(Commande.id)).where(
+                Commande.client_id == client_id
+            )
+        )
+        if nombre_commandes:
+            return RedirectResponse(
+                url=f"/clients/{client_id}?suppression_bloquee=1",
+                status_code=303
+            )
+        raise
+
+    return RedirectResponse(url="/clients", status_code=303)
+
+
 @router.get("/clients/{client_id}")
 def fiche_client(
     request: Request,
     client_id: int,
+    suppression_bloquee: bool = False,
     utilisateur: Utilisateur = Depends(exiger_acces_clients),
     db: Session = Depends(get_db)
 ):
@@ -385,6 +542,7 @@ def fiche_client(
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
             "client": client,
-            "commandes": commandes
+            "commandes": commandes,
+            "suppression_bloquee": suppression_bloquee
         }
     )

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261220-public-tracking-menu">
+    <link rel="stylesheet" href="/static/style.css?v=20261228-client-detail-delete">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -32,14 +32,17 @@
             <a href="/">Accueil</a>
             {% if utilisateur.role == "admin" %}
             <a href="/admin">Administration</a>
-            <a href="/admin/joueurs">Gestion des joueurs</a>
+            <a href="/admin/joueurs">Joueurs</a>
             <a href="/admin/personnages">Personnages</a>
             <a href="/admin/coursiers">Coursiers</a>
-            <a href="/tresorerie">Trésorerie</a>
             <a href="/clients">Clients</a>
-            <a href="/admin/missions">Missions</a>
             <a href="/commandes">Commandes</a>
-            <a href="/admin/cartes">Gestion des cartes</a>
+            {% if peut_preparer_itineraires %}
+            <a href="/trajets">Trajets</a>
+            {% endif %}
+            <a href="/admin/missions">Missions</a>
+            <a href="/tresorerie">Trésorerie</a>
+            <a href="/admin/cartes">Cartes</a>
             {% elif utilisateur.role == "coursier" %}
             <a href="/coursier">Mon espace coursier</a>
             {% if peut_gerer_affectations | default(false) %}
@@ -52,7 +55,7 @@
             <a href="/commandes">Commandes</a>
             {% endif %}
             {% endif %}
-            {% if peut_preparer_itineraires %}
+            {% if peut_preparer_itineraires and utilisateur.role != "admin" %}
             <a href="/trajets">Trajets</a>
             {% endif %}
             <form class="nav-logout" action="/logout" method="post">

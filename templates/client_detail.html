@@ -6,33 +6,31 @@
 <section class="admin-page">
     <h1>Fiche du client</h1>
 
-    <dl class="player-details">
-        <dt>Matricule Angémoniaque</dt>
-        <dd>{{ client.personnage.matricule }}</dd>
-        <dt>Personnage</dt>
-        <dd>{{ client.personnage.nom }}</dd>
-        <dt>Compte MR</dt>
-        <dd>
-            {% if client.personnage.compte %}
-            {{ client.personnage.compte.username }}
-            {% else %}
-            Aucun compte associé
-            {% endif %}
-        </dd>
-        <dt>Profil Coursier</dt>
-        <dd>
-            {% if client.personnage.coursier %}
-            Oui — {{ client.personnage.coursier.grade.nom }}
-            {% else %}
-            Non
-            {% endif %}
-        </dd>
-        <dt>Description</dt>
-        <dd>{{ client.description or "—" }}</dd>
-    </dl>
+    <div class="client-profile-summary">
+        <dl class="player-details">
+            <dt>Client</dt>
+            <dd>{{ client.personnage.nom }}</dd>
+            <dt>Personnage</dt>
+            <dd>
+                <a href="/admin/personnages/{{ client.personnage.id }}">
+                    {{ client.personnage.matricule }}
+                </a>
+            </dd>
+            <dt>Description</dt>
+            <dd>{{ client.description or "—" }}</dd>
+        </dl>
+        <img class="character-profile-portrait client-detail-avatar"
+             src="{{ client.personnage.image_url or '/static/images/LogoMR03.png' }}"
+             alt="Portrait de {{ client.personnage.nom }}"
+             data-clan="{{ client.personnage.clan or '' }}"
+             data-has-portrait="{{ 'true' if client.personnage.image_url else 'false' }}">
+    </div>
 
     <div class="admin-actions">
         <a class="button-link" href="/clients/{{ client.id }}/modifier">Modifier la description</a>
+        <button class="button-danger" id="open-delete-client-dialog" type="button">
+            Supprimer le client
+        </button>
         <a href="/clients">Retour à la liste</a>
     </div>
 
@@ -47,4 +45,47 @@
         {% endif %}
     </section>
 </section>
+
+<dialog class="confirmation-dialog" id="delete-client-dialog"
+        aria-labelledby="delete-client-title" aria-describedby="delete-client-description">
+    <div class="confirmation-dialog__content">
+        {% if commandes %}
+        <h2 id="delete-client-title">Suppression impossible</h2>
+        <p id="delete-client-description">
+            Ce client ne peut pas être supprimé car il possède des commandes enregistrées.
+        </p>
+        <div class="confirmation-dialog__actions">
+            <form method="dialog">
+                <button type="submit">Fermer</button>
+            </form>
+        </div>
+        {% else %}
+        <h2 id="delete-client-title">Supprimer {{ client.personnage.nom }} ?</h2>
+        <p id="delete-client-description">
+            Le profil Client sera supprimé. Le personnage sera conservé et ses missions seront dissociées.
+            Cette action est irréversible.
+        </p>
+        <div class="confirmation-dialog__actions">
+            <form method="dialog">
+                <button type="submit">Annuler</button>
+            </form>
+            <form action="/clients/{{ client.id }}/supprimer" method="post">
+                <button class="button-danger" type="submit">Confirmer la suppression</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</dialog>
+
+<script>
+    (() => {
+        const dialog = document.getElementById("delete-client-dialog");
+        const openButton = document.getElementById("open-delete-client-dialog");
+
+        openButton.addEventListener("click", () => dialog.showModal());
+        {% if suppression_bloquee %}
+        dialog.showModal();
+        {% endif %}
+    })();
+</script>
 {% endblock %}

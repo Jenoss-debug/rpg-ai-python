@@ -36,6 +36,7 @@ from dependencies.auth import (
     exiger_connexion,
     peut_modifier_informations_personnage,
 )
+from routers.personnage_sort import cle_tri_matricule
 from routers.templates import templates
 
 
@@ -731,6 +732,13 @@ def liste_coursiers(
     db: Session = Depends(get_db)
 ):
     recherche = q.strip()
+    coursiers = db.scalars(_requete_coursiers(recherche)).all()
+    coursiers.sort(
+        key=lambda coursier: cle_tri_matricule(
+            coursier.personnage_id,
+            coursier.personnage.matricule
+        )
+    )
     return templates.TemplateResponse(
         request=request,
         name="admin_coursiers.html",
@@ -738,7 +746,7 @@ def liste_coursiers(
             "utilisateur": administrateur,
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
-            "coursiers": db.scalars(_requete_coursiers(recherche)).all(),
+            "coursiers": coursiers,
             "q": recherche
         }
     )
@@ -753,6 +761,12 @@ def tresorerie(
     tresor = _obtenir_tresorerie(db)
     parametres = _obtenir_parametres(db)
     coursiers = db.scalars(_requete_coursiers()).unique().all()
+    coursiers.sort(
+        key=lambda coursier: cle_tri_matricule(
+            coursier.personnage_id,
+            coursier.personnage.matricule
+        )
+    )
     total_general = tresor.solde_po + sum(
         coursier.personnage.po for coursier in coursiers
     )
@@ -1212,15 +1226,11 @@ def liste_personnages(
         ).all()
     ]
 
-    def matricule_sort_key(
-        personnage: tuple[int, str]
-    ) -> tuple[int, int, str, int]:
-        personnage_id, matricule = personnage
-        if matricule.isdecimal():
-            return (0, int(matricule), matricule, personnage_id)
-        return (1, 0, matricule.casefold(), personnage_id)
-
-    matricules.sort(key=matricule_sort_key)
+    matricules.sort(
+        key=lambda personnage: cle_tri_matricule(
+            personnage[0], personnage[1]
+        )
+    )
     total = len(matricules)
     nombre_personnages_par_page = 20
     nombre_pages = max(

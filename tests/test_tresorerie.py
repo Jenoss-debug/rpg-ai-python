@@ -1,9 +1,15 @@
 import unittest
 import json
+import re
+import os
+
+os.environ.setdefault("APP_ENV", "local")
+os.environ.setdefault("DB_PASSWORD", "test-password")
 
 from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
 from database.base import Base
 from database.models import (
@@ -21,9 +27,11 @@ from routers.admin import (
     _requete_coursiers,
     frais_distance_pm,
     jour_de_paye,
+    liste_coursiers,
     modifier_bourse_personnage,
     modifier_parametres,
     modifier_tresor,
+    tresorerie,
 )
 
 
@@ -104,6 +112,52 @@ class TresorerieTests(unittest.TestCase):
             [coursier.personnage.nom for coursier in coursiers],
             ["Ari", "Bram"],
         )
+
+    def test_courier_lists_sort_numeric_matricules_naturally(self):
+        personnages = [
+            Personnage(matricule="10", nom="A"),
+            Personnage(matricule="2", nom="B"),
+            Personnage(matricule="1", nom="Z"),
+        ]
+        self.db.add_all(personnages)
+        self.db.flush()
+        self.db.add_all([
+            Coursier(personnage_id=personnage.id, grade_id=self.grade.id)
+            for personnage in personnages
+        ])
+        self.db.commit()
+        request = Request({
+            "type": "http",
+            "http_version": "1.1",
+            "method": "GET",
+            "scheme": "http",
+            "path": "/admin/coursiers",
+            "raw_path": b"/admin/coursiers",
+            "query_string": b"",
+            "headers": [],
+            "server": ("testserver", 80),
+            "client": ("127.0.0.1", 12345),
+            "root_path": "",
+        })
+
+        coursiers_page = liste_coursiers(
+            request,
+            administrateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+        bourses_page = tresorerie(
+            request,
+            administrateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+        for rendered in (coursiers_page, bourses_page):
+            positions = [
+                re.search(
+                    rf">\s*{matricule}\s*</a>", rendered
+                ).start()
+                for matricule in ("1", "2", "10")
+            ]
+            self.assertEqual(positions, sorted(positions))
 
     def test_modification_bourse_persists_and_recalculates_total(self):
         reponse = modifier_bourse_personnage(

@@ -1,17 +1,47 @@
 import asyncio
 import os
+import re
 import unittest
+from types import SimpleNamespace
 
 os.environ.setdefault("APP_ENV", "local")
 os.environ.setdefault("DB_PASSWORD", "test-password")
 os.environ.setdefault("SESSION_SECRET", "test-session-secret")
 
 from serverFastApi import gerer_erreur_http
+from routers.templates import templates
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
 
 
 class AuthNavigationTests(unittest.TestCase):
+    def test_admin_navigation_uses_requested_order_and_labels(self):
+        rendered = templates.env.get_template("base.html").render(
+            utilisateur=SimpleNamespace(role="admin"),
+            peut_preparer_itineraires=True,
+        )
+        navigation = rendered.split(
+            '<nav class="site-nav" id="primary-navigation"', 1
+        )[1].split("</nav>", 1)[0]
+        liens = re.findall(r'<a href="([^"]+)">([^<]+)</a>', navigation)
+
+        self.assertEqual(
+            liens,
+            [
+                ("/", "Accueil"),
+                ("/admin", "Administration"),
+                ("/admin/joueurs", "Joueurs"),
+                ("/admin/personnages", "Personnages"),
+                ("/admin/coursiers", "Coursiers"),
+                ("/clients", "Clients"),
+                ("/commandes", "Commandes"),
+                ("/trajets", "Trajets"),
+                ("/admin/missions", "Missions"),
+                ("/tresorerie", "Trésorerie"),
+                ("/admin/cartes", "Cartes"),
+            ],
+        )
+
     def request(self, accept: str) -> Request:
         return Request({
             "type": "http",

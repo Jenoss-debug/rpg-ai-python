@@ -2,49 +2,37 @@
 
 {% block title %}Clients - Médiéval Relais{% endblock %}
 
-{% block content %}
-<section class="admin-page">
-    <div class="management-page-heading">
-        <img src="/static/images/LogoMR04.png" alt="" width="64" height="64">
-        <h1>Clients</h1>
-    </div>
-    <div class="admin-actions">
-        <form class="admin-form" action="/clients" method="get">
-            <label for="recherche-client">Rechercher par nom ou matricule</label>
-            <input id="recherche-client" name="q" type="search" value="{{ q }}">
-            <button type="submit">Rechercher</button>
-        </form>
-        <a class="button-link" href="/clients/nouveau">Créer un client</a>
-    </div>
-
-    {% if clients %}
+{% macro liste_personnages(titre, entrees, pagination, type_liste) %}
+<section class="client-list-section" aria-labelledby="titre-{{ type_liste }}">
+    <h2 id="titre-{{ type_liste }}">{{ titre }}</h2>
+    {% if entrees %}
     <div class="admin-table-container">
         <table class="admin-table">
             <thead>
                 <tr>
-                    <th scope="col">Matricule</th>
+                    <th scope="col">Client</th>
                     <th scope="col">Personnage</th>
-                    <th scope="col">Profil métier</th>
-                    <th scope="col">Compte MR</th>
+                    <th class="client-order-count" scope="col">Commandes associées</th>
                 </tr>
             </thead>
             <tbody>
-                {% for client in clients %}
+                {% for client in entrees %}
                 <tr>
                     <td>
-                        <a href="/clients/{{ client.id }}">{{ client.personnage.matricule }}</a>
+                        <a class="client-identity-link" href="/clients/{{ client.id }}">
+                            <img class="character-profile-portrait client-list-avatar"
+                                 src="{{ client.personnage.image_url or '/static/images/LogoMR03.png' }}"
+                                 alt=""
+                                 data-clan="{{ client.personnage.clan or '' }}"
+                                 data-has-portrait="{{ 'true' if client.personnage.image_url else 'false' }}">
+                            <span>{{ client.personnage.nom }}</span>
+                        </a>
                     </td>
-                    <td>{{ client.personnage.nom }}</td>
                     <td>
-                        Client{% if client.personnage.coursier %} · Coursier
-                        ({{ client.personnage.coursier.grade.nom }}){% endif %}
+                        <a href="/admin/personnages/{{ client.personnage.id }}">{{ client.personnage.matricule }}</a>
                     </td>
-                    <td>
-                        {% if client.personnage.compte %}
-                        {{ client.personnage.compte.username }}
-                        {% else %}
-                        —
-                        {% endif %}
+                    <td class="client-order-count">
+                        <strong>{{ nombre_commandes[client.id] }}</strong>
                     </td>
                 </tr>
                 {% endfor %}
@@ -52,9 +40,56 @@
         </table>
     </div>
     {% elif q %}
-    <p class="empty-state">Aucun client ne correspond à cette recherche.</p>
+    <p class="empty-state">
+        Aucun {{ "client" if type_liste == "clients" else "prospect" }}
+        ne correspond à cette recherche.
+    </p>
     {% else %}
-    <p class="empty-state">Aucun client n’est enregistré.</p>
+    <p class="empty-state">
+        Aucun {{ "client" if type_liste == "clients" else "prospect" }}
+        n’est enregistré.
+    </p>
     {% endif %}
+    <div class="list-pagination">
+        <p class="list-pagination__count">
+            {{ pagination.total }} résultat{% if pagination.total != 1 %}s{% endif %}
+        </p>
+        {% if pagination.nombre_pages > 1 %}
+        <nav class="list-pagination__controls" aria-label="Pagination {{ titre|lower }}">
+            {% if pagination.precedent %}
+            <a class="button-link" href="{{ pagination.precedent }}" rel="prev">Précédent</a>
+            {% endif %}
+            <span aria-current="page">Page {{ pagination.page }} sur {{ pagination.nombre_pages }}</span>
+            {% if pagination.suivant %}
+            <a class="button-link" href="{{ pagination.suivant }}" rel="next">Suivant</a>
+            {% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</section>
+{% endmacro %}
+
+{% block content %}
+<section class="admin-page clients-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR04.png" alt="" width="64" height="64">
+        <h1>Clients</h1>
+    </div>
+    <div class="admin-actions clients-toolbar">
+        <form class="admin-form clients-search-form" action="/clients" method="get">
+            <label for="recherche-client">Rechercher par nom ou matricule</label>
+            <input id="recherche-client" name="q" type="search" value="{{ q }}">
+            <button type="submit" aria-label="Rechercher" title="Rechercher">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                    <path d="m16 16 5 5"></path>
+                </svg>
+            </button>
+        </form>
+        <a class="button-link" href="/clients/nouveau">Créer un client</a>
+    </div>
+
+    {{ liste_personnages("Clients", clients, pagination_clients, "clients") }}
+    {{ liste_personnages("Prospects", prospects, pagination_prospects, "prospects") }}
 </section>
 {% endblock %}
