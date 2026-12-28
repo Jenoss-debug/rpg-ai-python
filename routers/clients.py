@@ -11,6 +11,7 @@ from database.models import (
     Client,
     Commande,
     Coursier,
+    Delit,
     Mission,
     Personnage,
     Utilisateur
@@ -258,8 +259,18 @@ def liste_clients(
     ids_clients = page_courante(clients, page_clients)
     ids_prospects = page_courante(prospects, page_prospects)
     ids_page = ids_clients + ids_prospects
+    personnages_liste_rouge: set[int] = set()
     clients_par_id: dict[int, Client] = {}
     if ids_page:
+        personnages_liste_rouge = set(db.scalars(
+            select(Delit.personnage_id)
+            .join(Client, Client.personnage_id == Delit.personnage_id)
+            .where(
+                Client.id.in_(ids_page),
+                Delit.statut == "actif",
+            )
+            .distinct()
+        ).all())
         clients_par_id = {
             client.id: client
             for client in db.scalars(
@@ -316,6 +327,7 @@ def liste_clients(
             "clients": clients,
             "prospects": prospects,
             "nombre_commandes": nombre_commandes,
+            "personnages_liste_rouge": personnages_liste_rouge,
             "pagination_clients": pagination_clients,
             "pagination_prospects": pagination_prospects,
             "q": recherche,

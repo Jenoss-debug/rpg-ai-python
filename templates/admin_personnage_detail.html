@@ -70,5 +70,40 @@
         {% endif %}
         <a href="/admin/personnages">Retour à la liste</a>
     </div>
+
+    <section class="character-reliability" aria-labelledby="reliability-title">
+        <h2 id="reliability-title"
+            class="character-reliability__title {% if sur_liste_rouge %}character-reliability__title--red{% else %}character-reliability__title--green{% endif %}">
+            Fiabilité : {{ "Personnage sur liste rouge" if sur_liste_rouge else "Personnage fiable" }}
+        </h2>
+        {% if delits %}
+        <div class="admin-table-container">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Intitulé</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">Date de début</th>
+                        <th scope="col">Dédommagement</th>
+                        <th scope="col">Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for delit in delits %}
+                    <tr>
+                        <td><a href="/admin/delits/{{ delit.id }}">{{ delit.intitule }}</a></td>
+                        <td>{{ types_delit[delit.type] }}</td>
+                        <td>{{ delit.date_debut.strftime("%d/%m/%Y") if delit.date_debut else "—" }}</td>
+                        <td>{{ delit.dedommagement_po if delit.dedommagement_po is not none else "—" }}{% if delit.dedommagement_po is not none %} PO{% endif %}</td>
+                        <td>{{ statuts_delit[delit.statut] }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-state">Aucun délit enregistré pour ce personnage.</p>
+        {% endif %}
+    </section>
 </section>
 {% endblock %}

@@ -13,6 +13,7 @@ from database.models import (
     Carte,
     Client,
     Commande,
+    Delit,
     Mission,
     Personnage,
     TypeMission,
@@ -175,6 +176,60 @@ class ClientsListTests(unittest.TestCase):
         self.assertIn(">50</a>", clients_html)
         self.assertIn("1 résultat", clients_html)
         self.assertIn(f"/clients/{ordered_client.id}", clients_html)
+
+    def test_reliability_column_uses_active_offenses_for_clients_and_prospects(self):
+        red_client = self.ajouter_client("60", "Client rouge", commandes=1)
+        red_prospect = self.ajouter_client("61", "Prospect rouge")
+        self.ajouter_client("62", "Client fiable", commandes=1)
+        self.ajouter_client("63", "Prospect fiable")
+        self.db.add_all([
+            Delit(
+                personnage_id=red_client.personnage_id,
+                intitule="Délit client",
+                type="autre",
+                statut="actif",
+            ),
+            Delit(
+                personnage_id=red_prospect.personnage_id,
+                intitule="Délit prospect",
+                type="autre",
+                statut="actif",
+            ),
+        ])
+        self.db.commit()
+
+        rendered = liste_clients(
+            self.request(),
+            utilisateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+        clients_html = rendered.split(
+            'aria-labelledby="titre-clients">', 1
+        )[1].split("</section>", 1)[0]
+        prospects_html = rendered.split(
+            'aria-labelledby="titre-prospects">', 1
+        )[1].split("</section>", 1)[0]
+
+        self.assertIn(
+            '<th class="client-reliability" scope="col">Fiabilité</th>',
+            rendered,
+        )
+        for section_html, header in (
+            (clients_html, "Commandes associées"),
+            (prospects_html, "Devis associés"),
+        ):
+            self.assertGreater(
+                section_html.index(
+                    '<th class="client-reliability" scope="col">Fiabilité</th>'
+                ),
+                section_html.index(header),
+            )
+        self.assertIn('<td class="client-reliability">', rendered)
+        self.assertIn("aria-label=\"Personnage sur liste rouge\"", clients_html)
+        self.assertIn("aria-label=\"Personnage sur liste rouge\"", prospects_html)
+        self.assertIn("aria-label=\"Personnage fiable\"", clients_html)
+        self.assertIn("aria-label=\"Personnage fiable\"", prospects_html)
+        self.assertNotIn("Note interne", rendered)
 
     def test_client_detail_shows_character_identity_and_delete_confirmation(self):
         client = self.ajouter_client("40", "Personnage lié")

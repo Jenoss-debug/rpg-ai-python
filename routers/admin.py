@@ -23,6 +23,7 @@ from database.models import (
     Carte,
     CaseCarte,
     Coursier,
+    Delit,
     Grade,
     Mission,
     Personnage,
@@ -37,6 +38,7 @@ from dependencies.auth import (
     peut_modifier_informations_personnage,
 )
 from routers.personnage_sort import cle_tri_matricule
+from routers.delits import STATUTS_DELIT, TYPES_DELIT
 from routers.templates import templates
 
 
@@ -1717,6 +1719,15 @@ def fiche_personnage(
     db: Session = Depends(get_db)
 ):
     personnage = _obtenir_personnage(db, personnage_id)
+    delits = db.scalars(
+        select(Delit)
+        .where(Delit.personnage_id == personnage.id)
+        .order_by(
+            Delit.date_debut.is_(None),
+            Delit.date_debut.desc(),
+            Delit.id.desc(),
+        )
+    ).all()
     return templates.TemplateResponse(
         request=request,
         name="admin_personnage_detail.html",
@@ -1725,6 +1736,12 @@ def fiche_personnage(
             "peut_preparer_itineraires": True,
             "peut_gerer_clients": True,
             "personnage": personnage,
+            "delits": delits,
+            "types_delit": TYPES_DELIT,
+            "statuts_delit": STATUTS_DELIT,
+            "sur_liste_rouge": any(
+                delit.statut == "actif" for delit in delits
+            ),
         }
     )
 

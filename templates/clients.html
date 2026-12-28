@@ -15,6 +15,7 @@
                     <th class="client-order-count" scope="col">
                         {{ "Commandes associées" if type_liste == "clients" else "Devis associés" }}
                     </th>
+                    <th class="client-reliability" scope="col">Fiabilité</th>
                 </tr>
             </thead>
             <tbody>
@@ -35,6 +36,15 @@
                     </td>
                     <td class="client-order-count">
                         <strong>{{ nombre_commandes[client.id] }}</strong>
+                    </td>
+                    <td class="client-reliability">
+                        {% if client.personnage.id in personnages_liste_rouge %}
+                        <span class="reliability-dot reliability-dot--red" role="img"
+                              aria-label="Personnage sur liste rouge" title="Sur liste rouge"></span>
+                        {% else %}
+                        <span class="reliability-dot reliability-dot--green" role="img"
+                              aria-label="Personnage fiable" title="Fiable"></span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

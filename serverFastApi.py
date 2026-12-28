@@ -14,6 +14,7 @@ from routers.affectations import router as affectations_router
 from routers.auth import router as auth_router
 from routers.clients import router as clients_router
 from routers.commandes import router as commandes_router
+from routers.delits import router as delits_router
 from routers.pages import router as pages_router
 from routers.private import router as private_router
 from routers.trajets import router as trajets_router
@@ -72,6 +73,7 @@ serveur_rpg.include_router(auth_router)
 serveur_rpg.include_router(private_router)
 serveur_rpg.include_router(admin_router)
 serveur_rpg.include_router(admin_missions_router)
+serveur_rpg.include_router(delits_router)
 serveur_rpg.include_router(commandes_router)
 serveur_rpg.include_router(clients_router)
 serveur_rpg.include_router(affectations_router)

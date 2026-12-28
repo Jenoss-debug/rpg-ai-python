@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261228-client-detail-delete">
+    <link rel="stylesheet" href="/static/style.css?v=20261228-delits">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
@@ -41,6 +41,7 @@
             <a href="/trajets">Trajets</a>
             {% endif %}
             <a href="/admin/missions">Missions</a>
+            <a href="/admin/delits">Délits</a>
             <a href="/tresorerie">Trésorerie</a>
             <a href="/admin/cartes">Cartes</a>
             {% elif utilisateur.role == "coursier" %}

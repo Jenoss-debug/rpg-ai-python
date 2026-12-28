@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% macro tableau_delits(delits) %}
+<div class="admin-table-container">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th scope="col">Personnage</th>
+                <th scope="col">Intitulé</th>
+                <th scope="col">Type</th>
+                <th scope="col">Date de début</th>
+                <th scope="col">Dédommagement</th>
+                <th scope="col">Statut</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for delit in delits %}
+            <tr>
+                <td>
+                    <a class="delit-character-link"
+                       href="/admin/personnages/{{ delit.personnage.id }}">
+                        <img class="character-profile-portrait"
+                             src="{{ delit.personnage.image_url or '/static/images/LogoMR03.png' }}"
+                             alt=""
+                             data-clan="{{ delit.personnage.clan or '' }}"
+                             data-has-portrait="{{ 'true' if delit.personnage.image_url else 'false' }}">
+                        <span>{{ delit.personnage.nom }}<small>{{ delit.personnage.matricule }}</small></span>
+                    </a>
+                </td>
+                <td><a href="/admin/delits/{{ delit.id }}">{{ delit.intitule }}</a></td>
+                <td>{{ types_delit[delit.type] }}</td>
+                <td>{{ delit.date_debut.strftime("%d/%m/%Y") if delit.date_debut else "—" }}</td>
+                <td>{{ delit.dedommagement_po if delit.dedommagement_po is not none else "—" }}{% if delit.dedommagement_po is not none %} PO{% endif %}</td>
+                <td>{{ statuts_delit[delit.statut] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% macro pagination_delits(pagination, nom) %}
+<div class="list-pagination">
+    <p class="list-pagination__count">
+        {{ pagination.total }} délit{% if pagination.total != 1 %}s{% endif %}
+    </p>
+    {% if pagination.nombre_pages > 1 %}
+    <nav class="list-pagination__controls" aria-label="Pagination {{ nom }}">
+        {% if pagination.precedent %}
+        <a class="button-link" href="{{ pagination.precedent }}" rel="prev">Précédent</a>
+        {% endif %}
+        <span aria-current="page">Page {{ pagination.page }} sur {{ pagination.nombre_pages }}</span>
+        {% if pagination.suivant %}
+        <a class="button-link" href="{{ pagination.suivant }}" rel="next">Suivant</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block title %}Délits - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
+        <h1>Gestion des délits</h1>
+    </div>
+    <div class="admin-actions delits-toolbar">
+        <a class="button-link" href="/admin/delits/nouveau">Ajouter un délit</a>
+    </div>
+
+    <section class="record-list-section record-list-section--priority" aria-labelledby="delits-actifs-title">
+        <h2 id="delits-actifs-title">Délits actifs</h2>
+        {% if delits_actifs %}
+        {{ tableau_delits(delits_actifs) }}
+        {% else %}
+        <p class="empty-state">Aucun délit actif.</p>
+        {% endif %}
+        {{ pagination_delits(pagination_actifs, "des délits actifs") }}
+    </section>
+
+    <section class="record-list-section record-list-section--history" aria-labelledby="autres-delits-title">
+        <h2 id="autres-delits-title">Autres délits</h2>
+        {% if autres_delits %}
+        {{ tableau_delits(autres_delits) }}
+        {% else %}
+        <p class="empty-state">Aucun autre délit.</p>
+        {% endif %}
+        {{ pagination_delits(pagination_autres, "des autres délits") }}
+    </section>
+</section>
+{% endblock %}

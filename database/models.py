@@ -449,6 +449,52 @@ class Personnage(Base):
         back_populates="recrue",
         foreign_keys="Affectation.recrue_personnage_id"
     )
+    delits: Mapped[list[Delit]] = relationship(back_populates="personnage")
+
+
+class Delit(Base):
+    __tablename__ = "delits"
+
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('agression_coursier', 'meurtre_coursier', "
+            "'mauvais_payeur', 'autre')",
+            name="ck_delits_type"
+        ),
+        CheckConstraint(
+            "statut IN ('brouillon', 'actif', 'acquitte', 'abandonne')",
+            name="ck_delits_statut"
+        ),
+        CheckConstraint(
+            "dedommagement_po IS NULL OR dedommagement_po >= 0",
+            name="ck_delits_dedommagement_non_negatif"
+        ),
+        CheckConstraint(
+            "date_debut IS NULL OR date_fin IS NULL OR date_fin >= date_debut",
+            name="ck_delits_dates_coherentes"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    personnage_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "personnages.id",
+            name="fk_delits_personnage_id_personnages",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+        index=True
+    )
+    intitule: Mapped[str] = mapped_column(String(150), nullable=False)
+    motif: Mapped[str | None] = mapped_column(Text, nullable=True)
+    date_debut: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_fin: Mapped[date | None] = mapped_column(Date, nullable=True)
+    dedommagement_po: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    note_interne: Mapped[str | None] = mapped_column(Text, nullable=True)
+    statut: Mapped[str] = mapped_column(String(20), nullable=False)
+
+    personnage: Mapped[Personnage] = relationship(back_populates="delits")
 
 
 class Mission(Base):

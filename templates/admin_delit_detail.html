@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ delit.intitule }} - Délit - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <h1>{{ delit.intitule }}</h1>
+
+    <div class="delit-detail-character">
+        <img class="character-profile-portrait"
+             src="{{ delit.personnage.image_url or '/static/images/LogoMR03.png' }}"
+             alt=""
+             data-clan="{{ delit.personnage.clan or '' }}"
+             data-has-portrait="{{ 'true' if delit.personnage.image_url else 'false' }}">
+        <div>
+            <a href="/admin/personnages/{{ delit.personnage.id }}">{{ delit.personnage.nom }}</a>
+            <span>Matricule {{ delit.personnage.matricule }}</span>
+        </div>
+    </div>
+
+    <dl class="player-details">
+        <dt>Intitulé</dt>
+        <dd>{{ delit.intitule }}</dd>
+        <dt>Type</dt>
+        <dd>{{ types_delit[delit.type] }}</dd>
+        <dt>Motif</dt>
+        <dd>{{ delit.motif or "—" }}</dd>
+        <dt>Date de début</dt>
+        <dd>{{ delit.date_debut.strftime("%d/%m/%Y") if delit.date_debut else "—" }}</dd>
+        <dt>Date de fin</dt>
+        <dd>{{ delit.date_fin.strftime("%d/%m/%Y") if delit.date_fin else "—" }}</dd>
+        <dt>Dédommagement</dt>
+        <dd>{{ delit.dedommagement_po if delit.dedommagement_po is not none else "—" }}{% if delit.dedommagement_po is not none %} PO{% endif %}</dd>
+        <dt>Note interne</dt>
+        <dd>{{ delit.note_interne or "—" }}</dd>
+        <dt>Statut</dt>
+        <dd>{{ statuts_delit[delit.statut] }}</dd>
+    </dl>
+
+    <div class="admin-actions">
+        <a class="button-link" href="/admin/delits/{{ delit.id }}/modifier">Modifier</a>
+        <a href="/admin/delits">Retour à la liste</a>
+    </div>
+</section>
+{% endblock %}
