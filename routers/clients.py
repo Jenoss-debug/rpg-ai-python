@@ -2,7 +2,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import case, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -21,6 +21,12 @@ from routers.templates import templates
 
 
 router = APIRouter()
+STATUTS_COMMANDE_CLIENT = (
+    "devis_signe",
+    "confiee",
+    "terminee",
+    "perdue",
+)
 
 
 def _charger_client(db: Session, client_id: int) -> Client | None:
@@ -182,7 +188,15 @@ def liste_clients(
         select(
             Client.id,
             Personnage.matricule,
-            func.count(Commande.id).label("nombre_commandes")
+            func.count(Commande.id).label("nombre_commandes"),
+            func.count(
+                case(
+                    (
+                        Commande.statut.in_(STATUTS_COMMANDE_CLIENT),
+                        Commande.id,
+                    )
+                )
+            ).label("nombre_commandes_qualifiantes"),
         )
         .join(Personnage, Client.personnage_id == Personnage.id)
         .outerjoin(Commande, Commande.client_id == Client.id)
@@ -197,19 +211,21 @@ def liste_clients(
             )
         )
 
-    clients: list[tuple[int, str, int]] = []
-    prospects: list[tuple[int, str, int]] = []
+    clients: list[tuple[int, str, int, int]] = []
+    prospects: list[tuple[int, str, int, int]] = []
     nombre_commandes: dict[int, int] = {}
-    for client_id, matricule, nombre in db.execute(requete).all():
-        client = (client_id, matricule, nombre)
+    for client_id, matricule, nombre, commandes_qualifiantes in db.execute(
+        requete
+    ).all():
+        client = (client_id, matricule, nombre, commandes_qualifiantes)
         nombre_commandes[client_id] = nombre
-        if nombre:
+        if commandes_qualifiantes:
             clients.append(client)
         else:
             prospects.append(client)
 
     def cle_tri_client(
-        client: tuple[int, str, int]
+        client: tuple[int, str, int, int]
     ) -> tuple[int, int, str, int]:
         return cle_tri_matricule(client[0], client[1])
 
@@ -229,12 +245,14 @@ def liste_clients(
     page_prospects = min(max(page_prospects, 1), nombre_pages_prospects)
 
     def page_courante(
-        entrees: list[tuple[int, str, int]], page: int
+        entrees: list[tuple[int, str, int, int]], page: int
     ) -> list[int]:
         debut = (page - 1) * nombre_par_page
         return [
             client_id
-            for client_id, _, _ in entrees[debut:debut + nombre_par_page]
+            for client_id, _, _, _ in entrees[
+                debut:debut + nombre_par_page
+            ]
         ]
 
     ids_clients = page_courante(clients, page_clients)
@@ -543,6 +561,14 @@ def fiche_client(
             "peut_gerer_clients": True,
             "client": client,
             "commandes": commandes,
-            "suppression_bloquee": suppression_bloquee
+            "suppression_bloquee": suppression_bloquee,
+            "type_personnage": (
+                "Client"
+                if any(
+                    commande.statut in STATUTS_COMMANDE_CLIENT
+                    for commande in commandes
+                )
+                else "Prospect"
+            ),
         }
     )

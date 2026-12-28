@@ -54,7 +54,9 @@ class ClientsListTests(unittest.TestCase):
             "root_path": "",
         })
 
-    def ajouter_client(self, matricule, nom, commandes=0):
+    def ajouter_client(
+        self, matricule, nom, commandes=0, statut="devis_signe"
+    ):
         client = Client(
             personnage=Personnage(matricule=matricule, nom=nom)
         )
@@ -66,19 +68,44 @@ class ClientsListTests(unittest.TestCase):
                 reference_commande=f"TEST-{int(matricule) * 10 + index:05}",
                 intitule=f"Commande {index}",
                 service="achat",
+                statut=statut,
                 client_id=client.id,
             ))
         return client
 
     def test_lists_separate_clients_from_prospects_and_sort_numerically(self):
-        for matricule in ("10", "2", "1"):
+        for matricule, statut, nombre in (
+            ("10", "devis_signe", 2),
+            ("2", "confiee", 1),
+            ("1", "terminee", 1),
+            ("4", "perdue", 1),
+        ):
             self.ajouter_client(
                 matricule,
                 f"Personnage {matricule}",
-                commandes=2 if matricule == "10" else 1,
+                commandes=nombre,
+                statut=statut,
             )
         for matricule in ("3", "11"):
             self.ajouter_client(matricule, f"Personnage {matricule}")
+        self.ajouter_client(
+            "12",
+            "Prospect avec devis",
+            commandes=1,
+            statut="devis_envoye",
+        )
+        self.ajouter_client(
+            "13",
+            "Prospect avec commande refusée",
+            commandes=1,
+            statut="refusee",
+        )
+        self.ajouter_client(
+            "14",
+            "Prospect avec commande en attente",
+            commandes=1,
+            statut="en_attente",
+        )
         self.db.commit()
 
         client_10 = (
@@ -110,9 +137,15 @@ class ClientsListTests(unittest.TestCase):
         self.assertIn('src="/static/images/avatar-10.png"', clients_html)
         self.assertIn('src="/static/images/LogoMR03.png"', clients_html)
         self.assertIn('<strong>2</strong>', clients_html)
+        self.assertIn(">4</a>", clients_html)
         self.assertNotIn(">3</a>", clients_html)
         self.assertIn(">3</a>", prospects_html)
         self.assertIn(">11</a>", prospects_html)
+        self.assertIn(">12</a>", prospects_html)
+        self.assertIn(">13</a>", prospects_html)
+        self.assertIn(">14</a>", prospects_html)
+        self.assertIn("Devis associés", prospects_html)
+        self.assertIn("<strong>1</strong>", prospects_html)
         self.assertNotIn("Profil métier", rendered)
         self.assertNotIn("Compte MR", rendered)
         self.assertIn("Commandes associées", rendered)
@@ -163,10 +196,31 @@ class ClientsListTests(unittest.TestCase):
         self.assertNotIn("Compte MR", rendered)
         self.assertNotIn("Profil Coursier", rendered)
         self.assertIn('id="open-delete-client-dialog"', rendered)
+        self.assertIn("<dt>Type</dt>", rendered)
+        self.assertIn("<dd>Prospect</dd>", rendered)
         self.assertIn(
             f'action="/clients/{client.id}/supprimer"',
             rendered,
         )
+
+    def test_client_type_uses_qualifying_order_statuses(self):
+        client = self.ajouter_client(
+            "43",
+            "Client avec commande perdue",
+            commandes=1,
+            statut="perdue",
+        )
+        self.db.commit()
+
+        rendered = fiche_client(
+            self.request(),
+            client.id,
+            utilisateur=self.admin,
+            db=self.db,
+        ).body.decode("utf-8")
+
+        self.assertIn("<dt>Type</dt>", rendered)
+        self.assertIn("<dd>Client</dd>", rendered)
 
     def test_client_with_commands_cannot_be_deleted_by_direct_post(self):
         client = self.ajouter_client("41", "Client commanditaire", commandes=1)

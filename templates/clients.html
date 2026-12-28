@@ -12,7 +12,9 @@
                 <tr>
                     <th scope="col">Client</th>
                     <th scope="col">Personnage</th>
-                    <th class="client-order-count" scope="col">Commandes associées</th>
+                    <th class="client-order-count" scope="col">
+                        {{ "Commandes associées" if type_liste == "clients" else "Devis associés" }}
+                    </th>
                 </tr>
             </thead>
             <tbody>
