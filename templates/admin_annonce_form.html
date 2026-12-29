@@ -21,8 +21,43 @@
         <label for="titre">Titre</label>
         <input id="titre" name="titre" type="text" maxlength="150" value="{{ values.titre }}" required>
 
-        <label for="description">Description</label>
-        <textarea id="description" name="description">{{ values.description }}</textarea>
+        <label for="description-editor">Description</label>
+        <div class="rich-text-editor" data-announcement-editor>
+            <div class="rich-text-editor__toolbar" role="toolbar" aria-label="Mise en forme de la description">
+                <button type="button" data-command="bold" aria-label="Gras" title="Gras">
+                    <strong>G</strong>
+                </button>
+                <button type="button" data-command="italic" aria-label="Italique" title="Italique">
+                    <em>I</em>
+                </button>
+                <button type="button" data-command="underline" aria-label="Souligné" title="Souligné">
+                    <u>S</u>
+                </button>
+                <label class="rich-text-editor__color">
+                    Couleur
+                    <span class="rich-text-editor__color-swatch" data-color-swatch aria-hidden="true"></span>
+                    <input type="color" value="#8b332c" data-text-color aria-label="Couleur du texte">
+                </label>
+                <button type="button" data-command="insertParagraph">Paragraphe</button>
+                <button type="button" data-command="insertLineBreak">Retour à la ligne</button>
+                <button type="button" data-command="insertUnorderedList">Liste à puces</button>
+                <button type="button" data-command="insertOrderedList">Liste numérotée</button>
+                <button type="button" data-action="link">Lien</button>
+                <button type="button" data-action="unlink">Supprimer le lien</button>
+                <label class="rich-text-editor__new-tab">
+                    <input type="checkbox" data-link-new-tab>
+                    Ouvrir les liens dans un nouvel onglet
+                </label>
+            </div>
+            <div id="description-editor" class="rich-text-editor__content" contenteditable="true"
+                role="textbox" aria-multiline="true" aria-label="Description de l’annonce" tabindex="0">
+                {{ values.description | safe }}
+            </div>
+            <textarea class="rich-text-editor__value" name="description" hidden>{{ values.description }}</textarea>
+            <p class="rich-text-editor__hint">
+                Sélectionnez le texte puis choisissez une mise en forme. Utilisez Ctrl+V pour coller votre contenu.
+            </p>
+        </div>
 
         <label for="date_publication">Date de publication</label>
         <input id="date_publication" name="date_publication" type="date"
@@ -52,4 +87,5 @@
         </div>
     </form>
 </section>
+<script src="/static/admin-annonce-editor.js?v=20261229-wysiwyg" defer></script>
 {% endblock %}

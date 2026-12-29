@@ -42,7 +42,9 @@
                         {{ annonce["date_publication"].strftime("%d/%m/%Y") }}
                     </time>
                     {% if annonce["description"] %}
-                    <p>{{ annonce["description"] }}</p>
+                    <div class="public-home-announcement-description">
+                        {{ annonce["description"] | safe }}
+                    </div>
                     {% else %}
                     <p class="public-mission-undisclosed">Aucune description.</p>
                     {% endif %}

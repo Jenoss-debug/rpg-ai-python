@@ -7,3 +7,4 @@ argon2-cffi
 python-multipart
 itsdangerous
 alembic>=1.16
+nh3>=0.3.2

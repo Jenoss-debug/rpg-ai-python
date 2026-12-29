@@ -31,7 +31,7 @@
                 </time>
                 <h2>{{ annonce["titre"] }}</h2>
                 {% if annonce["description"] %}
-                <p>{{ annonce["description"] }}</p>
+                <div class="public-announcement-description">{{ annonce["description"] | safe }}</div>
                 {% endif %}
             </div>
         </article>

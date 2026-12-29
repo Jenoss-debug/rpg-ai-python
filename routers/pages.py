@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from database.annonce_config import url_illustration_annonce
+from database.annonce_html import nettoyer_description_annonce
 from database.connexion import get_db
 from database.map_config import CARTES_ADMINISTRABLES
 from database.models import (
@@ -51,7 +52,9 @@ def _charger_annonces_publiees(
     return [
         {
             "titre": annonce.titre,
-            "description": annonce.description,
+            "description": nettoyer_description_annonce(
+                annonce.description
+            ),
             "date_publication": annonce.date_publication,
             "illustration_url": url_illustration_annonce(
                 annonce.illustration

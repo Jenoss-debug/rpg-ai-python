@@ -14,11 +14,13 @@ from sqlalchemy.orm import Session
 from starlette.requests import Request
 
 from database import annonce_config
+from database.annonce_html import nettoyer_description_annonce
 from database.base import Base
 from database.models import Annonce, Utilisateur
 from dependencies.auth import exiger_admin
 from routers.admin_annonces import (
     creer_annonce,
+    formulaire_modifier_annonce,
     liste_annonces,
     modifier_annonce,
     router,
@@ -65,9 +67,19 @@ class AnnonceTests(unittest.TestCase):
         self.db.add_all([
             Annonce(
                 titre="Publiée visible",
-                description="Texte public",
+                description=(
+                    "<p><strong>Texte public</strong> avec "
+                    "<span style=\"color: #8b332c\">couleur</span>.</p>"
+                ),
                 date_publication=date(2026, 1, 5),
                 illustration="Wanted Humain",
+                statut="publiee",
+            ),
+            Annonce(
+                titre="Ancienne annonce",
+                description="Première ligne\nDeuxième ligne",
+                date_publication=date(2026, 1, 4),
+                illustration="Wanted Ange",
                 statut="publiee",
             ),
             Annonce(
@@ -92,6 +104,10 @@ class AnnonceTests(unittest.TestCase):
         for response in pages:
             body = response.body.decode("utf-8")
             self.assertIn("Publiée visible", body)
+            self.assertIn("<strong>Texte public</strong>", body)
+            self.assertIn("color:#8b332c", body)
+            self.assertIn("Ancienne annonce", body)
+            self.assertIn("Première ligne\nDeuxième ligne", body)
             self.assertIn("/static/images/Wanted_Humain.png", body)
             self.assertIn("05/01/2026", body)
             self.assertNotIn("Brouillon privé", body)
@@ -101,7 +117,10 @@ class AnnonceTests(unittest.TestCase):
         response = creer_annonce(
             request=self.request("/admin/annonces"),
             titre="Annonce de test",
-            description="Texte",
+            description=(
+                "<p><strong>Texte</strong> "
+                "<span style=\"color: rgb(18, 52, 86);\">rouge</span></p>"
+            ),
             date_publication="2001-02-03",
             illustration="Wanted Ange",
             statut="brouillon",
@@ -115,13 +134,18 @@ class AnnonceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(annonce.date_publication, date(2001, 2, 3))
         self.assertEqual(annonce.statut, "brouillon")
+        self.assertIn("<strong>Texte</strong>", annonce.description)
+        self.assertIn("color:rgb(18, 52, 86)", annonce.description)
         self.assertIsNone(annonce.template)
 
         response = modifier_annonce(
             request=self.request("/admin/annonces/1/modifier"),
             annonce_id=annonce.id,
             titre=annonce.titre,
-            description="Texte publié",
+            description=(
+                "<ul><li><a href=\"https://example.test\" target=\"_blank\" "
+                "onclick=\"alert(1)\">Lien sécurisé</a></li></ul>"
+            ),
             date_publication="2001-02-03",
             illustration="Wanted Ange",
             statut="publiee",
@@ -132,6 +156,19 @@ class AnnonceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         self.assertEqual(annonce.statut, "publiee")
         self.assertEqual(annonce.date_publication, date(2001, 2, 3))
+        self.assertIn("<ul><li>", annonce.description)
+        self.assertIn('rel="noopener noreferrer"', annonce.description)
+        self.assertNotIn("onclick", annonce.description)
+
+        edit_response = formulaire_modifier_annonce(
+            self.request(f"/admin/annonces/{annonce.id}/modifier"),
+            annonce.id,
+            self.admin,
+            self.db,
+        )
+        edit_body = edit_response.body.decode("utf-8")
+        self.assertIn("Lien sécurisé", edit_body)
+        self.assertNotIn("onclick", edit_body)
 
     def test_admin_list_separates_published_drafts_and_archived(self):
         self.db.add_all([
@@ -179,6 +216,36 @@ class AnnonceTests(unittest.TestCase):
                 annonce_config.url_illustration_annonce("Wanted Humain"),
                 "/static/images/LogoMR03.png",
             )
+
+    def test_description_sanitizer_blocks_scripts_and_unsafe_urls(self):
+        sanitized = nettoyer_description_annonce(
+            '<p onclick="alert(1)" style="color:#ff0000;position:fixed">'
+            "<strong>Gras</strong><u>souligné</u>"
+            '<span style="color: rgb(12, 34, 56);">couleur sûre</span>'
+            '<span style="color:#ff0000;position:fixed">couleur contrôlée</span>'
+            '<span style="color: var(--user-color)">couleur inconnue</span>'
+            '<a href="javascript:alert(1)">lien risqué</a>'
+            '<script>alert(1)</script><iframe>contenu privé</iframe></p>'
+            "<div>Deuxième bloc</div>"
+            '<a href="https://example.test" target="_blank">lien sûr</a>'
+        )
+
+        self.assertIn("<strong>Gras</strong>", sanitized)
+        self.assertIn("<u>souligné</u>", sanitized)
+        self.assertIn("<div>Deuxième bloc</div>", sanitized)
+        self.assertIn('style="color:rgb(12, 34, 56)"', sanitized)
+        self.assertIn('style="color:#ff0000"', sanitized)
+        self.assertIn("couleur inconnue", sanitized)
+        self.assertNotIn("var(--user-color)", sanitized)
+        self.assertNotIn("onclick", sanitized)
+        self.assertNotIn("position", sanitized)
+        self.assertNotIn("<script", sanitized)
+        self.assertNotIn("alert(1)", sanitized)
+        self.assertNotIn("<iframe", sanitized)
+        self.assertNotIn('href="javascript:', sanitized)
+        self.assertIn('href="https://example.test"', sanitized)
+        self.assertIn('target="_blank"', sanitized)
+        self.assertIn('rel="noopener noreferrer"', sanitized)
 
     def test_new_news_illustrations_resolve_to_existing_images(self):
         for valeur, fichier in (

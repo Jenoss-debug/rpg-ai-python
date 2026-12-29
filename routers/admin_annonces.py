@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database.annonce_config import ILLUSTRATIONS_ANNONCE, STATUTS_ANNONCE
+from database.annonce_html import nettoyer_description_annonce
 from database.connexion import get_db
 from database.models import Annonce, Utilisateur
 from dependencies.auth import exiger_admin
@@ -30,6 +31,7 @@ def _valider_champs(
     statut: str,
 ) -> tuple[dict[str, object] | None, str | None]:
     titre = titre.strip()
+    description = nettoyer_description_annonce(description).strip()
     if not titre:
         return None, "Le titre de l’annonce est obligatoire."
     if len(titre) > 150:
@@ -45,7 +47,7 @@ def _valider_champs(
 
     return {
         "titre": titre,
-        "description": description.strip() or None,
+        "description": description or None,
         "date_publication": date_saisie,
         "illustration": illustration,
         "statut": statut,
@@ -90,7 +92,7 @@ def _values_formulaire(
 ) -> dict[str, str]:
     return {
         "titre": titre,
-        "description": description,
+        "description": nettoyer_description_annonce(description),
         "date_publication": date_publication,
         "illustration": illustration,
         "statut": statut,
