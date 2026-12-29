@@ -22,7 +22,7 @@
     {% if annonces %}
     <div class="public-announcement-list">
         {% for annonce in annonces %}
-        <article class="public-announcement-card">
+        <article class="public-announcement-card" id="annonce-{{ annonce['id'] }}">
             <img class="public-announcement-card__illustration"
                 src="{{ annonce['illustration_url'] }}" alt="" decoding="async">
             <div class="public-announcement-card__content">
@@ -34,6 +34,17 @@
                 <div class="public-announcement-description">{{ annonce["description"] | safe }}</div>
                 {% endif %}
             </div>
+            <button class="public-announcement-share" type="button"
+                data-share-url="/annonces#annonce-{{ annonce['id'] }}"
+                aria-label="Copier le lien vers l’annonce {{ annonce['titre'] | e }}">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="5" r="3"></circle>
+                    <circle cx="6" cy="12" r="3"></circle>
+                    <circle cx="18" cy="19" r="3"></circle>
+                    <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path>
+                </svg>
+            </button>
         </article>
         {% endfor %}
     </div>
@@ -43,6 +54,9 @@
 
     <a class="button-link" href="/">Retour à l’accueil</a>
 </section>
+
+<div class="announcement-share-toast" role="status" aria-live="polite" aria-atomic="true"
+    data-announcement-share-toast></div>
 
 <dialog class="request-dialog request-dialog--announcement" id="announcement-dialog" role="dialog"
     aria-labelledby="announcement-dialog-title" aria-modal="true">
@@ -102,4 +116,5 @@
     </div>
 </dialog>
 <script src="/static/public-dialogs.js?v=20261229" defer></script>
+<script src="/static/public-announcement-share.js?v=20261230" defer></script>
 {% endblock %}

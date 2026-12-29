@@ -96,22 +96,38 @@ class AnnonceTests(unittest.TestCase):
             ),
         ])
         self.db.commit()
+        annonce_publique_id = self.db.scalar(
+            select(Annonce.id).where(Annonce.titre == "Publiée visible")
+        )
 
         pages = (
             annonces_publiques(self.request(), None, self.db),
             accueil(self.request("/"), None, self.db),
         )
-        for response in pages:
+        for index, response in enumerate(pages):
             body = response.body.decode("utf-8")
             self.assertIn("Publiée visible", body)
-            self.assertIn("<strong>Texte public</strong>", body)
-            self.assertIn("color:#8b332c", body)
             self.assertIn("Ancienne annonce", body)
-            self.assertIn("Première ligne\nDeuxième ligne", body)
             self.assertIn("/static/images/Wanted_Humain.png", body)
             self.assertIn("05/01/2026", body)
             self.assertNotIn("Brouillon privé", body)
             self.assertNotIn("Archivée privée", body)
+            if index == 0:
+                self.assertIn("<strong>Texte public</strong>", body)
+                self.assertIn("color:#8b332c", body)
+                self.assertIn("Première ligne\nDeuxième ligne", body)
+                self.assertIn(f'id="annonce-{annonce_publique_id}"', body)
+                self.assertIn(
+                    f'data-share-url="/annonces#annonce-{annonce_publique_id}"',
+                    body,
+                )
+            else:
+                self.assertIn(
+                    f'href="/annonces#annonce-{annonce_publique_id}"',
+                    body,
+                )
+                self.assertIn("Texte public avec couleur.", body)
+                self.assertNotIn("<strong>Texte public</strong>", body)
 
     def test_manual_date_and_status_are_saved_without_auto_date(self):
         response = creer_annonce(

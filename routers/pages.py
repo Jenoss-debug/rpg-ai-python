@@ -51,6 +51,7 @@ def _charger_annonces_publiees(
     annonces = db.scalars(requete).all()
     return [
         {
+            "id": annonce.id,
             "titre": annonce.titre,
             "description": nettoyer_description_annonce(
                 annonce.description

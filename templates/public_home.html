@@ -35,19 +35,22 @@
             <ol class="public-mission-list">
                 {% for annonce in annonces %}
                 <li class="public-mission">
-                    <img class="public-announcement-illustration"
-                        src="{{ annonce['illustration_url'] }}" alt="" aria-hidden="true">
-                    <h3>{{ annonce["titre"] }}</h3>
-                    <time datetime="{{ annonce['date_publication'].isoformat() }}">
-                        {{ annonce["date_publication"].strftime("%d/%m/%Y") }}
-                    </time>
-                    {% if annonce["description"] %}
-                    <div class="public-home-announcement-description">
-                        {{ annonce["description"] | safe }}
-                    </div>
-                    {% else %}
-                    <p class="public-mission-undisclosed">Aucune description.</p>
-                    {% endif %}
+                    <a class="public-home-announcement-link"
+                        href="/annonces#annonce-{{ annonce['id'] }}">
+                        <img class="public-announcement-illustration"
+                            src="{{ annonce['illustration_url'] }}" alt="" aria-hidden="true">
+                        <h3>{{ annonce["titre"] }}</h3>
+                        <time datetime="{{ annonce['date_publication'].isoformat() }}">
+                            {{ annonce["date_publication"].strftime("%d/%m/%Y") }}
+                        </time>
+                        {% if annonce["description"] %}
+                        <div class="public-home-announcement-description">
+                            {{ annonce["description"] | replace("</p>", " ") | replace("</li>", " ") | replace("<br>", " ") | striptags | trim }}
+                        </div>
+                        {% else %}
+                        <p class="public-mission-undisclosed">Aucune description.</p>
+                        {% endif %}
+                    </a>
                 </li>
                 {% endfor %}
             </ol>
