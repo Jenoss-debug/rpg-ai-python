@@ -2,10 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from database.annonce_config import url_illustration_annonce
 from database.connexion import get_db
 from database.map_config import CARTES_ADMINISTRABLES
 from database.models import (
     Affectation,
+    Annonce,
     Carte,
     Client,
     Commande,
@@ -34,27 +36,28 @@ LIBELLES_STATUTS = {
 }
 
 
-def _charger_missions_publiques_ouvertes(
+def _charger_annonces_publiees(
     db: Session,
     limite: int | None = None
-) -> list[dict[str, str | None]]:
+) -> list[dict[str, object]]:
     requete = (
-        select(Mission.titre, Mission.description_publique)
-        .where(
-            Mission.publique.is_(True),
-            Mission.statut == "ouverte"
-        )
-        .order_by(Mission.created_at.desc(), Mission.id.desc())
+        select(Annonce)
+        .where(Annonce.statut == "publiee")
+        .order_by(Annonce.date_publication.desc(), Annonce.id.desc())
     )
     if limite is not None:
         requete = requete.limit(limite)
-    lignes = db.execute(requete).mappings()
+    annonces = db.scalars(requete).all()
     return [
         {
-            "titre": ligne["titre"],
-            "description_publique": ligne["description_publique"]
+            "titre": annonce.titre,
+            "description": annonce.description,
+            "date_publication": annonce.date_publication,
+            "illustration_url": url_illustration_annonce(
+                annonce.illustration
+            ),
         }
-        for ligne in lignes
+        for annonce in annonces
     ]
 
 
@@ -75,18 +78,26 @@ def accueil(
     personnage_ba = db.scalar(
         select(Personnage).where(Personnage.matricule == "121")
     )
+    nombre_commandes_terminees = db.scalar(
+        select(func.count()).select_from(Commande).where(
+            Commande.statut == "terminee"
+        )
+    )
+    if not isinstance(nombre_commandes_terminees, int):
+        nombre_commandes_terminees = 0
 
     return templates.TemplateResponse(
         request=request,
         name="public_home.html",
         context={
             "utilisateur": utilisateur,
+            "nombre_commandes_terminees": nombre_commandes_terminees,
             "afficher_logo_jeu": True,
             "peut_preparer_itineraires": peut_preparer,
             "peut_gerer_affectations": peut_gerer,
             "peut_gerer_clients": peut_gerer,
             "personnage_ba": personnage_ba,
-            "missions": _charger_missions_publiques_ouvertes(db, limite=3)
+            "annonces": _charger_annonces_publiees(db, limite=3)
         }
     )
 
@@ -114,7 +125,7 @@ def annonces_publiques(
             "peut_preparer_itineraires": peut_preparer,
             "peut_gerer_affectations": peut_gerer,
             "peut_gerer_clients": peut_gerer,
-            "missions": _charger_missions_publiques_ouvertes(db)
+            "annonces": _charger_annonces_publiees(db)
         }
     )
 

@@ -9,29 +9,33 @@
     <header class="public-announcements-heading">
         <div>
             <p class="eyebrow">Le tableau de la guilde</p>
-            <h1 id="announcements-title">Annonces ouvertes</h1>
+            <h1 id="announcements-title">Annonces</h1>
         </div>
         <img src="/static/images/LogoMR04.png" alt="" aria-hidden="true"
             width="72" height="78" decoding="async">
     </header>
-    <p>Les missions marquées publiques et ouvertes à de nouveaux coursiers.</p>
+    <p>Les annonces publiées par Médiéval Relais.</p>
 
-    {% if missions %}
+    {% if annonces %}
     <div class="public-announcement-list">
-        {% for mission in missions %}
+        {% for annonce in annonces %}
         <article class="public-announcement-card">
-            <span class="status-badge status-badge--open">Ouverte</span>
-            <h2>{{ mission["titre"] }}</h2>
-            {% if mission["description_publique"] %}
-            <p>{{ mission["description_publique"] }}</p>
-            {% else %}
-            <p class="public-mission-undisclosed">Description non communiquée.</p>
-            {% endif %}
+            <img class="public-announcement-card__illustration"
+                src="{{ annonce['illustration_url'] }}" alt="" decoding="async">
+            <div class="public-announcement-card__content">
+                <time datetime="{{ annonce['date_publication'].isoformat() }}">
+                    {{ annonce["date_publication"].strftime("%d/%m/%Y") }}
+                </time>
+                <h2>{{ annonce["titre"] }}</h2>
+                {% if annonce["description"] %}
+                <p>{{ annonce["description"] }}</p>
+                {% endif %}
+            </div>
         </article>
         {% endfor %}
     </div>
     {% else %}
-    <p class="public-empty-state">Aucune annonce publique n’est ouverte pour le moment.</p>
+    <p class="public-empty-state">Aucune annonce publiée pour le moment.</p>
     {% endif %}
 
     <a class="button-link" href="/">Retour à l’accueil</a>

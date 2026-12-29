@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+
+{% if mode == "creation" %}
+{% set titre_page = "Créer une annonce" %}
+{% set action = "/admin/annonces" %}
+{% else %}
+{% set titre_page = "Modifier une annonce" %}
+{% set action = "/admin/annonces/" ~ annonce_id ~ "/modifier" %}
+{% endif %}
+
+{% block title %}{{ titre_page }} - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <h1>{{ titre_page }}</h1>
+    {% if erreur %}
+    <p class="form-error" role="alert">{{ erreur }}</p>
+    {% endif %}
+
+    <form class="admin-form" action="{{ action }}" method="post">
+        <label for="titre">Titre</label>
+        <input id="titre" name="titre" type="text" maxlength="150" value="{{ values.titre }}" required>
+
+        <label for="description">Description</label>
+        <textarea id="description" name="description">{{ values.description }}</textarea>
+
+        <label for="date_publication">Date de publication</label>
+        <input id="date_publication" name="date_publication" type="date"
+            value="{{ values.date_publication }}" required>
+
+        <label for="illustration">Illustration</label>
+        <select id="illustration" name="illustration" required>
+            {% for valeur in illustrations_annonce %}
+            <option value="{{ valeur }}" {% if values.illustration == valeur %}selected{% endif %}>
+                {{ valeur }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <label for="statut">Statut</label>
+        <select id="statut" name="statut" required>
+            {% for code, libelle in statuts_annonce.items() %}
+            <option value="{{ code }}" {% if values.statut == code %}selected{% endif %}>
+                {{ libelle }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <div class="admin-actions">
+            <button type="submit">Enregistrer</button>
+            <a href="/admin/annonces">Annuler</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

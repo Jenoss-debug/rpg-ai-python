@@ -3282,9 +3282,9 @@ body.map-canvas-page .route-grid-frame {
 
 .public-scene-intro h1 {
     margin: 0;
-    color: var(--color-wood-deep);
+    color: #3d3734;
     font-family: var(--font-display);
-    font-size: clamp(2rem, 2vw, 2rem);
+    font-size: 1.8rem;
     line-height: 1.05;
 }
 
@@ -3292,6 +3292,11 @@ body.map-canvas-page .route-grid-frame {
     max-width: 34rem;
     margin: 0.65rem 0 0;
     color: var(--color-muted);
+}
+
+.public-scene-intro>p.public-completed-orders {
+    color: #3d3734;
+    font-weight: 700;
 }
 
 .public-tracking-lookup {
@@ -3304,7 +3309,7 @@ body.map-canvas-page .route-grid-frame {
 
 .public-tracking-lookup label {
     grid-column: 1 / -1;
-    color: var(--color-wood-deep);
+    color: var(--color-gold);
     font-weight: 700;
 }
 
@@ -3388,8 +3393,19 @@ body.map-canvas-page .route-grid-frame {
 }
 
 .public-mission {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 0.6rem;
     padding: 0.4rem 0;
     border-bottom: 1px solid rgba(233, 216, 181, 0.22);
+}
+
+.public-mission .public-announcement-illustration {
+    grid-row: span 3;
+    width: 3.2rem;
+    height: 3.2rem;
+    object-fit: cover;
+    border-radius: 4px;
 }
 
 .public-mission h3 {
@@ -3399,6 +3415,11 @@ body.map-canvas-page .route-grid-frame {
     font-size: 0.95rem;
     line-height: 1.25;
     overflow-wrap: anywhere;
+}
+
+.public-mission time {
+    color: #d7c6a9;
+    font-size: 0.72rem;
 }
 
 .public-mission p {
@@ -4139,6 +4160,28 @@ body.map-canvas-page .route-grid-frame {
     background: var(--color-paper-raised);
 }
 
+.public-announcement-card {
+    display: grid;
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.public-announcement-card__illustration {
+    display: block;
+    width: 100%;
+    max-height: 16rem;
+    object-fit: contain;
+    border-radius: 4px;
+}
+
+.public-announcement-card__content time {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
 .guild-feature h3,
 .public-announcement-card h2 {
     margin: 0 0 0.45rem;
@@ -4164,7 +4207,7 @@ body.map-canvas-page .route-grid-frame {
 }
 
 .public-announcement-card h2 {
-    margin-top: 0.6rem;
+    margin-top: 0;
 }
 
 .public-announcements>.button-link {
@@ -4393,7 +4436,7 @@ body.map-canvas-page .route-grid-frame {
     }
 
     .public-scene-intro h1 {
-        font-size: clamp(1.6rem, 7vw, 2.2rem);
+        font-size: 1.8rem;
     }
 
     .public-scene-intro>p:not(.eyebrow) {
@@ -4452,6 +4495,10 @@ body.map-canvas-page .route-grid-frame {
     .public-announcements-heading img {
         width: 3.5rem;
         height: 3.8rem;
+    }
+
+    .public-announcement-card {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .guild-features,

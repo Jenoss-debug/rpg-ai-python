@@ -13,12 +13,12 @@
         <div class="public-scene-intro">
             <p class="eyebrow">Médiéval Relais</p>
             <h1>Les routes sont longues, mais nos coursiers sont déjà en selle.</h1>
-            <p>La faction veille sur les plis, les colis et les missions qui font vivre le royaume.</p>
+            <p class="public-completed-orders">Déjà {{ nombre_commandes_terminees }} commandes clients honorées.</p>
             <form class="public-tracking-lookup" action="/suivi-commande" method="get">
-                <label for="public-order-reference">Suivez votre livraison</label>
+                <label for="public-order-reference">Saisissez votre référence commande</label>
                 <input id="public-order-reference" name="ref" type="text" maxlength="11" placeholder="MR-A7K9P2QX"
                     autocomplete="off" autocapitalize="characters" required>
-                <button class="button-link" type="submit">Suivre la commande</button>
+                <button class="button-link" type="submit">Suivre votre colis</button>
             </form>
         </div>
 
@@ -31,15 +31,20 @@
                 </div>
             </div>
 
-            {% if missions %}
+            {% if annonces %}
             <ol class="public-mission-list">
-                {% for mission in missions %}
+                {% for annonce in annonces %}
                 <li class="public-mission">
-                    <h3>{{ mission["titre"] }}</h3>
-                    {% if mission["description_publique"] %}
-                    <p>{{ mission["description_publique"] }}</p>
+                    <img class="public-announcement-illustration"
+                        src="{{ annonce['illustration_url'] }}" alt="" aria-hidden="true">
+                    <h3>{{ annonce["titre"] }}</h3>
+                    <time datetime="{{ annonce['date_publication'].isoformat() }}">
+                        {{ annonce["date_publication"].strftime("%d/%m/%Y") }}
+                    </time>
+                    {% if annonce["description"] %}
+                    <p>{{ annonce["description"] }}</p>
                     {% else %}
-                    <p class="public-mission-undisclosed">Description non communiquée.</p>
+                    <p class="public-mission-undisclosed">Aucune description.</p>
                     {% endif %}
                 </li>
                 {% endfor %}

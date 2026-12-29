@@ -497,6 +497,35 @@ class Delit(Base):
     personnage: Mapped[Personnage] = relationship(back_populates="delits")
 
 
+class Annonce(Base):
+    __tablename__ = "annonces"
+
+    __table_args__ = (
+        CheckConstraint(
+            "statut IN ('brouillon', 'publiee', 'archivee')",
+            name="ck_annonces_statut",
+        ),
+        Index(
+            "ix_annonces_statut_date_publication",
+            "statut",
+            "date_publication",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    titre: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    date_publication: Mapped[date] = mapped_column(Date, nullable=False)
+    template: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    illustration: Mapped[str] = mapped_column(String(100), nullable=False)
+    statut: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="brouillon",
+        server_default="brouillon",
+    )
+
+
 class Mission(Base):
     __tablename__ = "missions"
 

@@ -28,7 +28,7 @@ class HomeNavigationTests(unittest.TestCase):
             "root_path": "",
         })
 
-    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages._charger_annonces_publiees", return_value=[])
     @patch("routers.pages.peut_gerer_affectations", return_value=True)
     @patch("routers.pages.peut_preparer_itineraires", return_value=True)
     def test_connected_courier_sees_its_full_menu_on_home(
@@ -62,6 +62,7 @@ class HomeNavigationTests(unittest.TestCase):
         ):
             self.assertIn(f'href="{path}"', header)
         self.assertNotIn('href="/preparation-itineraires"', header)
+        self.assertNotIn('href="/admin/annonces"', header)
         self.assertIn('action="/logout"', header)
         self.assertNotIn('href="/annonces"', header)
         self.assertIn("Médiéval Relais", header)
@@ -88,7 +89,24 @@ class HomeNavigationTests(unittest.TestCase):
             2,
         )
 
-    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages._charger_annonces_publiees", return_value=[])
+    def test_home_displays_completed_order_count_and_tracking_labels(
+        self,
+        _charger_missions,
+    ):
+        db = Mock()
+        db.scalar.side_effect = [None, 42]
+
+        body = accueil(self.request(), None, db).body.decode()
+
+        self.assertIn("Déjà 42 commandes clients honorées.", body)
+        self.assertIn("Saisissez votre référence commande", body)
+        self.assertIn("Suivre votre colis", body)
+        self.assertNotIn("La faction veille sur les plis", body)
+        self.assertNotIn("Suivez votre livraison", body)
+        self.assertNotIn("Suivre la commande", body)
+
+    @patch("routers.pages._charger_annonces_publiees", return_value=[])
     def test_missing_ba_uses_default_portrait_in_both_popups(
         self,
         _charger_missions,
@@ -108,7 +126,7 @@ class HomeNavigationTests(unittest.TestCase):
             all('/static/images/LogoMR03.png' in image for image in portraits)
         )
 
-    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages._charger_annonces_publiees", return_value=[])
     @patch("routers.pages.peut_gerer_affectations", return_value=True)
     @patch("routers.pages.peut_preparer_itineraires", return_value=True)
     def test_connected_courier_sees_its_menu_on_announcements(
@@ -143,7 +161,7 @@ class HomeNavigationTests(unittest.TestCase):
         self.assertIn('action="/logout"', header)
         self.assertNotIn('href="/login"', header)
 
-    @patch("routers.pages._charger_missions_publiques_ouvertes", return_value=[])
+    @patch("routers.pages._charger_annonces_publiees", return_value=[])
     def test_disconnected_announcements_keeps_login_action(self, _charger_missions):
         body = annonces_publiques(
             self.request("/annonces"),
@@ -158,7 +176,7 @@ class HomeNavigationTests(unittest.TestCase):
     def test_disconnected_pages_have_only_right_aligned_login_action(self):
         pages = (
             ("login.html", {"erreur": None}),
-            ("public_announcements.html", {"missions": []}),
+            ("public_announcements.html", {"annonces": []}),
         )
 
         for template_name, context in pages:

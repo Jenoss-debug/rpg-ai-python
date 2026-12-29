@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% macro tableau_annonces(annonces) %}
+<div class="admin-table-container">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th scope="col">Titre</th>
+                <th scope="col">Date de publication</th>
+                <th scope="col">Illustration</th>
+                <th scope="col">Statut</th>
+                <th scope="col">Gestion</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for annonce in annonces %}
+            <tr>
+                <td>{{ annonce.titre }}</td>
+                <td>{{ annonce.date_publication.strftime("%d/%m/%Y") }}</td>
+                <td>{{ annonce.illustration }}</td>
+                <td>{{ statuts_annonce[annonce.statut] }}</td>
+                <td>
+                    <a href="/admin/annonces/{{ annonce.id }}/modifier">Modifier</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}
+
+{% block title %}Annonces - Administration - Médiéval Relais{% endblock %}
+
+{% block content %}
+<section class="admin-page">
+    <div class="management-page-heading">
+        <img src="/static/images/LogoMR05.png" alt="" width="64" height="64">
+        <h1>Gestion des annonces</h1>
+    </div>
+    <div class="admin-actions">
+        <a class="button-link" href="/admin/annonces/nouvelle">Créer une annonce</a>
+    </div>
+
+    <section class="record-list-section record-list-section--priority" aria-labelledby="annonces-publiees-title">
+        <h2 id="annonces-publiees-title">Annonces publiées</h2>
+        {% if annonces_publiees %}
+        {{ tableau_annonces(annonces_publiees) }}
+        {% else %}
+        <p class="empty-state">Aucune annonce publiée.</p>
+        {% endif %}
+    </section>
+
+    <section class="record-list-section" aria-labelledby="annonces-brouillons-title">
+        <h2 id="annonces-brouillons-title">Brouillons</h2>
+        {% if annonces_brouillons %}
+        {{ tableau_annonces(annonces_brouillons) }}
+        {% else %}
+        <p class="empty-state">Aucun brouillon.</p>
+        {% endif %}
+    </section>
+
+    <section class="record-list-section record-list-section--history" aria-labelledby="annonces-archivees-title">
+        <div class="record-list-section__heading">
+            <h2 id="annonces-archivees-title">Annonces archivées</h2>
+            <span class="record-list-section__history-label">Historique</span>
+        </div>
+        {% if annonces_archivees %}
+        {{ tableau_annonces(annonces_archivees) }}
+        {% else %}
+        <p class="empty-state">Aucune annonce archivée.</p>
+        {% endif %}
+    </section>
+</section>
+{% endblock %}

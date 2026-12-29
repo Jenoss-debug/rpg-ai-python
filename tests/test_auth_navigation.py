@@ -37,6 +37,7 @@ class AuthNavigationTests(unittest.TestCase):
                 ("/commandes", "Commandes"),
                 ("/trajets", "Trajets"),
                 ("/admin/missions", "Missions"),
+                ("/admin/annonces", "Annonces"),
                 ("/admin/delits", "Délits"),
                 ("/tresorerie", "Trésorerie"),
                 ("/admin/cartes", "Cartes"),

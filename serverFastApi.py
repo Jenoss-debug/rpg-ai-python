@@ -9,6 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
 
 from routers.admin import router as admin_router
+from routers.admin_annonces import router as admin_annonces_router
 from routers.admin_missions import router as admin_missions_router
 from routers.affectations import router as affectations_router
 from routers.auth import router as auth_router
@@ -72,6 +73,7 @@ serveur_rpg.include_router(pages_router)
 serveur_rpg.include_router(auth_router)
 serveur_rpg.include_router(private_router)
 serveur_rpg.include_router(admin_router)
+serveur_rpg.include_router(admin_annonces_router)
 serveur_rpg.include_router(admin_missions_router)
 serveur_rpg.include_router(delits_router)
 serveur_rpg.include_router(commandes_router)
