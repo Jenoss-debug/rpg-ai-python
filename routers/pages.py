@@ -116,6 +116,9 @@ def annonces_publiques(
         utilisateur is not None
         and peut_gerer_affectations(utilisateur, db)
     )
+    personnage_ba = db.scalar(
+        select(Personnage).where(Personnage.matricule == "121")
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -125,6 +128,7 @@ def annonces_publiques(
             "peut_preparer_itineraires": peut_preparer,
             "peut_gerer_affectations": peut_gerer,
             "peut_gerer_clients": peut_gerer,
+            "personnage_ba": personnage_ba,
             "annonces": _charger_annonces_publiees(db)
         }
     )

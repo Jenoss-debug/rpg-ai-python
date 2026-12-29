@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Annonces ouvertes — Médiéval Relais{% endblock %}
+{% block title %}Annonces — Médiéval Relais{% endblock %}
 
 {% block body_class %}public-listing-page{% endblock %}
 
@@ -11,8 +11,11 @@
             <p class="eyebrow">Le tableau de la guilde</p>
             <h1 id="announcements-title">Annonces</h1>
         </div>
-        <img src="/static/images/LogoMR04.png" alt="" aria-hidden="true"
-            width="72" height="78" decoding="async">
+        <button class="button-link public-announcements-publish" type="button"
+            data-dialog-target="announcement-dialog" aria-haspopup="dialog" aria-controls="announcement-dialog">
+            <img src="/static/images/LogoMR03.png" alt="" aria-hidden="true" width="32" height="32">
+            Publiez votre annonce
+        </button>
     </header>
     <p>Les annonces publiées par Médiéval Relais.</p>
 
@@ -40,4 +43,63 @@
 
     <a class="button-link" href="/">Retour à l’accueil</a>
 </section>
+
+<dialog class="request-dialog request-dialog--announcement" id="announcement-dialog" role="dialog"
+    aria-labelledby="announcement-dialog-title" aria-modal="true">
+    <div class="request-dialog__content">
+        <header class="request-dialog__header">
+            <img class="request-dialog__emblem" src="/static/images/LogoMR05.png" alt="" aria-hidden="true" width="52"
+                height="52">
+            <div>
+                <p class="eyebrow">Tableau des annonces</p>
+                <h2 id="announcement-dialog-title">Besoin de faire passer un message ?</h2>
+            </div>
+            <button class="request-dialog__close" type="button" data-dialog-close
+                aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
+                    aria-hidden="true">&times;</span></button>
+        </header>
+        <div class="request-dialog__body">
+            <p>
+                Vous souhaitez proposer un objet à la vente, publier une annonce ou transmettre rapidement une nouvelle
+                dans le royaume ?
+            </p>
+            <p>
+                Médiéval Relais vous propose de relayer vos annonces auprès des habitants du royaume.
+            </p>
+            <p>
+                Contactez directement notre représentant en jeu pour lui présenter votre proposition.
+            </p>
+            <h3>Exemples de publications</h3>
+            <ul class="request-dialog__list">
+                <li>Mise en vente ou recherche d'un objet.</li>
+                <li>Recherche de prestataires pour une mission particulière.</li>
+                <li>Mettre une prime sur la tête d'un ennemi.</li>
+                <li>Rechercher un financement.</li>
+                <li>Toute autre annonce ...</li>
+            </ul>
+            <p>
+                Décrivez simplement votre proposition à notre représentant. Il vous indiquera les possibilités
+                de publication et de diffusion.
+            </p>
+            <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
+                <div class="request-contact__identity">
+                    <img class="character-profile-portrait"
+                        src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
+                        alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
+                        data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
+                        data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
+                    <div>
+                        <h3>Ba</h3>
+                        <p>Prince des lettres de Médiéval Relais</p>
+                        <p>Matricule : 121</p>
+                    </div>
+                </div>
+                <a class="button-link request-contact__button"
+                    href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
+                    rel="noopener noreferrer">Contacter Ba en jeu</a>
+            </aside>
+        </div>
+    </div>
+</dialog>
+<script src="/static/public-dialogs.js?v=20261229" defer></script>
 {% endblock %}

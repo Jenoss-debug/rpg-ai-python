@@ -78,7 +78,7 @@ class HomeNavigationTests(unittest.TestCase):
             body,
             flags=re.DOTALL,
         )
-        self.assertEqual(len(portraits), 2)
+        self.assertEqual(len(portraits), 1)
         self.assertTrue(
             all("https://example.test/ba.png" in image for image in portraits)
         )
@@ -86,7 +86,7 @@ class HomeNavigationTests(unittest.TestCase):
             body.count(
                 'href="https://www.angemoniaque.com/messagerie?destinataire=121"'
             ),
-            2,
+            1,
         )
 
     @patch("routers.pages._charger_annonces_publiees", return_value=[])
@@ -105,9 +105,16 @@ class HomeNavigationTests(unittest.TestCase):
         self.assertNotIn("La faction veille sur les plis", body)
         self.assertNotIn("Suivez votre livraison", body)
         self.assertNotIn("Suivre la commande", body)
+        self.assertIn("Dernières nouvelles", body)
+        self.assertNotIn("Affichage de la guilde", body)
+        self.assertIn('href="/annonces"', body)
+        self.assertIn("Afficher le Tableau des annonces", body)
+        self.assertIn("/static/images/LogoMR05.png", body)
+        self.assertNotIn("Publiez votre annonce", body)
+        self.assertNotIn('id="announcement-dialog"', body)
 
     @patch("routers.pages._charger_annonces_publiees", return_value=[])
-    def test_missing_ba_uses_default_portrait_in_both_popups(
+    def test_missing_ba_uses_default_portrait_in_home_popup(
         self,
         _charger_missions,
     ):
@@ -121,7 +128,7 @@ class HomeNavigationTests(unittest.TestCase):
             flags=re.DOTALL,
         )
 
-        self.assertEqual(len(portraits), 2)
+        self.assertEqual(len(portraits), 1)
         self.assertTrue(
             all('/static/images/LogoMR03.png' in image for image in portraits)
         )
@@ -144,7 +151,7 @@ class HomeNavigationTests(unittest.TestCase):
         body = annonces_publiques(
             self.request("/annonces"),
             utilisateur,
-            Mock(),
+            Mock(scalar=Mock(return_value=None)),
         ).body.decode()
         header = body.split("</header>", 1)[0]
 
@@ -163,15 +170,20 @@ class HomeNavigationTests(unittest.TestCase):
 
     @patch("routers.pages._charger_annonces_publiees", return_value=[])
     def test_disconnected_announcements_keeps_login_action(self, _charger_missions):
+        db = Mock()
+        db.scalar.return_value = None
         body = annonces_publiques(
             self.request("/annonces"),
             None,
-            Mock(),
+            db,
         ).body.decode()
         header = body.split("</header>", 1)[0]
 
         self.assertIn('href="/login"', header)
         self.assertNotIn('id="primary-navigation"', header)
+        self.assertIn('id="announcement-dialog"', body)
+        self.assertIn('data-dialog-target="announcement-dialog"', body)
+        self.assertIn("Publiez votre annonce", body)
 
     def test_disconnected_pages_have_only_right_aligned_login_action(self):
         pages = (

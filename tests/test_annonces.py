@@ -92,7 +92,7 @@ class AnnonceTests(unittest.TestCase):
         for response in pages:
             body = response.body.decode("utf-8")
             self.assertIn("Publiée visible", body)
-            self.assertIn("/static/images/Wanted_Humain.jpg", body)
+            self.assertIn("/static/images/Wanted_Humain.png", body)
             self.assertIn("05/01/2026", body)
             self.assertNotIn("Brouillon privé", body)
             self.assertNotIn("Archivée privée", body)
@@ -180,6 +180,22 @@ class AnnonceTests(unittest.TestCase):
                 "/static/images/LogoMR03.png",
             )
 
+    def test_new_news_illustrations_resolve_to_existing_images(self):
+        for valeur, fichier in (
+            ("Wanted Humain", "Wanted_Humain.png"),
+            ("Wanted Ange", "Wanted_Ange.png"),
+            ("Wanted Demon", "Wanted_Demon.png"),
+            ("News Enfer", "News_Enfer.png"),
+            ("News Paradis", "News_Paradis.png"),
+            ("News Terres Neutres", "News_Terres_Neutres.png"),
+            ("News Advertisement", "News_Advertisement.png"),
+        ):
+            with self.subTest(illustration=valeur):
+                self.assertEqual(
+                    annonce_config.url_illustration_annonce(valeur),
+                    f"/static/images/{fichier}",
+                )
+
     def test_admin_routes_are_protected_and_form_hides_template(self):
         routes = [
             route for route in router.routes
@@ -213,17 +229,17 @@ class AnnonceTests(unittest.TestCase):
                 "publiee": "Publiée",
                 "archivee": "Archivée",
             },
-            illustrations_annonce={
-                "Wanted Humain": "Wanted_Humain.jpg",
-                "Wanted Ange": "Wanted_Ange.jpg",
-                "Wanted Demon": "Wanted_Demon.jpg",
-            },
+            illustrations_annonce=annonce_config.ILLUSTRATIONS_ANNONCE,
             peut_preparer_itineraires=True,
             peut_gerer_clients=True,
         )
         self.assertIn('name="date_publication"', rendered)
         self.assertIn('name="illustration"', rendered)
         self.assertIn('name="statut"', rendered)
+        self.assertIn("News Enfer", rendered)
+        self.assertIn("News Paradis", rendered)
+        self.assertIn("News Terres Neutres", rendered)
+        self.assertIn("News Advertisement", rendered)
         self.assertNotIn('name="template"', rendered)
 
 

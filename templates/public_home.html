@@ -26,7 +26,7 @@
             <div class="public-board-heading">
                 <span class="board-seal" aria-hidden="true">MR</span>
                 <div>
-                    <p class="eyebrow">Affichage de la guilde</p>
+                    <p class="eyebrow">Dernières nouvelles</p>
                     <h2 id="public-board-title">Tableau des annonces</h2>
                 </div>
             </div>
@@ -55,12 +55,10 @@
             {% endif %}
 
             <div class="public-board-actions">
-                <a class="public-board-link" href="/annonces">Voir toutes les annonces</a>
-                <button class="public-board-link public-board-publish" type="button"
-                    data-dialog-target="announcement-dialog" aria-haspopup="dialog" aria-controls="announcement-dialog">
-                    <img src="/static/images/LogoMR03.png" alt="" aria-hidden="true" width="32" height="32">
-                    Publiez votre annonce
-                </button>
+                <a class="button-link public-board-all" href="/annonces">
+                    <img src="/static/images/LogoMR05.png" alt="" aria-hidden="true" width="32" height="32">
+                    Afficher le Tableau des annonces
+                </a>
             </div>
         </section>
 
@@ -164,119 +162,5 @@
     </div>
 </dialog>
 
-<dialog class="request-dialog request-dialog--announcement" id="announcement-dialog" role="dialog"
-    aria-labelledby="announcement-dialog-title" aria-modal="true">
-    <div class="request-dialog__content">
-        <header class="request-dialog__header">
-            <img class="request-dialog__emblem" src="/static/images/LogoMR05.png" alt="" aria-hidden="true" width="52"
-                height="52">
-            <div>
-                <p class="eyebrow">Tableau des annonces</p>
-                <h2 id="announcement-dialog-title">Besoin de faire passer un message ?</h2>
-            </div>
-            <button class="request-dialog__close" type="button" data-dialog-close
-                aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
-                    aria-hidden="true">&times;</span></button>
-        </header>
-        <div class="request-dialog__body">
-            <p>
-                Vous souhaitez proposer un objet à la vente, publier une annonce ou transmettre rapidement une nouvelle
-                dans le royaume ?
-            </p>
-            <p>
-                Médiéval Relais vous propose de relayer vos annonces auprès des habitants du royaume.
-            </p>
-            <p>
-                Contactez directement notre représentant en jeu pour lui présenter votre proposition.
-            </p>
-            <h3>Exemples de publications</h3>
-            <ul class="request-dialog__list">
-                <li>Mise en vente ou recherche d'un objet.</li>
-                <li>Recherche de prestataires pour une mission particulière.</li>
-                <li>Mettre une prime sur la tête d'un ennemi.</li>
-                <li>Rechercher un financement.</li>
-                <li>Toute autre annonce ...</li>
-            </ul>
-            <p>
-                Décrivez simplement votre proposition à notre représentant. Il vous indiquera les possibilités
-                de publication et de diffusion.
-            </p>
-            <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
-                <div class="request-contact__identity">
-                    <img class="character-profile-portrait"
-                        src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
-                        alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
-                        data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
-                        data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
-                    <div>
-                        <h3>Ba</h3>
-                        <p>Prince des lettres de Médiéval Relais</p>
-                        <p>Matricule : 121</p>
-                    </div>
-                </div>
-                <a class="button-link request-contact__button"
-                    href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
-                    rel="noopener noreferrer">Contacter Ba en jeu</a>
-            </aside>
-        </div>
-    </div>
-</dialog>
-
-<script>
-    (() => {
-        const openers = document.querySelectorAll("[data-dialog-target]");
-        let returnFocusTo = null;
-        let previousBodyOverflow = "";
-        let previousRootOverflow = "";
-
-        openers.forEach((opener) => {
-            const dialog = document.getElementById(opener.dataset.dialogTarget);
-            const closeButton = dialog.querySelector("[data-dialog-close]");
-
-            opener.addEventListener("click", () => {
-                returnFocusTo = opener;
-                previousBodyOverflow = document.body.style.overflow;
-                previousRootOverflow = document.documentElement.style.overflow;
-                document.body.style.overflow = "hidden";
-                document.documentElement.style.overflow = "hidden";
-                dialog.showModal();
-                closeButton.focus();
-            });
-
-            closeButton.addEventListener("click", () => dialog.close());
-            dialog.addEventListener("cancel", (event) => {
-                event.preventDefault();
-                dialog.close();
-            });
-            dialog.addEventListener("click", (event) => {
-                if (event.target !== dialog) {
-                    return;
-                }
-                const bounds = dialog.getBoundingClientRect();
-                const outside = event.clientX < bounds.left || event.clientX > bounds.right
-                    || event.clientY < bounds.top || event.clientY > bounds.bottom;
-                if (outside) {
-                    dialog.close();
-                }
-            });
-            dialog.addEventListener("close", () => {
-                document.body.style.overflow = previousBodyOverflow;
-                document.documentElement.style.overflow = previousRootOverflow;
-                if (returnFocusTo) {
-                    returnFocusTo.focus();
-                    returnFocusTo = null;
-                }
-            });
-        });
-
-        document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape") {
-                const openDialog = document.querySelector("dialog[open]");
-                if (openDialog) {
-                    openDialog.close();
-                }
-            }
-        });
-    })();
-</script>
+<script src="/static/public-dialogs.js?v=20261229" defer></script>
 {% endblock %}

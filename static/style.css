@@ -3402,10 +3402,12 @@ body.map-canvas-page .route-grid-frame {
 
 .public-mission .public-announcement-illustration {
     grid-row: span 3;
-    width: 3.2rem;
-    height: 3.2rem;
-    object-fit: cover;
+    width: 4.2rem;
+    height: 4.2rem;
+    padding: 0.15rem;
     border-radius: 4px;
+    background: #fffaf0;
+    object-fit: contain;
 }
 
 .public-mission h3 {
@@ -3448,50 +3450,35 @@ body.map-canvas-page .route-grid-frame {
     font-size: 0.7rem;
 }
 
-.public-board-link {
-    display: inline-flex;
-    min-height: 36px;
-    align-items: center;
-    color: #f3d28f;
-    font-weight: 700;
-    text-underline-offset: 0.2em;
-}
-
 .public-board-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem 0.75rem;
-    margin-top: 0.35rem;
+    justify-content: center;
+    margin-top: 1rem;
 }
 
-.public-board-publish {
-    gap: 0.4rem;
-    min-height: 36px;
-    padding: 0.35rem 0.6rem;
-    border: 1px solid rgba(243, 210, 143, 0.68);
-    border-radius: 5px;
-    background: rgba(167, 123, 62, 0.3);
-    color: #fff1d2;
-    font: 700 0.86rem/1.2 var(--font-body);
-    text-align: left;
+.public-board-all {
+    border: 2px solid #c1ceb3;
+    background: var(--color-leather);
+    box-shadow: 0 4px 12px rgba(35, 24, 18, 0.35);
+    color: #fff4dc;
+    text-decoration: none;
+    transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
 }
 
-.public-board-publish img {
+.public-board-all:hover {
+    transform: translateY(-2px);
+    border-color: #e6eddf;
+    background: var(--color-green);
+    color: #fffaf0;
+}
+
+.public-board-all img {
     width: 1.6rem;
     height: 1.6rem;
     flex: 0 0 auto;
     object-fit: contain;
-}
-
-.public-board-publish:hover {
-    border-color: #fff1d2;
-    background: rgba(167, 123, 62, 0.55);
-    color: #fffaf0;
-}
-
-.public-board-link:hover {
-    color: #fff1d2;
 }
 
 .public-empty-state {
@@ -4124,12 +4111,17 @@ body.map-canvas-page .route-grid-frame {
     margin-block: 0;
 }
 
-.public-announcements-heading img {
-    width: 4.5rem;
-    height: 4.9rem;
+.public-announcements-publish {
+    flex: 0 0 auto;
+    gap: 0.45rem;
+    text-align: left;
+}
+
+.public-announcements-publish img {
+    width: 1.8rem;
+    height: 1.8rem;
     flex: 0 0 auto;
     object-fit: contain;
-    filter: drop-shadow(0 3px 4px rgba(48, 34, 27, 0.2));
 }
 
 .guild-introduction h2,
@@ -4492,9 +4484,13 @@ body.map-canvas-page .route-grid-frame {
         padding: 1.15rem;
     }
 
-    .public-announcements-heading img {
-        width: 3.5rem;
-        height: 3.8rem;
+    .public-announcements-heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .public-announcements-publish {
+        margin-left: auto;
     }
 
     .public-announcement-card {
