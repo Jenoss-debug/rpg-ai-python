@@ -5,11 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Médiéval Relais{% endblock %}</title>
-    <link rel="stylesheet" href="/static/style.css?v=20261230-announcement-share">
+    <link rel="stylesheet" href="/static/style.css?v=20261230-public-header">
 </head>
 
 <body class="{% block body_class %}{% endblock %}">
-    <header class="site-header">
+    <header class="site-header{% if utilisateur is not defined or not utilisateur %} site-header--public{% endif %}">
         <div class="site-branding">
             <a class="brand" href="/">Médiéval Relais</a>
             {% if (utilisateur is not defined or not utilisateur) or afficher_logo_jeu | default(false) %}
