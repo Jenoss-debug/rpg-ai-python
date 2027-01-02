@@ -13,7 +13,10 @@ from database.models import (
     Client,
     Commande,
     Coursier,
+    Delit,
+    Grade,
     Mission,
+    ParametresTarification,
     Personnage,
     Utilisateur
 )
@@ -65,6 +68,72 @@ def _charger_annonces_publiees(
     ]
 
 
+def _charger_coursiers_publics(db: Session) -> list[dict[str, object]]:
+    commandes_terminees = (
+        select(
+            Commande.coursier_id.label("coursier_id"),
+            func.count(Commande.id).label("nombre_commandes_terminees"),
+        )
+        .where(
+            Commande.statut == "terminee",
+            Commande.coursier_id.is_not(None),
+        )
+        .group_by(Commande.coursier_id)
+        .subquery()
+    )
+    resultat = db.execute(
+        select(
+            Personnage.nom,
+            Personnage.matricule,
+            Personnage.image_url,
+            Grade.nom.label("grade"),
+            func.coalesce(
+                commandes_terminees.c.nombre_commandes_terminees,
+                0,
+            ).label("nombre_commandes_terminees"),
+        )
+        .select_from(Coursier)
+        .join(Personnage, Coursier.personnage_id == Personnage.id)
+        .join(Grade, Coursier.grade_id == Grade.id)
+        .outerjoin(
+            commandes_terminees,
+            commandes_terminees.c.coursier_id == Coursier.id,
+        )
+        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+    ).all()
+    return [
+        {
+            "nom": ligne.nom,
+            "matricule": ligne.matricule,
+            "image_url": ligne.image_url,
+            "grade": ligne.grade,
+            "nombre_commandes_terminees": ligne.nombre_commandes_terminees,
+        }
+        for ligne in resultat
+    ]
+
+
+def _charger_personnages_liste_rouge(
+    db: Session,
+) -> list[dict[str, str]]:
+    resultat = db.execute(
+        select(Personnage.nom, Personnage.matricule)
+        .where(
+            select(Delit.id)
+            .where(
+                Delit.personnage_id == Personnage.id,
+                Delit.statut == "actif",
+            )
+            .exists()
+        )
+        .order_by(func.lower(Personnage.nom), Personnage.matricule)
+    ).all()
+    return [
+        {"nom": ligne.nom, "matricule": ligne.matricule}
+        for ligne in resultat
+    ]
+
+
 @router.get("/")
 def accueil(
     request: Request,
@@ -87,6 +156,9 @@ def accueil(
             Commande.statut == "terminee"
         )
     )
+    parametres_tarification = db.scalar(
+        select(ParametresTarification).order_by(ParametresTarification.id)
+    )
     if not isinstance(nombre_commandes_terminees, int):
         nombre_commandes_terminees = 0
 
@@ -101,7 +173,10 @@ def accueil(
             "peut_gerer_affectations": peut_gerer,
             "peut_gerer_clients": peut_gerer,
             "personnage_ba": personnage_ba,
-            "annonces": _charger_annonces_publiees(db, limite=3)
+            "annonces": _charger_annonces_publiees(db, limite=3),
+            "parametres_tarification": parametres_tarification,
+            "coursiers_publics": _charger_coursiers_publics(db),
+            "personnages_liste_rouge": _charger_personnages_liste_rouge(db),
         }
     )
 

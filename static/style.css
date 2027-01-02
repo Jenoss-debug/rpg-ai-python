@@ -4209,7 +4209,6 @@ body.map-canvas-page .route-grid-frame {
     border-color: #303b2b;
 }
 
-.guild-introduction,
 .public-announcements {
     padding: clamp(1.25rem, 3vw, 2.5rem);
     border: 1px solid rgba(112, 70, 56, 0.32);
@@ -4245,25 +4244,411 @@ body.map-canvas-page .route-grid-frame {
     object-fit: contain;
 }
 
-.guild-introduction h2,
 .public-announcements h1 {
     margin-top: 0;
 }
 
-.guild-introduction-lead {
-    max-width: 52rem;
-    color: var(--color-muted);
-    font-size: 1.08rem;
-}
-
-.guild-features {
+.guild-presentation {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-    gap: 1rem;
-    margin: 1.5rem 0;
+    gap: clamp(1rem, 2vw, 1.65rem);
+    padding: clamp(1rem, 3vw, 2.6rem);
+    overflow: hidden;
+    border: 1px solid rgba(112, 70, 56, 0.48);
+    border-radius: 11px;
+    background:
+        linear-gradient(90deg, rgba(115, 77, 48, 0.045) 1px, transparent 1px),
+        linear-gradient(var(--color-paper-raised), var(--color-paper));
+    background-size: 5px 100%, auto;
+    box-shadow: var(--shadow-panel);
 }
 
-.guild-feature,
+.guild-presentation__header {
+    max-width: 58rem;
+    padding: 0.25rem 0 0.5rem;
+}
+
+.guild-presentation__header h2 {
+    margin: 0.15rem 0 0.55rem;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.8rem, 3.3vw, 2.8rem);
+    line-height: 1.08;
+}
+
+.guild-presentation__header p:last-child {
+    max-width: 48rem;
+    margin-bottom: 0;
+    color: var(--color-muted);
+    font-size: 1.05rem;
+}
+
+.guild-index {
+    padding: 1rem clamp(0.85rem, 2vw, 1.5rem);
+    border-block: 1px solid rgba(112, 70, 56, 0.35);
+    background: rgba(255, 250, 239, 0.66);
+}
+
+.guild-index__title {
+    margin: 0 0 0.65rem;
+    color: var(--color-gold);
+    font-family: var(--font-display);
+    font-weight: 700;
+}
+
+.guild-index ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.guild-index a {
+    display: flex;
+    min-height: 44px;
+    gap: 0.55rem;
+    align-items: center;
+    color: var(--color-ink);
+    font-weight: 700;
+    text-decoration-color: rgba(112, 70, 56, 0.42);
+    text-underline-offset: 0.2em;
+}
+
+.guild-index a:hover,
+.guild-index a:focus-visible {
+    color: var(--color-gold);
+}
+
+.guild-index a span {
+    color: var(--color-leather);
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+}
+
+.guild-chapter {
+    display: grid;
+    grid-template-columns: minmax(11rem, 0.72fr) minmax(0, 1.6fr);
+    gap: clamp(1.1rem, 3vw, 2.5rem);
+    align-items: start;
+    padding: clamp(1rem, 2.5vw, 2rem) 0;
+    border-bottom: 1px solid rgba(112, 70, 56, 0.28);
+    scroll-margin-top: 1rem;
+}
+
+.guild-chapter:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+.guild-chapter--guild {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    align-items: center;
+}
+
+.guild-chapter--guild .guild-chapter__art {
+    min-height: 18rem;
+}
+
+.guild-chapter--tariffs {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.guild-chapter--tariffs .guild-chapter__body {
+    grid-column: 1;
+    grid-row: auto;
+}
+
+.guild-chapter--tariffs .guild-chapter__art,
+.guild-chapter--tracking .guild-chapter__art,
+.guild-chapter--red-list .guild-chapter__art {
+    grid-column: 2;
+}
+
+.guild-chapter--tariffs .guild-chapter__body,
+.guild-chapter--tracking .guild-chapter__body,
+.guild-chapter--red-list .guild-chapter__body {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.guild-chapter__art {
+    position: relative;
+    min-height: 14rem;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px dashed rgba(112, 70, 56, 0.65);
+    border-radius: 5px;
+    background:
+        linear-gradient(135deg, transparent 49.7%, rgba(112, 70, 56, 0.11) 50%, transparent 50.3%),
+        linear-gradient(45deg, transparent 49.7%, rgba(112, 70, 56, 0.11) 50%, transparent 50.3%),
+        radial-gradient(ellipse at center, rgba(255, 250, 239, 0.7), rgba(210, 189, 152, 0.42));
+    box-shadow: inset 0 0 0 7px rgba(255, 250, 239, 0.4);
+}
+
+.guild-chapter__illustration {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: inherit;
+    object-fit: cover;
+}
+
+.guild-chapter__body {
+    min-width: 0;
+}
+
+.guild-chapter__number {
+    margin: 0 0 0.3rem;
+    color: var(--color-gold);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+}
+
+.guild-chapter__body h2 {
+    margin: 0 0 0.75rem;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    line-height: 1.12;
+}
+
+.guild-chapter__body p {
+    max-width: 68rem;
+}
+
+.guild-chapter__note {
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--color-gold-bright);
+    background: rgba(255, 250, 239, 0.72);
+    color: var(--color-muted);
+}
+
+.guild-tariff-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 1rem 0;
+}
+
+.guild-tariff-list div {
+    padding: 0.75rem;
+    border-bottom: 2px solid var(--color-leather);
+    background: rgba(255, 250, 239, 0.7);
+}
+
+.guild-tariff-list dt {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.guild-tariff-list dd {
+    margin: 0.25rem 0 0;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.guild-distance-heading {
+    margin: 1.3rem 0 0.35rem;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+}
+
+.guild-distance-rate {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.75rem;
+    align-items: baseline;
+    width: fit-content;
+    margin: 0.8rem 0;
+    padding: 0.55rem 1rem;
+    border-bottom: 2px solid var(--color-leather);
+    background: rgba(255, 250, 239, 0.7);
+}
+
+.guild-distance-rate strong {
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+}
+
+.guild-distance-rate span {
+    color: var(--color-muted);
+    font-weight: 700;
+}
+
+.guild-tariff-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 30rem);
+    gap: 1rem;
+    align-items: center;
+}
+
+.guild-tariff-copy {
+    min-width: 0;
+}
+
+.guild-tariff-pricing {
+    max-width: 58rem;
+    margin-top: 1rem;
+}
+
+.guild-tariff-layout > img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    justify-self: center;
+    border: 1px solid rgba(112, 70, 56, 0.5);
+    border-radius: 4px;
+    object-fit: cover;
+}
+
+.guild-payment-terms {
+    max-width: 58rem;
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(112, 70, 56, 0.35);
+}
+
+.guild-payment-terms h3 {
+    margin: 0 0 0.5rem;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+}
+
+.guild-payment-terms p {
+    margin: 0.35rem 0;
+}
+
+.guild-status-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin: 1.2rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.guild-status-list li {
+    min-width: 0;
+    padding: 0.8rem 0.9rem;
+    border-left: 3px solid var(--color-leather);
+    background: rgba(255, 250, 239, 0.72);
+}
+
+.guild-status-list h3 {
+    margin: 0 0 0.35rem;
+    color: var(--color-ink);
+    font-family: var(--font-display);
+}
+
+.guild-status-list p {
+    margin: 0.3rem 0 0;
+    color: var(--color-muted);
+    font-size: 0.92rem;
+}
+
+.guild-courier-roster {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 0.8rem;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.guild-courier {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: 0.9rem;
+    align-items: center;
+    min-width: 0;
+    padding: 0.85rem;
+    border: 1px solid rgba(112, 70, 56, 0.42);
+    border-radius: 5px;
+    background: linear-gradient(145deg, rgba(255, 250, 239, 0.9), rgba(224, 207, 173, 0.54));
+    box-shadow: inset 0 0 0 3px rgba(112, 70, 56, 0.07);
+}
+
+.guild-courier__portrait {
+    display: grid;
+    width: 6rem;
+    aspect-ratio: 1;
+    place-items: center;
+    overflow: hidden;
+    border: 3px solid var(--color-leather);
+    border-radius: 50%;
+    background: var(--color-paper);
+    color: var(--color-leather);
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 800;
+}
+
+.guild-courier__portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.guild-courier__details {
+    min-width: 0;
+}
+
+.guild-courier__rank,
+.guild-courier__details h3,
+.guild-courier__details p {
+    margin: 0.15rem 0;
+}
+
+.guild-courier__rank,
+.guild-courier__record {
+    color: var(--color-muted);
+    font-size: 0.84rem;
+}
+
+.guild-courier__details h3 {
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    overflow-wrap: anywhere;
+}
+
+.guild-red-list {
+    margin: 1rem 0 0;
+    padding: 0;
+    border-top: 1px solid rgba(112, 70, 56, 0.35);
+    list-style: none;
+}
+
+.guild-red-list li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.7rem 0.2rem;
+    border-bottom: 1px solid rgba(112, 70, 56, 0.25);
+}
+
+.guild-red-list li span:first-child {
+    color: var(--color-ink);
+    font-weight: 800;
+}
+
+.guild-red-list li span:last-child {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.guild-join-link {
+    margin-top: 0.4rem;
+}
+
 .public-announcement-card {
     min-width: 0;
     padding: 1.1rem;
@@ -4754,9 +5139,89 @@ body.map-canvas-page .route-grid-frame {
         font-size: 0.9rem;
     }
 
-    .guild-introduction,
     .public-announcements {
         padding: 1.15rem;
+    }
+
+    .guild-presentation {
+        gap: 0.8rem;
+        padding: 1rem;
+    }
+
+    .guild-index ol {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.15rem 0.65rem;
+    }
+
+    .guild-index a {
+        align-items: flex-start;
+        padding-block: 0.55rem;
+        font-size: 0.9rem;
+    }
+
+    .guild-chapter {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.9rem;
+        padding-block: 1rem;
+    }
+
+    .guild-chapter__art,
+    .guild-chapter--tariffs .guild-chapter__art,
+    .guild-chapter--tracking .guild-chapter__art,
+    .guild-chapter--red-list .guild-chapter__art {
+        grid-column: 1;
+        grid-row: auto;
+        min-height: 8rem;
+        max-height: 13rem;
+        aspect-ratio: 16 / 7;
+    }
+
+    .guild-chapter--guild .guild-chapter__art {
+        min-height: 12rem;
+        max-height: 19rem;
+        aspect-ratio: 4 / 3;
+    }
+
+    .guild-chapter__body,
+    .guild-chapter--tariffs .guild-chapter__body,
+    .guild-chapter--tracking .guild-chapter__body,
+    .guild-chapter--red-list .guild-chapter__body {
+        grid-column: 1;
+        grid-row: auto;
+    }
+
+    .guild-tariff-list {
+        gap: 0.4rem;
+    }
+
+    .guild-tariff-list div {
+        padding: 0.6rem 0.45rem;
+    }
+
+    .guild-tariff-list dt {
+        font-size: 0.82rem;
+    }
+
+    .guild-tariff-list dd {
+        font-size: 1.1rem;
+    }
+
+    .guild-tariff-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.75rem;
+    }
+
+    .guild-tariff-layout > img {
+        width: min(100%, 24rem);
+    }
+
+    .guild-distance-rate {
+        gap: 0.2rem 0.5rem;
+        padding-inline: 0.7rem;
+    }
+
+    .guild-status-list {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .public-announcements-heading {
@@ -4772,7 +5237,6 @@ body.map-canvas-page .route-grid-frame {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .guild-features,
     .public-announcement-list {
         grid-template-columns: minmax(0, 1fr);
         gap: 0.75rem;

@@ -48,6 +48,8 @@ class HomeNavigationTests(unittest.TestCase):
             nom="Ba",
             clan="Humains",
         )
+        db.execute.return_value.all.return_value = []
+        db.scalars.return_value.all.return_value = []
 
         body = accueil(self.request(), utilisateur, db).body.decode()
         header = body.split("</header>", 1)[0]
@@ -95,7 +97,9 @@ class HomeNavigationTests(unittest.TestCase):
         _charger_missions,
     ):
         db = Mock()
-        db.scalar.side_effect = [None, 42]
+        db.scalar.side_effect = [None, 42, None]
+        db.execute.return_value.all.return_value = []
+        db.scalars.return_value.all.return_value = []
 
         body = accueil(self.request(), None, db).body.decode()
 
@@ -120,6 +124,8 @@ class HomeNavigationTests(unittest.TestCase):
     ):
         db = Mock()
         db.scalar.return_value = None
+        db.execute.return_value.all.return_value = []
+        db.scalars.return_value.all.return_value = []
 
         body = accueil(self.request(), None, db).body.decode()
         portraits = re.findall(
