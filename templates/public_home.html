@@ -142,294 +142,312 @@
         </div>
     </section>
 
-<section class="guild-chapter guild-chapter--tariffs" id="tarifs" aria-labelledby="tariffs-title">
-    <div class="guild-chapter__body">
-        <p class="guild-chapter__number">Chapitre II · Le barème du relais</p>
-        <h2 id="tariffs-title">Tarifs et conditions</h2>
-        <div class="guild-tariff-layout">
-            <div class="guild-tariff-copy">
-                {% if parametres_tarification %}
-                <h3 class="guild-distance-heading">Frais de base</h3>
-                <p>
-                    Les frais de base pour le premier colis sont de
-                    <strong>{{ parametres_tarification.premier_colis }} PO 🪙</strong>. Un coursier peut transporter
-                    jusqu’à 3 colis. Lorsque plusieurs colis sont destinés à un même client, ou à des clients
-                    d’une même famille présents au même point de livraison, les frais de base diminuent pour
-                    chaque colis supplémentaire.
-                </p>
-                <div class="guild-tariff-pricing">
-                    <dl class="guild-tariff-list">
-                        <div>
-                            <dt>Premier colis</dt>
-                            <dd>{{ parametres_tarification.premier_colis }} PO 🪙</dd>
-                        </div>
-                        <div>
-                            <dt>Deuxième colis</dt>
-                            <dd>{{ parametres_tarification.supplement_deuxieme_colis }} PO 🪙</dd>
-                        </div>
-                        <div>
-                            <dt>Troisième colis</dt>
-                            <dd>{{ parametres_tarification.supplement_troisieme_colis }} PO 🪙</dd>
-                        </div>
-                    </dl>
-                    <h3 class="guild-distance-heading">Frais de distance</h3>
+    <section class="guild-chapter guild-chapter--tariffs" id="tarifs" aria-labelledby="tariffs-title">
+        <div class="guild-chapter__body">
+            <p class="guild-chapter__number">Chapitre II · Le barème du relais</p>
+            <h2 id="tariffs-title">Tarifs et conditions</h2>
+            <div class="guild-tariff-layout">
+                <div class="guild-tariff-copy">
+                    {% if parametres_tarification %}
+                    <h3 class="guild-distance-heading">Frais de base</h3>
                     <p>
-                        Au tarif de base s’ajoutent les frais de déplacement, calculés à partir des PM estimés pour
-                        le trajet de notre coursier :
+                        Les frais de base pour le premier colis sont de
+                        <strong>{{ parametres_tarification.premier_colis }} PO 🪙</strong>. Un coursier peut transporter
+                        jusqu’à 3 colis. Lorsque plusieurs colis sont destinés à un même client, ou à des clients
+                        d’une même famille présents au même point de livraison, les frais de base diminuent pour
+                        chaque colis supplémentaire.
                     </p>
-                    <div class="guild-distance-rate" aria-label="Un PO pour {{ parametres_tarification.pm_par_po }} PM">
-                        <strong>1 PO 🪙</strong>
-                        <span>pour {{ parametres_tarification.pm_par_po }} PM parcourus</span>
+                    <div class="guild-tariff-pricing">
+                        <dl class="guild-tariff-list">
+                            <div>
+                                <dt>Premier colis</dt>
+                                <dd>{{ parametres_tarification.premier_colis }} PO 🪙</dd>
+                            </div>
+                            <div>
+                                <dt>Deuxième colis</dt>
+                                <dd>{{ parametres_tarification.supplement_deuxieme_colis }} PO 🪙</dd>
+                            </div>
+                            <div>
+                                <dt>Troisième colis</dt>
+                                <dd>{{ parametres_tarification.supplement_troisieme_colis }} PO 🪙</dd>
+                            </div>
+                        </dl>
+                        <h3 class="guild-distance-heading">Frais de distance</h3>
+                        <p>
+                            Au tarif de base s’ajoutent les frais de déplacement, calculés à partir des PM estimés pour
+                            le trajet de notre coursier :
+                        </p>
+                        <div class="guild-distance-rate"
+                            aria-label="Un PO pour {{ parametres_tarification.pm_par_po }} PM">
+                            <strong>1 PO 🪙</strong>
+                            <span>pour {{ parametres_tarification.pm_par_po }} PM parcourus</span>
+                        </div>
+                        <p>
+                            Le montant correspondant est arrondi à l’entier le plus proche et ajouté une seule fois aux
+                            frais de base, quel que soit le nombre de colis.
+                        </p>
                     </div>
-                    <p>
-                        Le montant correspondant est arrondi à l’entier le plus proche et ajouté une seule fois aux
-                        frais de base, quel que soit le nombre de colis.
-                    </p>
-                </div>
-                {% else %}
-                <p role="status">
-                    Le barème n’est pas disponible pour le moment. Les frais doivent être confirmés auprès de
-                    la Guilde avant toute commande.
-                </p>
-                {% endif %}
-                <div class="guild-payment-terms">
-                    <h3>Règlement et remise</h3>
-                    <p>Le client règle directement au coursier le montant de l’article + les frais de livraison.</p>
-                    <p>Le paiement doit être effectué avant la remise du colis.</p>
-                    <p>La récupération d’un objet coûte 0 PA selon les règles du jeu.</p>
-                </div>
-            </div>
-            <img src="/static/images/TarifsFaction.png"
-                alt="Un coursier remet une bourse de Médiéval Relais à son client" loading="lazy">
-        </div>
-    </div>
-</section>
-
-<section class="guild-chapter guild-chapter--documents" id="bons-livraison" aria-labelledby="delivery-document-title">
-    <div class="guild-chapter__art" data-image-slot="bons-livraison" role="img"
-        aria-label="Emplacement réservé à l’illustration du bon de livraison"></div>
-    <div class="guild-chapter__body">
-        <p class="guild-chapter__number">Chapitre III · La trace écrite</p>
-        <h2 id="delivery-document-title">Bons de livraison</h2>
-        <p>
-            Le suivi public d’une commande rassemble sa référence, son état, le détail connu de l’article,
-            les frais, le rendez-vous et, lorsqu’ils sont renseignés, le coursier et les instructions.
-            Il sert de récapitulatif consultable par le client et la Guilde.
-        </p>
-        <p>
-            L’application ne génère pas de bon de livraison distinct et ne recueille pas de signature
-            électronique attestant la réception du colis. La signature proposée en ligne concerne
-            uniquement l’acceptation du devis ; elle ne vaut pas preuve de remise.
-        </p>
-        <p class="guild-chapter__note">
-            L’état « Terminée » indique que la commande a été clôturée dans l’application.
-        </p>
-    </div>
-</section>
-
-<section class="guild-chapter guild-chapter--tracking" id="suivi-livraisons" aria-labelledby="tracking-chapter-title">
-    <div class="guild-chapter__art" data-image-slot="suivi-livraisons" role="img"
-        aria-label="Emplacement réservé à l’illustration du suivi des livraisons"></div>
-    <div class="guild-chapter__body">
-        <p class="guild-chapter__number">Chapitre IV · Les nouvelles de la route</p>
-        <h2 id="tracking-chapter-title">Suivi des livraisons</h2>
-        <p>
-            Depuis le formulaire au-dessus du tableau des annonces, saisissez la référence de commande
-            pour consulter son état et les informations disponibles. Lorsque la commande est éligible
-            et qu’un itinéraire existe, une carte publique montre le tracé préparé, ses étapes et leurs
-            éventuels commentaires.
-        </p>
-        <p>
-            La carte décrit un itinéraire et les positions enregistrées ; elle ne constitue pas un
-            relevé de progression en temps réel. Les étapes sont des points de route, pas des étapes
-            automatiquement validées au passage du coursier.
-        </p>
-        <ol class="guild-status-list">
-            <li>
-                <h3>En attente</h3>
-                <p><strong>État :</strong> la demande est enregistrée, aucun devis n’a encore été envoyé.</p>
-                <p><strong>Action du coursier :</strong> aucune action de livraison n’est indiquée à ce stade.</p>
-                <p><strong>Pour le client :</strong> aucun départ ni délai confirmé n’est déductible de ce statut.</p>
-            </li>
-            <li>
-                <h3>Devis envoyé</h3>
-                <p><strong>État :</strong> le chiffrage et les conditions sont présentés pour acceptation.</p>
-                <p><strong>Action du coursier :</strong> le suivi ne signale pas encore de départ en livraison.</p>
-                <p><strong>Pour le client :</strong> la commande attend sa décision ; cela ne confirme pas une livraison
-                    commencée.</p>
-            </li>
-            <li>
-                <h3>Devis signé</h3>
-                <p><strong>État :</strong> le client a accepté le devis dans le suivi public.</p>
-                <p><strong>Action du coursier :</strong> cet état n’enregistre pas encore une progression de trajet.</p>
-                <p><strong>Pour le client :</strong> l’accord est enregistré, mais ce n’est ni une signature de
-                    réception ni une preuve de livraison.</p>
-            </li>
-            <li>
-                <h3>Confiée</h3>
-                <p><strong>État :</strong> la commande est enregistrée comme confiée au service de livraison.</p>
-                <p><strong>Action du coursier :</strong> le coursier associé et l’itinéraire préparé sont consultables
-                    lorsqu’ils existent ; les étapes ne sont pas validées automatiquement.</p>
-                <p><strong>Pour le client :</strong> le coursier, le rendez-vous et l’itinéraire peuvent être consultés
-                    s’ils ont été renseignés ; le statut seul ne donne pas une position en direct.</p>
-            </li>
-            <li>
-                <h3>Terminée</h3>
-                <p><strong>État :</strong> la commande est clôturée dans l’application.</p>
-                <p><strong>Action du coursier :</strong> aucune progression supplémentaire n’est suivie après la
-                    clôture.</p>
-                <p><strong>Pour le client :</strong> le relais a enregistré la fin de la commande ; aucun accusé de
-                    réception signé n’est produit.</p>
-            </li>
-            <li>
-                <h3>Refusée ou perdue</h3>
-                <p><strong>État :</strong> la commande est arrêtée sous l’un de ces états terminaux.</p>
-                <p><strong>Action du coursier :</strong> l’application ne fournit pas de progression de livraison pour
-                    ces états.</p>
-                <p><strong>Pour le client :</strong> le suivi cartographique n’est plus disponible pour ces états.</p>
-            </li>
-        </ol>
-        <a class="button-link guild-join-link" href="#public-order-reference">
-            Saisir une référence de commande
-        </a>
-    </div>
-</section>
-
-<section class="guild-chapter guild-chapter--couriers" id="coursiers" aria-labelledby="couriers-title">
-    <div class="guild-chapter__art" data-image-slot="coursiers" role="img"
-        aria-label="Emplacement réservé à l’illustration des coursiers"></div>
-    <div class="guild-chapter__body">
-        <p class="guild-chapter__number">Chapitre V · Le registre des messagers</p>
-        <h2 id="couriers-title">Les coursiers de la Guilde</h2>
-        <p>
-            Voici les personnages actuellement inscrits comme coursiers de Médiéval Relais. Leur grade
-            situe leur rang au sein de la Guilde ; le nombre affiché ne compte que les commandes
-            terminées qui leur sont effectivement rattachées, et non leurs missions.
-        </p>
-        {% if coursiers_publics %}
-        <ul class="guild-courier-roster">
-            {% for coursier in coursiers_publics %}
-            <li class="guild-courier">
-                <div class="guild-courier__portrait">
-                    {% if coursier.image_url %}
-                    <img src="{{ coursier.image_url }}" alt="Portrait de {{ coursier.nom }}" loading="lazy">
                     {% else %}
-                    <span aria-hidden="true">{{ coursier.nom[:1] }}</span>
-                    {% endif %}
-                </div>
-                <div class="guild-courier__details">
-                    <p class="guild-courier__rank">{{ coursier.grade }}</p>
-                    <h3>{{ coursier.nom }}</h3>
-                    <p>Matricule {{ coursier.matricule }}</p>
-                    <p class="guild-courier__record">
-                        {{ coursier.nombre_commandes_terminees }}
-                        commande{{ "" if coursier.nombre_commandes_terminees == 1 else "s" }} terminée{{ "" if
-                        coursier.nombre_commandes_terminees == 1 else "s" }}
+                    <p role="status">
+                        Le barème n’est pas disponible pour le moment. Les frais doivent être confirmés auprès de
+                        la Guilde avant toute commande.
                     </p>
-                </div>
-            </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <p class="guild-chapter__note">Aucun coursier n’est actuellement inscrit au registre.</p>
-        {% endif %}
-    </div>
-</section>
-
-<section class="guild-chapter guild-chapter--red-list" id="liste-rouge" aria-labelledby="red-list-title">
-    <div class="guild-chapter__art" data-image-slot="liste-rouge" role="img"
-        aria-label="Emplacement réservé à l’illustration de la liste rouge"></div>
-    <div class="guild-chapter__body">
-        <p class="guild-chapter__number">Chapitre VI · Le registre de vigilance</p>
-        <h2 id="red-list-title">Liste rouge</h2>
-        <p>
-            Un personnage figure sur la liste rouge dès qu’au moins un délit le concernant est au statut
-            « Actif ». Cette liste est calculée à partir des dossiers de délits de la Guilde ; aucun
-            statut de bannissement indépendant n’est utilisé.
-        </p>
-        <p>
-            Pour préserver les informations de gestion, ce registre public se limite au nom et au
-            matricule des personnages concernés. Les notes internes, motifs et autres données de dossier
-            ne sont pas publiés ici.
-        </p>
-        {% if personnages_liste_rouge %}
-        <ul class="guild-red-list">
-            {% for personnage in personnages_liste_rouge %}
-            <li>
-                <span>{{ personnage.nom }}</span>
-                <span>Matricule {{ personnage.matricule }}</span>
-            </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <p class="guild-chapter__note">Aucun personnage ne figure actuellement sur cette liste.</p>
-        {% endif %}
-    </div>
-</section>
-</div>
-</div>
-
-<dialog class="request-dialog request-dialog--courier" id="courier-dialog" role="dialog"
-    aria-labelledby="courier-dialog-title" aria-modal="true">
-    <div class="request-dialog__content">
-        <header class="request-dialog__header">
-            <img class="request-dialog__emblem" src="/static/images/LogoMR02.png" alt="" aria-hidden="true" width="52"
-                height="52">
-            <div>
-                <p class="eyebrow">Trouver un coursier</p>
-                <h2 id="courier-dialog-title">Besoin de faire transporter vos colis ?</h2>
-            </div>
-            <button class="request-dialog__close" type="button" data-dialog-close
-                aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
-                    aria-hidden="true">&times;</span></button>
-        </header>
-        <div class="request-dialog__body">
-            <p>
-                Médiéval Relais met son réseau de coursiers à votre service pour acheminer vos bourses et colis
-                à travers le royaume.
-            </p>
-            <p>
-                Pour nous soumettre une demande de livraison, envoyer nous une missive en effectuant en jeu les actions
-                suivantes.
-            </p>
-            <h3>Passer commande</h3>
-            <ul class="request-dialog__list">
-                <li>Ouvrir le menu « <strong>Boutique</strong> » depuis l'un de vos personnages.</li>
-                <li>Cliquer sur le bouton <strong>Passer commande</strong> disponible en haut de la boutique</li>
-                <li>Sélectionner la <strong>Faction Médiéval Relais</strong>.</li>
-                <li>Sélectionner le <strong>service Achat</strong> (le plus courant).</li>
-                <li>Sélectionner <strong>l'article</strong> que vous souhaitez recevoir.</li>
-                <li>Entrer les <strong>coordonnées de destination : X ; Y </strong> où vous souhaitez le recevoir.</li>
-                <li>Ajouter un <strong>petit mot</strong> si vous souhaitez préciser des détails.</li>
-                <li>Valider votre commande en cliquant sur le bouton <strong>Envoyer la commande</strong></li>
-            </ul>
-            <p>
-                Notre équipe vous répondra dans les plus brefs délais pour confirmer la prise en charge de votre
-                commande et vous indiquer les frais et le jour de livraison.
-            </p>
-            <p><i>Si vous avez des questions ou souhaitez obtenir plus d’informations sur nos services, n’hésitez pas à
-                    contacter notre représentant en jeu.</i>
-            </p>
-            <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
-                <div class="request-contact__identity">
-                    <img class="character-profile-portrait"
-                        src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
-                        alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
-                        data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
-                        data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
-                    <div>
-                        <h3>Ba</h3>
-                        <p>Prince des lettres de Médiéval Relais</p>
-                        <p>Matricule : 121</p>
+                    {% endif %}
+                    <div class="guild-payment-terms">
+                        <h3>Règlement et remise</h3>
+                        <p>Le client règle directement au coursier les frais de livraison (Frais de base + Frais de
+                            distance)
+                        </p>
+                        <p>Dans le cas d'une livraison d'objet, le client règle également le montant de l’article avancé
+                            par Médiéval Relais. </p>
+                        <p>Le paiement doit toujours être effectué avant la remise du colis.</p>
+                        <p>Rapel : Selon les règles du jeu, un objet livré au sol sur le point de livraison ne pourra
+                            être récupéré que par le client. <br>Ramasser un objet ne coûte pas de Point d'Action.</p>
                     </div>
                 </div>
-                <a class="button-link request-contact__button"
-                    href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
-                    rel="noopener noreferrer">Contacter Ba en jeu</a>
-            </aside>
+                <img src="/static/images/TarifsFaction.png"
+                    alt="Un coursier remet une bourse de Médiéval Relais à son client" loading="lazy">
+            </div>
         </div>
-    </div>
-</dialog>
+    </section>
 
-<script src="/static/public-dialogs.js?v=20261229" defer></script>
-{% endblock %}
+    <section class="guild-chapter guild-chapter--documents" id="bons-livraison"
+        aria-labelledby="delivery-document-title">
+        <div class="guild-chapter__art" data-image-slot="bons-livraison" role="img"
+            aria-label="Emplacement réservé à l’illustration du bon de livraison"></div>
+        <div class="guild-chapter__body">
+            <p class="guild-chapter__number">Chapitre III · La trace écrite</p>
+            <h2 id="delivery-document-title">Bons de livraison</h2>
+            <p>
+                Le suivi public d’une commande rassemble sa référence, son état, le détail connu de l’article,
+                les frais, le rendez-vous et, lorsqu’ils sont renseignés, le coursier et les instructions.
+                Il sert de récapitulatif consultable par le client et la Guilde.
+            </p>
+            <p>
+                L’application ne génère pas de bon de livraison distinct et ne recueille pas de signature
+                électronique attestant la réception du colis. La signature proposée en ligne concerne
+                uniquement l’acceptation du devis ; elle ne vaut pas preuve de remise.
+            </p>
+            <p class="guild-chapter__note">
+                L’état « Terminée » indique que la commande a été clôturée dans l’application.
+            </p>
+        </div>
+    </section>
+
+    <section class="guild-chapter guild-chapter--tracking" id="suivi-livraisons"
+        aria-labelledby="tracking-chapter-title">
+        <div class="guild-chapter__art" data-image-slot="suivi-livraisons" role="img"
+            aria-label="Emplacement réservé à l’illustration du suivi des livraisons"></div>
+        <div class="guild-chapter__body">
+            <p class="guild-chapter__number">Chapitre IV · Les nouvelles de la route</p>
+            <h2 id="tracking-chapter-title">Suivi des livraisons</h2>
+            <p>
+                Depuis le formulaire au-dessus du tableau des annonces, saisissez la référence de commande
+                pour consulter son état et les informations disponibles. Lorsque la commande est éligible
+                et qu’un itinéraire existe, une carte publique montre le tracé préparé, ses étapes et leurs
+                éventuels commentaires.
+            </p>
+            <p>
+                La carte décrit un itinéraire et les positions enregistrées ; elle ne constitue pas un
+                relevé de progression en temps réel. Les étapes sont des points de route, pas des étapes
+                automatiquement validées au passage du coursier.
+            </p>
+            <ol class="guild-status-list">
+                <li>
+                    <h3>En attente</h3>
+                    <p><strong>État :</strong> la demande est enregistrée, aucun devis n’a encore été envoyé.</p>
+                    <p><strong>Action du coursier :</strong> aucune action de livraison n’est indiquée à ce stade.</p>
+                    <p><strong>Pour le client :</strong> aucun départ ni délai confirmé n’est déductible de ce statut.
+                    </p>
+                </li>
+                <li>
+                    <h3>Devis envoyé</h3>
+                    <p><strong>État :</strong> le chiffrage et les conditions sont présentés pour acceptation.</p>
+                    <p><strong>Action du coursier :</strong> le suivi ne signale pas encore de départ en livraison.</p>
+                    <p><strong>Pour le client :</strong> la commande attend sa décision ; cela ne confirme pas une
+                        livraison
+                        commencée.</p>
+                </li>
+                <li>
+                    <h3>Devis signé</h3>
+                    <p><strong>État :</strong> le client a accepté le devis dans le suivi public.</p>
+                    <p><strong>Action du coursier :</strong> cet état n’enregistre pas encore une progression de trajet.
+                    </p>
+                    <p><strong>Pour le client :</strong> l’accord est enregistré, mais ce n’est ni une signature de
+                        réception ni une preuve de livraison.</p>
+                </li>
+                <li>
+                    <h3>Confiée</h3>
+                    <p><strong>État :</strong> la commande est enregistrée comme confiée au service de livraison.</p>
+                    <p><strong>Action du coursier :</strong> le coursier associé et l’itinéraire préparé sont
+                        consultables
+                        lorsqu’ils existent ; les étapes ne sont pas validées automatiquement.</p>
+                    <p><strong>Pour le client :</strong> le coursier, le rendez-vous et l’itinéraire peuvent être
+                        consultés
+                        s’ils ont été renseignés ; le statut seul ne donne pas une position en direct.</p>
+                </li>
+                <li>
+                    <h3>Terminée</h3>
+                    <p><strong>État :</strong> la commande est clôturée dans l’application.</p>
+                    <p><strong>Action du coursier :</strong> aucune progression supplémentaire n’est suivie après la
+                        clôture.</p>
+                    <p><strong>Pour le client :</strong> le relais a enregistré la fin de la commande ; aucun accusé de
+                        réception signé n’est produit.</p>
+                </li>
+                <li>
+                    <h3>Refusée ou perdue</h3>
+                    <p><strong>État :</strong> la commande est arrêtée sous l’un de ces états terminaux.</p>
+                    <p><strong>Action du coursier :</strong> l’application ne fournit pas de progression de livraison
+                        pour
+                        ces états.</p>
+                    <p><strong>Pour le client :</strong> le suivi cartographique n’est plus disponible pour ces états.
+                    </p>
+                </li>
+            </ol>
+            <a class="button-link guild-join-link" href="#public-order-reference">
+                Saisir une référence de commande
+            </a>
+        </div>
+    </section>
+
+    <section class="guild-chapter guild-chapter--couriers" id="coursiers" aria-labelledby="couriers-title">
+        <div class="guild-chapter__art" data-image-slot="coursiers" role="img"
+            aria-label="Emplacement réservé à l’illustration des coursiers"></div>
+        <div class="guild-chapter__body">
+            <p class="guild-chapter__number">Chapitre V · Le registre des messagers</p>
+            <h2 id="couriers-title">Les coursiers de la Guilde</h2>
+            <p>
+                Voici les personnages actuellement inscrits comme coursiers de Médiéval Relais. Leur grade
+                situe leur rang au sein de la Guilde ; le nombre affiché ne compte que les commandes
+                terminées qui leur sont effectivement rattachées, et non leurs missions.
+            </p>
+            {% if coursiers_publics %}
+            <ul class="guild-courier-roster">
+                {% for coursier in coursiers_publics %}
+                <li class="guild-courier">
+                    <div class="guild-courier__portrait">
+                        {% if coursier.image_url %}
+                        <img src="{{ coursier.image_url }}" alt="Portrait de {{ coursier.nom }}" loading="lazy">
+                        {% else %}
+                        <span aria-hidden="true">{{ coursier.nom[:1] }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="guild-courier__details">
+                        <p class="guild-courier__rank">{{ coursier.grade }}</p>
+                        <h3>{{ coursier.nom }}</h3>
+                        <p>Matricule {{ coursier.matricule }}</p>
+                        <p class="guild-courier__record">
+                            {{ coursier.nombre_commandes_terminees }}
+                            commande{{ "" if coursier.nombre_commandes_terminees == 1 else "s" }} terminée{{ "" if
+                            coursier.nombre_commandes_terminees == 1 else "s" }}
+                        </p>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="guild-chapter__note">Aucun coursier n’est actuellement inscrit au registre.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="guild-chapter guild-chapter--red-list" id="liste-rouge" aria-labelledby="red-list-title">
+        <div class="guild-chapter__art" data-image-slot="liste-rouge" role="img"
+            aria-label="Emplacement réservé à l’illustration de la liste rouge"></div>
+        <div class="guild-chapter__body">
+            <p class="guild-chapter__number">Chapitre VI · Le registre de vigilance</p>
+            <h2 id="red-list-title">Liste rouge</h2>
+            <p>
+                Un personnage figure sur la liste rouge dès qu’au moins un délit le concernant est au statut
+                « Actif ». Cette liste est calculée à partir des dossiers de délits de la Guilde ; aucun
+                statut de bannissement indépendant n’est utilisé.
+            </p>
+            <p>
+                Pour préserver les informations de gestion, ce registre public se limite au nom et au
+                matricule des personnages concernés. Les notes internes, motifs et autres données de dossier
+                ne sont pas publiés ici.
+            </p>
+            {% if personnages_liste_rouge %}
+            <ul class="guild-red-list">
+                {% for personnage in personnages_liste_rouge %}
+                <li>
+                    <span>{{ personnage.nom }}</span>
+                    <span>Matricule {{ personnage.matricule }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="guild-chapter__note">Aucun personnage ne figure actuellement sur cette liste.</p>
+            {% endif %}
+        </div>
+    </section>
+    </div>
+    </div>
+
+    <dialog class="request-dialog request-dialog--courier" id="courier-dialog" role="dialog"
+        aria-labelledby="courier-dialog-title" aria-modal="true">
+        <div class="request-dialog__content">
+            <header class="request-dialog__header">
+                <img class="request-dialog__emblem" src="/static/images/LogoMR02.png" alt="" aria-hidden="true"
+                    width="52" height="52">
+                <div>
+                    <p class="eyebrow">Trouver un coursier</p>
+                    <h2 id="courier-dialog-title">Besoin de faire transporter vos colis ?</h2>
+                </div>
+                <button class="request-dialog__close" type="button" data-dialog-close
+                    aria-label="Fermer cette fenêtre"><span class="request-dialog__close-icon"
+                        aria-hidden="true">&times;</span></button>
+            </header>
+            <div class="request-dialog__body">
+                <p>
+                    Médiéval Relais met son réseau de coursiers à votre service pour acheminer vos bourses et colis
+                    à travers le royaume.
+                </p>
+                <p>
+                    Pour nous soumettre une demande de livraison, envoyer nous une missive en effectuant en jeu les
+                    actions
+                    suivantes.
+                </p>
+                <h3>Passer commande</h3>
+                <ul class="request-dialog__list">
+                    <li>Ouvrir le menu « <strong>Boutique</strong> » depuis l'un de vos personnages.</li>
+                    <li>Cliquer sur le bouton <strong>Passer commande</strong> disponible en haut de la boutique</li>
+                    <li>Sélectionner la <strong>Faction Médiéval Relais</strong>.</li>
+                    <li>Sélectionner le <strong>service Achat</strong> (le plus courant).</li>
+                    <li>Sélectionner <strong>l'article</strong> que vous souhaitez recevoir.</li>
+                    <li>Entrer les <strong>coordonnées de destination : X ; Y </strong> où vous souhaitez le recevoir.
+                    </li>
+                    <li>Ajouter un <strong>petit mot</strong> si vous souhaitez préciser des détails.</li>
+                    <li>Valider votre commande en cliquant sur le bouton <strong>Envoyer la commande</strong></li>
+                </ul>
+                <p>
+                    Notre équipe vous répondra dans les plus brefs délais pour confirmer la prise en charge de votre
+                    commande et vous indiquer les frais et le jour de livraison.
+                </p>
+                <p><i>Si vous avez des questions ou souhaitez obtenir plus d’informations sur nos services, n’hésitez
+                        pas à
+                        contacter notre représentant en jeu.</i>
+                </p>
+                <aside class="request-contact" aria-label="Contacter le représentant de la guilde">
+                    <div class="request-contact__identity">
+                        <img class="character-profile-portrait"
+                            src="{{ personnage_ba.image_url if personnage_ba and personnage_ba.image_url else '/static/images/LogoMR03.png' }}"
+                            alt="Portrait de {{ personnage_ba.nom if personnage_ba else 'Ba' }}"
+                            data-clan="{{ personnage_ba.clan if personnage_ba else '' }}"
+                            data-has-portrait="{{ 'true' if personnage_ba and personnage_ba.image_url else 'false' }}">
+                        <div>
+                            <h3>Ba</h3>
+                            <p>Prince des lettres de Médiéval Relais</p>
+                            <p>Matricule : 121</p>
+                        </div>
+                    </div>
+                    <a class="button-link request-contact__button"
+                        href="https://www.angemoniaque.com/messagerie?destinataire=121" target="_blank"
+                        rel="noopener noreferrer">Contacter Ba en jeu</a>
+                </aside>
+            </div>
+        </div>
+    </dialog>
+
+    <script src="/static/public-dialogs.js?v=20261229" defer></script>
+    {% endblock %}
