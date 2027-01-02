@@ -176,7 +176,7 @@
                         <h3 class="guild-distance-heading">Frais de distance</h3>
                         <p>
                             Au tarif de base s’ajoutent les frais de déplacement, calculés à partir des PM estimés pour
-                            le trajet de notre coursier :
+                            le trajet de notre coursier de la boutique jusqu’au point de livraison.:
                         </p>
                         <div class="guild-distance-rate"
                             aria-label="Un PO pour {{ parametres_tarification.pm_par_po }} PM">
@@ -218,100 +218,111 @@
 
     <section class="guild-chapter guild-chapter--documents" id="bons-livraison"
         aria-labelledby="delivery-document-title">
-        <div class="guild-chapter__art" data-image-slot="bons-livraison" role="img"
-            aria-label="Emplacement réservé à l’illustration du bon de livraison"></div>
-        <div class="guild-chapter__body">
-            <p class="guild-chapter__number">Chapitre III · La trace écrite</p>
-            <h2 id="delivery-document-title">Bons de livraison</h2>
-            <p>
-                Le suivi public d’une commande rassemble sa référence, son état, le détail connu de l’article,
-                les frais, le rendez-vous et, lorsqu’ils sont renseignés, le coursier et les instructions.
-                Il sert de récapitulatif consultable par le client et la Guilde.
-            </p>
-            <p>
-                L’application ne génère pas de bon de livraison distinct et ne recueille pas de signature
-                électronique attestant la réception du colis. La signature proposée en ligne concerne
-                uniquement l’acceptation du devis ; elle ne vaut pas preuve de remise.
-            </p>
-            <p class="guild-chapter__note">
-                L’état « Terminée » indique que la commande a été clôturée dans l’application.
-            </p>
+        <div class="guild-document-layout">
+            <div class="guild-chapter__art">
+                <img class="guild-chapter__illustration" src="/static/images/BonCommandeFaction.png"
+                    alt="Un bon de commande de Médiéval Relais posé sur le bureau de la Guilde" loading="lazy">
+            </div>
+            <div class="guild-chapter__body">
+                <p class="guild-chapter__number">Chapitre III · Bons de commande</p>
+                <h2 id="delivery-document-title">La trace écrite</h2>
+                <p>Lorsque vous passez une commande chez Médiéval Relais dans le jeu, via l’interface Boutique, nous
+                    créons
+                    ici un bon de commande doté d’une référence unique (MR-XXXXXXXX). Cette référence est transmise à
+                    votre
+                    personnage en jeu par BAL, accompagnée d’un lien permettant de consulter directement le bon de
+                    commande.
+                </p>
+                <p>
+                    Le bon de commande sert d’outil de suivi, consultable à tout moment par le client et par le coursier
+                    chargé de la livraison. Il rassemble toutes les informations utiles pour assurer le bon acheminement
+                    du
+                    colis : la référence unique, le détail du colis, les frais de livraison, le point de rendez-vous, le
+                    nom
+                    du coursier, les instructions du client, les instructions du coursier et une estimation du délai de
+                    livraison.
+                </p>
+
+                <p>
+                    Pour que la livraison puisse être lancée, le client doit accepter les conditions en signant le bon
+                    de
+                    commande. <b>Signer c'est s’engager</b> à être présent au point de livraison au moment de l’arrivée
+                    du coursier et à pouvoir régler la totalité du montant indiqué sur le bon de commande.
+                </p>
+                <p>
+                    Une fois le bon de commande signé, le coursier peut charger le colis et prendre la route. Durant le
+                    voyage <b><a href="/#suivi-livraisons">Un suivi de livraison</a></b> est activé pour le client afin
+                    de suivre le coursier et ses étapes.
+                </p>
+
+
+                <ol class="guild-status-list" aria-label="Étapes du bon de commande">
+                    <li>
+                        <h3>1. Devis envoyé</h3>
+                        <p>Le client reçoit le devis avec les détails de la commande, le délai estimé et les frais de
+                            livraison. Il peut l’accepter et le signer. Le suivi de livraison est activé dès étape.</p>
+                    </li>
+                    <li>
+                        <h3>2. Devis signé</h3>
+                        <p>Le coursier en charge de votre commande est averti qu’il peut récupérer le colis. Il peut
+                            être
+                            ammené à charger des colis pour différents clients pour un même voyage.</p>
+                    </li>
+                    <li>
+                        <h3>3. Confiée</h3>
+                        <p>Le coursier a pris possession des tous ses colis et prend la route vers sa destination.
+                            Le suivi de livraison reste activé durant tout le voyage.</p>
+                    </li>
+                    <li>
+                        <h3>4. Terminée</h3>
+                        <p>Le coursier a remis le colis au client. Le suivi de livraison prend fin à cette étape,
+                            mais l’historique du bon de commande reste accessible.</p>
+                    </li>
+                    <li>
+                        <h3>5. Refusée ou perdue</h3>
+                        <p>La commande a été refusée ou le colis a été déclaré perdu en cours de route.
+                            Un message d’information est alors affiché sur le bon de commande pour informer le client.
+                        </p>
+                    </li>
+                </ol>
+                <p>Vous pouvez retrouver vos bons de commande en saisissant leur référence unique dans la
+                    recherche de commande à l’accueil.
+                </p>
+                <a class="button-link guild-join-link" href="#public-order-reference">
+                    Saisir une référence de commande
+                </a>
+            </div>
         </div>
     </section>
 
     <section class="guild-chapter guild-chapter--tracking" id="suivi-livraisons"
         aria-labelledby="tracking-chapter-title">
-        <div class="guild-chapter__art" data-image-slot="suivi-livraisons" role="img"
-            aria-label="Emplacement réservé à l’illustration du suivi des livraisons"></div>
+        <div class="guild-chapter__art">
+            <img class="guild-chapter__illustration" src="/static/images/SuiviLivraisonFaction.png"
+                alt="Un client consulte sur la carte l’itinéraire de son coursier" loading="lazy">
+        </div>
         <div class="guild-chapter__body">
-            <p class="guild-chapter__number">Chapitre IV · Les nouvelles de la route</p>
-            <h2 id="tracking-chapter-title">Suivi des livraisons</h2>
+            <p class="guild-chapter__number">Chapitre IV · Suivi des livraisons</p>
+            <h2 id="tracking-chapter-title">Les nouvelles de la route</h2>
             <p>
-                Depuis le formulaire au-dessus du tableau des annonces, saisissez la référence de commande
-                pour consulter son état et les informations disponibles. Lorsque la commande est éligible
-                et qu’un itinéraire existe, une carte publique montre le tracé préparé, ses étapes et leurs
-                éventuels commentaires.
+                Depuis le bon de commande, Médiéval Relais met à la disposition de ses clients un suivi des livraisons
+                via une carte interactive. Le bouton <b>« 🗺️ Trajet »</b> permet d’afficher l’itinéraire préparé par
+                le coursier et de suivre son avancée sur les routes. Le client peut ainsi mieux estimer si la livraison
+                sera effectuée dans les délais et anticiper la réception en conséquence.
             </p>
             <p>
-                La carte décrit un itinéraire et les positions enregistrées ; elle ne constitue pas un
-                relevé de progression en temps réel. Les étapes sont des points de route, pas des étapes
-                automatiquement validées au passage du coursier.
+                Durant le voyage, il peut être nécessaire de prévoir des détours pour contourner un obstacle, une zone
+                dangereuse ou une difficulté rencontrée sur le chemin. Le suivi de livraison permet également de
+                visualiser ces déviations, leurs étapes et les indications associées. Les points de mouvement
+                supplémentaires utilisés pour ces contournements ne sont pas facturés au client. Pour chaque devis
+                signé, Médiéval Relais s’engage à respecter le tarif annoncé au départ.
             </p>
-            <ol class="guild-status-list">
-                <li>
-                    <h3>En attente</h3>
-                    <p><strong>État :</strong> la demande est enregistrée, aucun devis n’a encore été envoyé.</p>
-                    <p><strong>Action du coursier :</strong> aucune action de livraison n’est indiquée à ce stade.</p>
-                    <p><strong>Pour le client :</strong> aucun départ ni délai confirmé n’est déductible de ce statut.
-                    </p>
-                </li>
-                <li>
-                    <h3>Devis envoyé</h3>
-                    <p><strong>État :</strong> le chiffrage et les conditions sont présentés pour acceptation.</p>
-                    <p><strong>Action du coursier :</strong> le suivi ne signale pas encore de départ en livraison.</p>
-                    <p><strong>Pour le client :</strong> la commande attend sa décision ; cela ne confirme pas une
-                        livraison
-                        commencée.</p>
-                </li>
-                <li>
-                    <h3>Devis signé</h3>
-                    <p><strong>État :</strong> le client a accepté le devis dans le suivi public.</p>
-                    <p><strong>Action du coursier :</strong> cet état n’enregistre pas encore une progression de trajet.
-                    </p>
-                    <p><strong>Pour le client :</strong> l’accord est enregistré, mais ce n’est ni une signature de
-                        réception ni une preuve de livraison.</p>
-                </li>
-                <li>
-                    <h3>Confiée</h3>
-                    <p><strong>État :</strong> la commande est enregistrée comme confiée au service de livraison.</p>
-                    <p><strong>Action du coursier :</strong> le coursier associé et l’itinéraire préparé sont
-                        consultables
-                        lorsqu’ils existent ; les étapes ne sont pas validées automatiquement.</p>
-                    <p><strong>Pour le client :</strong> le coursier, le rendez-vous et l’itinéraire peuvent être
-                        consultés
-                        s’ils ont été renseignés ; le statut seul ne donne pas une position en direct.</p>
-                </li>
-                <li>
-                    <h3>Terminée</h3>
-                    <p><strong>État :</strong> la commande est clôturée dans l’application.</p>
-                    <p><strong>Action du coursier :</strong> aucune progression supplémentaire n’est suivie après la
-                        clôture.</p>
-                    <p><strong>Pour le client :</strong> le relais a enregistré la fin de la commande ; aucun accusé de
-                        réception signé n’est produit.</p>
-                </li>
-                <li>
-                    <h3>Refusée ou perdue</h3>
-                    <p><strong>État :</strong> la commande est arrêtée sous l’un de ces états terminaux.</p>
-                    <p><strong>Action du coursier :</strong> l’application ne fournit pas de progression de livraison
-                        pour
-                        ces états.</p>
-                    <p><strong>Pour le client :</strong> le suivi cartographique n’est plus disponible pour ces états.
-                    </p>
-                </li>
-            </ol>
-            <a class="button-link guild-join-link" href="#public-order-reference">
-                Saisir une référence de commande
-            </a>
+            <p>
+                Le suivi cartographique reste disponible jusqu’à la remise effective du colis et la clôture de la
+                livraison. Une fois la commande terminée, refusée ou déclarée perdue, la carte et la position du
+                coursier ne sont plus accessibles.
+            </p>
+
         </div>
     </section>
 

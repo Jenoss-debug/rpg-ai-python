@@ -165,7 +165,7 @@ class PublicGuildPresentationTests(unittest.TestCase):
         self.assertNotIn("ajouté aux frais du premier colis", body)
         self.assertIn("/static/images/TarifsFaction.png", body)
         self.assertIn(
-            "Le client règle directement au coursier le montant de l’article + les frais de livraison",
+            "Le client règle directement au coursier les frais de livraison",
             body,
         )
         self.assertLess(
@@ -176,7 +176,7 @@ class PublicGuildPresentationTests(unittest.TestCase):
             body.index("Règlement et remise"),
             body.index("/static/images/TarifsFaction.png"),
         )
-        self.assertIn("La récupération d’un objet coûte 0 PA", body)
+        self.assertIn("Ramasser un objet au sol ne coûte pas de Point d'Action", body)
         self.assertNotIn("Demander un transport", body)
         self.assertIn('id="faction"', body)
         self.assertIn('id="tarifs"', body)
@@ -185,6 +185,17 @@ class PublicGuildPresentationTests(unittest.TestCase):
         self.assertIn('id="coursiers"', body)
         self.assertIn('id="liste-rouge"', body)
         self.assertIn("/static/images/HistoireFaction.png", body)
+        self.assertIn("/static/images/BonCommandeFaction.png", body)
+        self.assertIn("/static/images/SuiviLivraisonFaction.png", body)
+        self.assertIn("met à la disposition de ses clients", body)
+        self.assertIn("anticiper la réception", body)
+        self.assertNotIn("se clients", body)
+        self.assertNotIn("accéssible", body)
+        self.assertIn("Devis envoyé", body)
+        self.assertIn("Devis signé", body)
+        self.assertIn("Refusée ou perdue", body)
+        self.assertIn("une carte interactive", body)
+        self.assertIn("ne sont pas facturés au client", body)
         self.assertIn("/static/images/aveline.png", body)
         self.assertIn("Maître courrier", body)
         self.assertRegex(body, r">\s*2\s*commandes terminées")
